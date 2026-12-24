@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentStatus } from '../../shared/types'
-import { BODY, createPose, reach, settle, walk } from './pose'
+import { BODY, createPose, reach, settle, stand, walk } from './pose'
 
 /** Vị trí bàn tay so với hông, tính ngược từ góc khớp. */
 function hand(arm: { swing: number; elbow: number }, lean: number) {
@@ -34,7 +34,22 @@ describe('tư thế nhân vật', () => {
       }
       walk(pose, t)
       low = Math.min(low, lowest())
+      stand(pose, t)
+      low = Math.min(low, lowest())
     }
     expect(low).toBeGreaterThan(-0.03)
+  })
+
+  it('chờ việc thì tay để yên, đang làm thì tay gõ phím', () => {
+    const travel = (status: AgentStatus) => {
+      const pose = createPose()
+      const heights = Array.from({ length: 200 }, (_, i) => {
+        settle(pose, status, i / 60)
+        return hand(pose.armL, pose.lean).up
+      })
+      return Math.max(...heights) - Math.min(...heights)
+    }
+    expect(travel('idle')).toBeLessThan(0.005)
+    expect(travel('working')).toBeGreaterThan(0.03)
   })
 })
