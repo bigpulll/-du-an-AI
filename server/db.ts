@@ -1,0 +1,82 @@
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
+import Database from 'better-sqlite3'
+
+export type Db = Database.Database
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS agents (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  department TEXT NOT NULL,
+  role TEXT NOT NULL,
+  permission TEXT NOT NULL,
+  mood TEXT NOT NULL DEFAULT 'idle' CHECK (mood IN ('idle', 'meeting', 'error')),
+  position INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent_id TEXT NOT NULL REFERENCES agents(id),
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  declared_group TEXT,
+  demo INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'awaiting', 'done', 'failed', 'paused', 'rejected')),
+  summary TEXT,
+  result TEXT,
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  finished_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS tasks_by_status ON tasks(status, agent_id);
+CREATE TABLE IF NOT EXISTS approvals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  agent_id TEXT NOT NULL REFERENCES agents(id),
+  kind TEXT NOT NULL,
+  action TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  cost TEXT NOT NULL,
+  impact TEXT NOT NULL,
+  reversible TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
+  note TEXT,
+  created_at INTEGER NOT NULL,
+  decided_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS approvals_by_task ON approvals(task_id);
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending_approval ON approvals(task_id) WHERE status = 'pending';
+CREATE TABLE IF NOT EXISTS logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  agent_id TEXT,
+  task_id INTEGER,
+  message TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS costs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  agent_id TEXT NOT NULL REFERENCES agents(id),
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('reserved', 'ok', 'error', 'unknown')),
+  input_tokens INTEGER NOT NULL,
+  output_tokens INTEGER NOT NULL,
+  cost_usd REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS costs_by_day ON costs(day);
+PRAGMA user_version = 1;
+`
+
+export function openDb(path: string): Db {
+  if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
+  const db = new Database(path)
+  db.pragma('journal_mode = WAL')
+  db.pragma('foreign_keys = ON')
+  db.exec(SCHEMA)
+  return db
+}
