@@ -1,10 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { CanvasTexture, type MeshBasicMaterial, SRGBColorSpace } from 'three'
-import { STATUS } from './agents'
 import type { Item } from './layout'
 import { isTyping } from './pose'
-import { reducedMotion } from './Character'
+import { reducedMotion } from './motion'
 
 const WIDTH = 160
 const HEIGHT = 93
@@ -48,7 +47,7 @@ export function LiveScreen({ desk, mode, offset }: { desk: Pick<Item, 'x' | 'z' 
       ctx.lineTo(118, 78)
       ctx.lineTo(42, 78)
       ctx.fill()
-      ctx.fillStyle = STATUS.error.color
+      ctx.fillStyle = '#c42f25'
       ctx.fillRect(76, 34, 8, 24)
       ctx.fillRect(76, 63, 8, 8)
     } else {

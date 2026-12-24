@@ -31,7 +31,7 @@ function join(parts: BufferGeometry[]) {
   return merged
 }
 
-function headParts({ skin, hair, style, accessory }: Look, shirt: string): BufferGeometry[] {
+function headParts({ shirt, skin, hair, style, accessory }: Look): BufferGeometry[] {
   const dark = '#2a2320'
   const parts = [
     part(new CylinderGeometry(0.06, 0.065, 0.12, 12), skin, [0, 0, 0]),
@@ -86,11 +86,12 @@ export interface Figure {
 }
 
 /** Mỗi khớp có gốc toạ độ ở điểm xoay; chi buông dọc theo -y, mặt quay về -z. */
-export function buildFigure(look: Look, shirt: string): Figure {
+export function buildFigure(look: Look): Figure {
+  const { shirt } = look
   const { thigh, shin, upperArm, foreArm } = BODY
   const collar = new Color(shirt).lerp(new Color('#ffffff'), 0.55).getStyle()
   return {
-    head: join(headParts(look, shirt)),
+    head: join(headParts(look)),
     torso: join([
       part(rounded(0.36, 0.44, 0.23, 0.09), shirt, [0, 0.27, 0]),
       part(rounded(0.33, 0.16, 0.22, 0.07), look.trousers, [0, 0.03, 0]),

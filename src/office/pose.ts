@@ -1,4 +1,4 @@
-import type { Status } from './agents'
+import type { AgentStatus } from '../../shared/types'
 
 /** Kích thước xương, mét. */
 export const BODY = {
@@ -169,10 +169,10 @@ export function walk(p: Pose, travelled: number) {
   p.armR.roll = 0.1
 }
 
-const STILL: Record<Status, (p: Pose, t: number) => void> = { working, idle: stand, meeting, waiting, error }
+const STILL: Record<AgentStatus, (p: Pose, t: number) => void> = { working, idle: stand, meeting, waiting, error }
 
 /** Tư thế khi đã đến chỗ, theo trạng thái. */
-export function settle(p: Pose, status: Status, t: number) {
+export function settle(p: Pose, status: AgentStatus, t: number) {
   STILL[status](p, t)
 }
 

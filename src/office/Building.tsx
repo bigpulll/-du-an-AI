@@ -48,7 +48,7 @@ function RoomFloor({ room }: { room: (typeof ROOMS)[number] }) {
         <planeGeometry args={[room.x1 - room.x0 - inset * 2, room.z1 - room.z0 - inset * 2]} />
         <meshLambertMaterial color={room.color} transparent opacity={0.42} depthWrite={false} />
       </mesh>
-      <sprite position={[x, 0.2, room.z1 - 1]} scale={[scale * (LABEL_PIXELS.width / LABEL_PIXELS.height), scale, 1]} renderOrder={10}>
+      <sprite position={[x, 0.2, room.z1 + (room.z0 < 0 ? -0.1 : 0.3)]} scale={[scale * (LABEL_PIXELS.width / LABEL_PIXELS.height), scale, 1]} renderOrder={10}>
         <spriteMaterial map={label} sizeAttenuation={false} depthTest={false} toneMapped={false} />
       </sprite>
     </>

@@ -1,17 +1,15 @@
-import type { Item, RoomId } from './layout'
+import type { Agent } from '../../shared/types'
+import type { Item } from './layout'
 
-export type Status = 'working' | 'idle' | 'meeting' | 'waiting' | 'error'
-export type Department = Extract<RoomId, 'dev' | 'marketing' | 'sales' | 'support' | 'it'>
-
-export const STATUS: Record<Status, { label: string; color: string }> = {
-  working: { label: 'Đang làm', color: '#5fd68a' },
-  idle: { label: 'Rảnh', color: '#a5bdc6' },
-  meeting: { label: 'Đang họp', color: '#b9a2ff' },
-  waiting: { label: 'Chờ duyệt', color: '#f5b942' },
-  error: { label: 'Lỗi', color: '#ff5a4d' },
+export interface Spot {
+  x: number
+  z: number
+  /** 0 là quay mặt về -z. */
+  heading: number
 }
 
 export interface Look {
+  shirt: string
   skin: string
   hair: string
   trousers: string
@@ -19,62 +17,97 @@ export interface Look {
   accessory?: 'headset' | 'glasses'
 }
 
-export const LOOKS: Record<Department, Look> = {
-  dev: { skin: '#e8b48c', hair: '#2b211d', trousers: '#39434f', style: 'cap' },
-  marketing: { skin: '#f0c3a0', hair: '#5a3424', trousers: '#3b3f58', style: 'bob' },
-  sales: { skin: '#d99f75', hair: '#1f1b1b', trousers: '#4a4038', style: 'swept' },
-  support: { skin: '#eebc96', hair: '#33231c', trousers: '#3a4a50', style: 'bun', accessory: 'headset' },
-  it: { skin: '#dba67e', hair: '#3b2a20', trousers: '#40464b', style: 'short', accessory: 'glasses' },
+type Placement = Pick<Item, 'x' | 'z' | 'turn'>
+
+interface Cast {
+  look: Look
+  desk: Placement
 }
 
-/** Chỗ đứng hoặc ngồi trên sàn. heading 0 là quay mặt về -z. */
-export interface Spot { x: number; z: number; heading: number }
+/** Ngoại hình và bàn riêng của từng agent. Agent chưa có ở đây thì không hiện trong văn phòng. */
+export const CAST = {
+  dev: {
+    desk: { x: -10.6, z: -6.4, turn: 0 },
+    look: { shirt: '#5b78d6', skin: '#e8b48c', hair: '#2b211d', trousers: '#39434f', style: 'cap' },
+  },
+  marketing: {
+    desk: { x: -4.9, z: -6.4, turn: 0 },
+    look: { shirt: '#d9708f', skin: '#f0c3a0', hair: '#5a3424', trousers: '#3b3f58', style: 'bob' },
+  },
+  sales: {
+    desk: { x: 1.1, z: -3.4, turn: 1 },
+    look: { shirt: '#d58a3c', skin: '#d99f75', hair: '#1f1b1b', trousers: '#4a4038', style: 'swept' },
+  },
+  support: {
+    desk: { x: -10.7, z: 1.85, turn: 0 },
+    look: { shirt: '#3f9d8c', skin: '#eebc96', hair: '#33231c', trousers: '#3a4a50', style: 'bun', accessory: 'headset' },
+  },
+  it: {
+    desk: { x: -6.9, z: 5.4, turn: 1 },
+    look: { shirt: '#7f8f45', skin: '#dba67e', hair: '#3b2a20', trousers: '#40464b', style: 'short', accessory: 'glasses' },
+  },
+  pm: {
+    desk: { x: 1.1, z: -5.7, turn: 1 },
+    look: { shirt: '#8a63b8', skin: '#e6b08a', hair: '#241c1a', trousers: '#33363d', style: 'bob', accessory: 'glasses' },
+  },
+  design: {
+    desk: { x: -12.7, z: -6.4, turn: 0 },
+    look: { shirt: '#d9b23c', skin: '#f0c6a4', hair: '#7a4526', trousers: '#4b4a5c', style: 'bun' },
+  },
+  qa: {
+    desk: { x: -8.5, z: -6.4, turn: 0 },
+    look: { shirt: '#b5483c', skin: '#cf956c', hair: '#1d1918', trousers: '#3d4348', style: 'swept', accessory: 'glasses' },
+  },
+} satisfies Record<string, Cast>
 
-/** Chỗ ngồi của một bàn hoặc ghế: người ngồi hơi nhích về phía bàn. */
-export function seatOf({ x, z, turn }: Pick<Item, 'x' | 'z' | 'turn'>, offset: number): Spot {
+export type CastId = keyof typeof CAST
+export const CAST_IDS = Object.keys(CAST) as CastId[]
+
+/** Phần dữ liệu của agent mà văn phòng cần. */
+export type OfficeAgent = Pick<Agent, 'name' | 'role' | 'permission' | 'status' | 'currentTask' | 'currentTaskId' | 'costToday'> & { id: CastId }
+
+export const inOffice = (agents: Agent[]): OfficeAgent[] => agents.filter((agent): agent is Agent & OfficeAgent => agent.id in CAST)
+
+/** Người ngồi hơi nhích về phía bàn so với tâm món đồ. */
+function seatOf({ x, z, turn }: Placement, offset: number): Spot {
   const heading = (turn * Math.PI) / 2
   return { x: x + Math.sin(heading) * offset, z: z + Math.cos(heading) * offset, heading }
 }
 
-export const DESK_SEAT = 0.7
-export const CHAIR_SEAT = -0.06
+export const deskSeat = (id: CastId) => seatOf(CAST[id].desk, 0.7)
 
-/** Bàn làm việc của từng phòng ban. */
-export const DESKS: Record<Department, Pick<Item, 'x' | 'z' | 'turn'>> = {
-  dev: { x: -10.6, z: -6.4, turn: 0 },
-  marketing: { x: -4.9, z: -6.4, turn: 0 },
-  sales: { x: 1.1, z: -3.4, turn: 1 },
-  support: { x: -10.7, z: 1.85, turn: 0 },
-  it: { x: -6.9, z: 5.4, turn: 1 },
-}
-
-const MEETING_SEAT = seatOf({ x: 3.7, z: 3.25, turn: 2 }, CHAIR_SEAT)
-const CEO_VISIT: Spot = { x: 9.55, z: -4.3, heading: -Math.PI / 2 }
-/** Đoạn đi dạo trong khu cà phê, nằm giữa quầy và dãy bàn. */
-export const CAFE_WALK: [Spot, Spot] = [
-  { x: 9.1, z: 2.1, heading: 0 },
-  { x: 9.1, z: 5.5, heading: Math.PI },
+/** Mỗi agent có một ghế họp riêng, nên bao nhiêu người họp cùng lúc cũng không trùng chỗ. */
+const MEETING: Placement[] = [
+  { x: 3.7, z: 3.25, turn: 2 },
+  { x: 2.5, z: 3.25, turn: 2 },
+  { x: 4.9, z: 3.25, turn: 2 },
+  { x: 1.6, z: 4.3, turn: 3 },
+  { x: 5.8, z: 4.3, turn: 1 },
+  { x: 3.7, z: 5.35, turn: 0 },
+  { x: 2.5, z: 5.35, turn: 0 },
+  { x: 4.9, z: 5.35, turn: 0 },
 ]
+export const meetingSeat = (id: CastId) => seatOf(MEETING[CAST_IDS.indexOf(id)], -0.06)
 
-export function spotFor(department: Department, status: Status): Spot {
-  switch (status) {
-    case 'working':
-    case 'error':
-      return seatOf(DESKS[department], DESK_SEAT)
-    case 'meeting':
-      return MEETING_SEAT
-    case 'waiting':
-      return CEO_VISIT
-    case 'idle':
-      return CAFE_WALK[0]
-  }
+/** Chỗ chờ trước bàn Tổng giám đốc, ai cũng quay mặt về bàn. */
+const VISITORS: [number, number][] = [
+  [9.5, -4.6], [10.2, -3.6], [11.3, -3.6], [12.3, -3.6], [9.2, -3.4], [10.7, -2.5], [11.8, -2.5], [9.7, -2.4],
+]
+export function visitorSpot(id: CastId): Spot {
+  const [x, z] = VISITORS[CAST_IDS.indexOf(id)]
+  return { x, z, heading: Math.atan2(-(11.2 - x), -(-5 - z)) }
 }
 
-/** Bước 2: mỗi phòng ban giữ một trạng thái để xem đủ năm hoạt ảnh. */
-export const PREVIEW: { department: Department; status: Status }[] = [
-  { department: 'dev', status: 'working' },
-  { department: 'marketing', status: 'waiting' },
-  { department: 'sales', status: 'idle' },
-  { department: 'support', status: 'meeting' },
-  { department: 'it', status: 'error' },
+/** Các chỗ đứng nghỉ trong khu cà phê; nhiều hơn số agent để luôn còn chỗ trống mà đổi. */
+export const CAFE_SPOTS: Spot[] = [
+  { x: 8.75, z: 3.1, heading: Math.PI / 2 },
+  { x: 8.75, z: 5.2, heading: Math.PI / 2 },
+  { x: 10.1, z: 2.4, heading: Math.PI },
+  { x: 12.4, z: 2.4, heading: Math.PI * 0.75 },
+  { x: 13.3, z: 3.9, heading: Math.PI / 2 },
+  { x: 10.3, z: 5, heading: -Math.PI * 0.8 },
+  { x: 12.4, z: 4.7, heading: Math.PI * 0.3 },
+  { x: 8.75, z: 4.15, heading: Math.PI / 2 },
+  { x: 10.6, z: 6.2, heading: -Math.PI / 2 },
+  { x: 9.6, z: 3.4, heading: -Math.PI / 2 },
 ]

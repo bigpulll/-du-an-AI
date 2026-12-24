@@ -25,7 +25,10 @@ export function homeView(aspect: number, margin = 1.06): { position: Vector3; ta
   const tanX = tanY * aspect
 
   const corners: Vector3[] = []
-  for (const x of [BUILDING.x0, BUILDING.x1]) for (const y of [-0.3, 1.6]) for (const z of [BUILDING.z0, BUILDING.z1]) corners.push(new Vector3(x, y, z))
+  for (const x of [BUILDING.x0, BUILDING.x1]) for (const z of [BUILDING.z0, BUILDING.z1]) {
+    // Phía xa chừa thêm chỗ cho bong bóng trên đầu nhân vật.
+    for (const y of [-0.3, z === BUILDING.z0 ? 3.4 : 1.6]) corners.push(new Vector3(x, y, z))
+  }
 
   const target = new Vector3()
   let distance = 60

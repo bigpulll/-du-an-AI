@@ -124,12 +124,12 @@ export const ITEMS: Item[] = [
   item('it', 'plant', -1.5, 6.5),
 
   item('meeting', 'meetingTable', 3.7, 4.3),
-  item('meeting', 'chair', 2.7, 3.25, 2),
+  item('meeting', 'chair', 2.5, 3.25, 2),
   item('meeting', 'chair', 3.7, 3.25, 2),
-  item('meeting', 'chair', 4.7, 3.25, 2),
-  item('meeting', 'chair', 2.7, 5.35, 0),
+  item('meeting', 'chair', 4.9, 3.25, 2),
+  item('meeting', 'chair', 2.5, 5.35, 0),
   item('meeting', 'chair', 3.7, 5.35, 0),
-  item('meeting', 'chair', 4.7, 5.35, 0),
+  item('meeting', 'chair', 4.9, 5.35, 0),
   item('meeting', 'chair', 1.6, 4.3, 3),
   item('meeting', 'chair', 5.8, 4.3, 1),
   item('meeting', 'screen', 3.7, 1.5),
@@ -192,3 +192,16 @@ export const WALLS: Wall[] = [
   ...partitions(back.z0, back.z1),
   ...partitions(front.z0, front.z1),
 ]
+
+export const WALL_THICKNESS = 0.12
+/** Bề ngang mỗi trụ khung cửa lấn vào lối đi. */
+export const DOOR_JAMB = 0.02
+/** Cánh cửa trượt nằm lệch khỏi mặt vách một khoảng này. */
+export const LEAF_OFFSET = 0.1
+
+/** Tâm của cánh cửa trượt khi mở: nép về phía giữa phòng. */
+export function leafCenter(wall: Wall, { at, width }: Wall['openings'][number]) {
+  const room = ROOMS.find((r) => wall.axis === 'x' && r.door.x === at && (r.z0 === wall.at || r.z1 === wall.at))
+  const direction = room && (room.x0 + room.x1) / 2 < at ? -1 : 1
+  return at + direction * (width - 0.12)
+}

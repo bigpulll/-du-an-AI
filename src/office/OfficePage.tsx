@@ -1,15 +1,24 @@
 import { Canvas } from '@react-three/fiber'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AgentPanel } from './AgentPanel'
+import type { CastId } from './agents'
+import { Bubbles } from './Bubbles'
 import { Building } from './Building'
 import { FOV } from './camera'
 import { type CameraHandle, CameraRig } from './CameraRig'
 import { Lights } from './Lights'
+import './office.css'
 import { People } from './People'
+import { DEMO, useOffice } from './source'
 
 export default function OfficePage() {
   const camera = useRef<CameraHandle>(null)
   const [explored, setExplored] = useState(false)
   const [fontReady, setFontReady] = useState(false)
+  const [selected, setSelected] = useState<CastId | null>(null)
+  const { agents, link } = useOffice()
+  const agent = agents.find(({ id }) => id === selected)
+  const deselect = useCallback(() => setSelected(null), [])
 
   // Tên khu được vẽ bằng canvas nên cần phông chữ tải xong trước.
   useEffect(() => {
@@ -21,30 +30,38 @@ export default function OfficePage() {
   if (!fontReady) return <div className="notice" role="status">Đang mở văn phòng…</div>
 
   return (
-    <>
+    <div className="office">
       <Canvas
         shadows="percentage"
         dpr={[1, 1.75]}
         camera={{ fov: FOV, near: 1, far: 220 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        role="img"
         aria-label="Văn phòng nhìn chéo từ trên xuống, gồm tám khu: Phát triển game, Marketing, Kinh doanh, Tổng giám đốc, CSKH, IT, phòng họp và khu pha cà phê."
+        onPointerMissed={deselect}
       >
         <color attach="background" args={['#071a24']} />
         <Lights />
         <Building />
-        <People />
-        <CameraRig ref={camera} onExplore={() => setExplored(true)} />
+        <People agents={agents} selected={selected} onSelect={setSelected} />
+        <CameraRig ref={camera} follow={agent ? selected : null} onExplore={() => setExplored(true)} />
       </Canvas>
-      <div className="camera-controls">
+      <Bubbles agents={agents} selected={selected} onSelect={setSelected} />
+      {!agents.length && (
+        <p className="office-status" role="status">
+          {link === 'connecting' ? 'Đang tải trạng thái agent…' : link === 'lost' ? 'Chưa nối được với backend nên văn phòng đang trống. Chạy npm run dev, nhân vật sẽ tự hiện ra.' : 'Chưa có agent nào.'}
+        </p>
+      )}
+      {DEMO && <p className="office-status demo">Bản xem thử, dữ liệu mẫu</p>}
+      <div className={agent ? 'camera-controls beside-panel' : 'camera-controls'}>
         <button type="button" className="button icon" aria-label="Phóng to" onClick={() => camera.current?.zoom(0.75)}>+</button>
         <button type="button" className="button icon" aria-label="Thu nhỏ" onClick={() => camera.current?.zoom(1.33)}>−</button>
-        <button type="button" className="button" onClick={() => camera.current?.home()}>Về góc mặc định</button>
+        <button type="button" className="button" onClick={() => { deselect(); camera.current?.home() }}>Về góc mặc định</button>
       </div>
-      {!explored && <p className="hint">
-        <span className="mouse">Kéo để xoay, lăn chuột để phóng to, kéo chuột phải để dời.</span>
-        <span className="touch">Một ngón để xoay, hai ngón để phóng to và dời.</span>
+      {agent && <AgentPanel key={agent.id} agent={agent} onClose={deselect} />}
+      {!explored && !agent && <p className="hint">
+        <span className="mouse">Kéo để xoay, lăn chuột để phóng to, bấm vào nhân vật để xem việc.</span>
+        <span className="touch">Một ngón để xoay, hai ngón để phóng to, chạm vào nhân vật để xem việc.</span>
       </p>}
-    </>
+    </div>
   )
 }

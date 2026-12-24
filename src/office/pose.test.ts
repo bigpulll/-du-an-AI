@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Status } from './agents'
+import type { AgentStatus } from '../../shared/types'
 import { BODY, createPose, reach, settle, walk } from './pose'
 
 /** Vị trí bàn tay so với hông, tính ngược từ góc khớp. */
@@ -28,7 +28,7 @@ describe('tư thế nhân vật', () => {
       pose.hipY - Math.cos(leg.hip) * BODY.thigh - Math.cos(leg.hip + leg.knee) * BODY.shin))
     let low = Infinity
     for (let t = 0; t < 20; t += 0.05) {
-      for (const status of ['working', 'idle', 'meeting', 'waiting', 'error'] as Status[]) {
+      for (const status of ['working', 'idle', 'meeting', 'waiting', 'error'] as AgentStatus[]) {
         settle(pose, status, t)
         low = Math.min(low, lowest())
       }
