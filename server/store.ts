@@ -31,7 +31,11 @@ const PATCH_COLUMN: Record<keyof TaskPatch, string> = {
 export class Store extends EventEmitter {
   constructor(readonly db: Db, readonly now: () => number = Date.now) {
     super()
-    const insert = db.prepare("INSERT OR IGNORE INTO agents (id, name, department, role, permission, position) VALUES (?, ?, ?, ?, 'Chỉ đọc', ?)")
+    // Dữ liệu cũ vẫn giữ, chỉ cập nhật tên và mô tả theo bản mới.
+    const insert = db.prepare(`
+      INSERT INTO agents (id, name, department, role, permission, position) VALUES (?, ?, ?, ?, 'Chỉ đọc', ?)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, department = excluded.department, role = excluded.role, position = excluded.position
+    `)
     AGENTS.forEach((agent, index) => insert.run(agent.id, agent.name, agent.name, agent.role, index))
   }
 
