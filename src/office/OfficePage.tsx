@@ -6,6 +6,7 @@ import { Bubbles } from './Bubbles'
 import { Building } from './Building'
 import { FOV } from './camera'
 import { type CameraHandle, CameraRig } from './CameraRig'
+import { FpsMeter } from './FpsMeter'
 import { Lights } from './Lights'
 import './office.css'
 import { People } from './People'
@@ -16,6 +17,7 @@ export default function OfficePage() {
   const [explored, setExplored] = useState(false)
   const [fontReady, setFontReady] = useState(false)
   const [selected, setSelected] = useState<CastId | null>(null)
+  const [fps, setFps] = useState<'off' | 'measuring' | string[]>('off')
   const { agents, link } = useOffice()
   const agent = agents.find(({ id }) => id === selected)
   const deselect = useCallback(() => setSelected(null), [])
@@ -43,6 +45,7 @@ export default function OfficePage() {
         <Lights />
         <Building />
         <People agents={agents} selected={selected} onSelect={setSelected} />
+        {fps === 'measuring' && <FpsMeter onDone={setFps} />}
         <CameraRig ref={camera} follow={agent ? selected : null} onExplore={() => setExplored(true)} />
       </Canvas>
       <Bubbles agents={agents} selected={selected} onSelect={setSelected} />
@@ -56,7 +59,18 @@ export default function OfficePage() {
         <button type="button" className="button icon" aria-label="Phóng to" onClick={() => camera.current?.zoom(0.75)}>+</button>
         <button type="button" className="button icon" aria-label="Thu nhỏ" onClick={() => camera.current?.zoom(1.33)}>−</button>
         <button type="button" className="button" onClick={() => { deselect(); camera.current?.home() }}>Về góc mặc định</button>
+        <button type="button" className="button measure" disabled={fps === 'measuring'} onClick={() => setFps('measuring')}>Đo FPS</button>
       </div>
+      {fps !== 'off' && (
+        <div className="fps" role="status">
+          {fps === 'measuring' ? 'Đang đo trong 10 giây, đừng chuyển tab…' : (
+            <>
+              {fps.map((line) => <p key={line}>{line}</p>)}
+              <button type="button" className="button" onClick={() => setFps('off')}>Đóng</button>
+            </>
+          )}
+        </div>
+      )}
       {agent && <AgentPanel key={agent.id} agent={agent} onClose={deselect} />}
       {!explored && !agent && <p className="hint">
         <span className="mouse">Kéo để xoay, lăn chuột để phóng to, bấm vào nhân vật để xem việc.</span>
