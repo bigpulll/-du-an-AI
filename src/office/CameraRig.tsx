@@ -46,7 +46,8 @@ export function CameraRig({ ref, onExplore }: { ref: Ref<CameraHandle>; onExplor
     <CameraControls
       ref={controls}
       makeDefault
-      minDistance={6}
+      dollyToCursor
+      minDistance={4}
       minPolarAngle={0.15}
       maxPolarAngle={1.32}
       smoothTime={0.3}

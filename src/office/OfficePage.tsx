@@ -4,6 +4,7 @@ import { Building } from './Building'
 import { FOV } from './camera'
 import { type CameraHandle, CameraRig } from './CameraRig'
 import { Lights } from './Lights'
+import { People } from './People'
 
 export default function OfficePage() {
   const camera = useRef<CameraHandle>(null)
@@ -24,7 +25,6 @@ export default function OfficePage() {
       <Canvas
         shadows="percentage"
         dpr={[1, 1.75]}
-        frameloop="demand"
         camera={{ fov: FOV, near: 1, far: 220 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         role="img"
@@ -33,6 +33,7 @@ export default function OfficePage() {
         <color attach="background" args={['#071a24']} />
         <Lights />
         <Building />
+        <People />
         <CameraRig ref={camera} onExplore={() => setExplored(true)} />
       </Canvas>
       <div className="camera-controls">
