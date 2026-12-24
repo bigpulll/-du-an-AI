@@ -14,6 +14,9 @@ import { Runner } from './runner'
 import { seedDemo, startSimulator } from './simulator'
 import { Store } from './store'
 
+/** Đủ để agent ở phòng xa nhất đi tới phòng họp trong Văn phòng 3D. */
+const BRIEFING_MS = 15_000
+
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 
 function createProvider(config: Config): ModelProvider {
@@ -27,7 +30,7 @@ async function main() {
   const provider = createProvider(config)
 
   // Hai tệp riêng để dữ liệu và chi phí giả lập không lẫn với thật.
-  const store = new Store(openDb(root(provider.simulated ? 'data/gia-lap.db' : 'data/cong-ty-ai.db')))
+  const store = new Store(openDb(root(provider.simulated ? 'data/gia-lap.db' : 'data/cong-ty-ai.db')), Date.now, BRIEFING_MS)
   // Trước khi bật MCP server, để thư mục workspace/ luôn có sẵn.
   const dataset = new Dataset(root('workspace/data'))
   const copied = dataset.seed()

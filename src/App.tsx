@@ -110,7 +110,7 @@ export function App() {
           <main className="stage">
             <PageErrorBoundary>
               <Suspense fallback={<div className="notice" role="status">Đang mở văn phòng…</div>}>
-                <OfficePage />
+                <OfficePage paused={assigning || taskId !== null} />
               </Suspense>
             </PageErrorBoundary>
           </main>

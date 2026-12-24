@@ -28,7 +28,7 @@ const pick = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)]
 
 function demoState({ tasks, approval, ...agent }: DemoAgent, status: AgentStatus): OfficeAgent {
   const task = status === 'waiting' ? approval : status === 'working' || status === 'error' ? pick(tasks) : null
-  return { ...agent, permission: 'Chỉ đọc', status, currentTask: task, currentTaskId: null, costToday: 0 }
+  return { ...agent, permission: 'Chỉ đọc', status, currentTask: task, currentTaskId: null, costToday: 0, pendingTasks: [] }
 }
 
 /** Mỗi 8 đến 15 giây đổi trạng thái của một agent. */
@@ -53,7 +53,7 @@ function useDemo(): { agents: OfficeAgent[]; link: Live['link'] } {
 
 function useBackend() {
   const { data, link } = useLive()
-  const agents = useMemo(() => inOffice(data?.agents ?? []), [data])
+  const agents = useMemo(() => inOffice(data?.agents ?? [], data?.approvals ?? []), [data])
   return { agents, link }
 }
 

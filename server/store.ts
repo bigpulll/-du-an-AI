@@ -35,7 +35,8 @@ const PATCH_COLUMN: Record<keyof TaskPatch, string> = {
 
 /** Mọi câu lệnh SQL nằm ở đây. Phát 'change' sau mỗi lần ghi để đẩy realtime. */
 export class Store extends EventEmitter {
-  constructor(readonly db: Db, readonly now: () => number = Date.now) {
+  /** briefingMs: việc PM vừa giao phải chờ bấy lâu mới bắt đầu, để agent kịp vào họp nhận việc. */
+  constructor(readonly db: Db, readonly now: () => number = Date.now, private readonly briefingMs = 0) {
     super()
     // Dữ liệu cũ vẫn giữ, chỉ cập nhật tên và mô tả theo bản mới.
     const insert = db.prepare(`
@@ -85,15 +86,18 @@ export class Store extends EventEmitter {
     const latest = this.db.prepare('SELECT id, title FROM tasks WHERE agent_id = ? AND status = ? ORDER BY updated_at DESC, id DESC LIMIT 1')
     const cost = this.db.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS total FROM costs WHERE day = ? AND agent_id = ? AND status <> 'reserved'")
     const day = vnDay(this.now())
+    const briefing = this.briefing()
 
     return rows.map(({ mood, ...agent }) => {
       const find = (status: TaskStatus) => latest.get(agent.id, status) as { id: number; title: string } | undefined
       const running = find('running')
       const delegating = find('delegating')
       const waiting = find('awaiting')
+      const assigned = briefing.find((task) => task.agentId === agent.id)
+      const briefed = assigned ?? briefing.find((task) => task.parentId === delegating?.id)
       // Có kết quả chờ duyệt thì ở phòng Tổng giám đốc, chỉ về bàn khi có việc khác để làm.
-      const status = running ? 'working' : waiting ? 'waiting' : mood === 'error' ? 'error' : delegating || mood === 'meeting' ? 'meeting' : 'idle'
-      const task = status === 'working' ? running : status === 'meeting' ? delegating : status === 'waiting' ? waiting : status === 'error' ? find('failed') : undefined
+      const status = running ? 'working' : briefed ? 'meeting' : waiting ? 'waiting' : mood === 'error' ? 'error' : delegating || mood === 'meeting' ? 'meeting' : 'idle'
+      const task = status === 'working' ? running : status === 'meeting' ? assigned ?? delegating : status === 'waiting' ? waiting : status === 'error' ? find('failed') : undefined
       return {
         ...agent,
         writes: profileOf(agent.id).writes ?? false,
@@ -144,14 +148,28 @@ export class Store extends EventEmitter {
     return this.db.prepare(`SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE status = ? ORDER BY id`).all(status) as unknown[] as FullTask[]
   }
 
+  /** Việc PM vừa giao, agent còn đang họp nhận việc nên chưa bắt đầu. */
+  private briefing() {
+    return this.db.prepare(`
+      SELECT id, title, agent_id AS agentId, parent_id AS parentId, created_at AS createdAt FROM tasks
+      WHERE status = 'queued' AND parent_id IS NOT NULL AND created_at > ? ORDER BY id
+    `).all(this.now() - this.briefingMs) as unknown[] as Pick<Task, 'id' | 'title' | 'agentId' | 'parentId' | 'createdAt'>[]
+  }
+
+  /** Còn bao lâu nữa thì cuộc họp giao việc gần nhất tan, ms. null khi không có cuộc họp nào. */
+  briefingLeft(): number | null {
+    const ends = this.briefing().map((task) => task.createdAt + this.briefingMs - this.now())
+    return ends.length ? Math.min(...ends) : null
+  }
+
   /** Việc cũ nhất đang chờ của mỗi agent chưa bận. */
   nextTasks(): FullTask[] {
     return this.db.prepare(`
       SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE id IN (
-        SELECT MIN(id) FROM tasks WHERE status = 'queued'
+        SELECT MIN(id) FROM tasks WHERE status = 'queued' AND (parent_id IS NULL OR created_at <= ?)
         AND agent_id NOT IN (SELECT agent_id FROM tasks WHERE status = 'running') GROUP BY agent_id
       ) ORDER BY id
-    `).all() as unknown[] as FullTask[]
+    `).all(this.now() - this.briefingMs) as unknown[] as FullTask[]
   }
 
   /** Chỉ ghi khi việc đang đúng trạng thái `from`. Trả về false nếu không phải. */

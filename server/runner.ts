@@ -53,6 +53,7 @@ Viết tiếng Việt, văn bản thuần không dùng ký hiệu Markdown, ng�
 export class Runner {
   private readonly active = new Set<Promise<void>>()
   private stopped = false
+  private meeting: NodeJS.Timeout | undefined
 
   constructor(private readonly store: Store, private readonly gateway: Gateway, private readonly maxOutputTokens: number, private readonly files = new AgentFiles(), private readonly fileTools: FileTools | null = null, private readonly dataset: Dataset | null = null) {}
 
@@ -155,10 +156,18 @@ export class Runner {
       })
       this.active.add(work)
     }
+    // Họp giao việc xong thì các agent mới bắt đầu làm.
+    clearTimeout(this.meeting)
+    const left = this.store.briefingLeft()
+    if (left !== null) this.meeting = setTimeout(() => {
+      this.pump()
+      this.store.emit('change')
+    }, left)
   }
 
   stop() {
     this.stopped = true
+    clearTimeout(this.meeting)
   }
 
   /** Chờ mọi việc đang chạy xong, kể cả việc được xếp hàng tiếp theo. */
