@@ -9,7 +9,7 @@ import { vnDay } from './time'
 import { runTool, toolsFor } from './tools'
 
 /** Lưu cả lời dặn lúc bắt đầu: sửa tệp vai trò giữa chừng không làm lệch cuộc trao đổi đang dở. */
-interface Session { system: string; prompt: string; turns: Turn[]; limit: number }
+interface Session { provider: string; system: string; prompt: string; turns: Turn[]; limit: number }
 
 const SETTLED: TaskStatus[] = ['done', 'failed', 'rejected']
 
@@ -130,7 +130,12 @@ export class Runner {
       const latest = store.approvalsOf(task.id).at(-1)
       const approved = latest?.status === 'approved' ? latest : undefined
       const planning = task.agentId === 'pm' && !children.length
-      const session = task.session ? (JSON.parse(task.session) as Session) : this.open(task, children, planning, approved)
+      const saved = task.session ? (JSON.parse(task.session) as Session) : null
+      // Các lượt cũ theo định dạng riêng của từng nhà cung cấp. Đổi nhà cung cấp thì làm lại từ đầu.
+      // Bản trước chỉ có Claude nên không lưu tên.
+      const usable = saved && (saved.provider ?? 'Claude') === this.gateway.provider.name
+      if (saved && !usable) task.steps = 0
+      const session = usable ? saved : this.open(task, children, planning, approved)
       const text = await this.converse(task, session, planning)
       if (planning) this.delegate(task, parse('plan', text))
       else this.finish(task, parse('result', text), approved)
@@ -141,6 +146,7 @@ export class Runner {
 
   private open(task: FullTask, children: FullTask[], planning: boolean, approved: Approval | undefined): Session {
     return {
+      provider: this.gateway.provider.name,
       system: this.systemFor(task.agentId, planning),
       prompt: promptFor(task, children, approved),
       turns: [],

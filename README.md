@@ -14,15 +14,30 @@ npm test         # kiểm tra backend và mặt bằng văn phòng
 npm run build    # kiểm tra kiểu và đóng gói
 ```
 
-Chưa có API key thì web chạy **giả lập**: agent trả lời mẫu, tự nhận việc mẫu mỗi 8 đến 15 giây khi có người đang xem, không gọi mạng và không tốn tiền.
+Mặc định web chạy **giả lập**, kể cả khi `.env` đã có API key: agent trả lời mẫu, tự nhận việc mẫu mỗi 8 đến 15 giây khi có người đang xem, không gọi mạng và không tốn tiền.
 
-## Dùng Claude thật
+## Dùng model thật
 
 1. Chép `.env.example` thành `.env`.
-2. Điền `ANTHROPIC_API_KEY`, lấy ở https://platform.claude.com.
+2. Đặt `AI_PROVIDER` và điền key tương ứng theo bảng dưới.
 3. Khởi động lại.
 
-Key chỉ được đọc từ `.env`, ở phía máy chủ. Mặc định dùng `claude-opus-5-6`; model này yêu cầu Anthropic lưu dữ liệu 30 ngày. Đổi model, hạn mức và độ kỹ trong `.env`.
+| `AI_PROVIDER` | Key cần có | Model mặc định |
+| --- | --- | --- |
+| `mock` | Không cần | Giả lập |
+| `gemini` | `GEMINI_API_KEY`, lấy ở https://aistudio.google.com/apikey | `gemini-3.5-flash-lite` |
+| `anthropic` | `ANTHROPIC_API_KEY`, lấy ở https://platform.claude.com | `claude-opus-5-6`, Anthropic lưu dữ liệu 30 ngày |
+
+Key chỉ được đọc từ `.env`, ở phía máy chủ. Đổi model, hạn mức và độ kỹ trong `.env`. `.env` cũ ghi `AI_PROVIDER=auto` thì nay chạy giả lập.
+
+Đổi nhà cung cấp khi có việc đang tạm dừng thì việc đó làm lại từ đầu.
+
+### Gói miễn phí của Gemini
+
+- Google dùng nội dung gửi lên và câu trả lời để cải tiến sản phẩm, và có thể có người đọc. [Điều khoản](https://ai.google.dev/gemini-api/terms) dặn không gửi thông tin nhạy cảm hay bí mật. Tài liệu trong `agents/` và nội dung việc bạn giao đều được gửi đi. Bật thanh toán cho dự án Google thì nội dung không còn bị dùng như vậy.
+- Google không công bố số lượt cố định, xem số của bạn ở https://aistudio.google.com/rate-limit. Các bài đo của bên thứ ba tháng 10/2026 ghi Flash-Lite khoảng 15 lượt mỗi phút và 500 lượt mỗi ngày, `gemini-3.8-flash` chỉ khoảng 20 lượt mỗi ngày. Vì vậy mặc định là Flash-Lite.
+- Hết lượt trong phút thì backend tự chờ rồi gọi lại, tối đa hai lần. Hết lượt trong ngày thì việc báo lỗi, bấm "Chạy lại" sau 14 hoặc 15 giờ Việt Nam.
+- API không cho biết key thuộc gói nào, nên trang Chi phí và hạn mức luôn tính theo giá trả phí. Dùng gói miễn phí thì Google không thu khoản đó.
 
 Dữ liệu thật nằm ở `data/cong-ty-ai.db`, dữ liệu giả lập ở `data/gia-lap.db`, không lẫn nhau.
 
@@ -31,7 +46,7 @@ Dữ liệu thật nằm ở `data/cong-ty-ai.db`, dữ liệu giả lập ở `
 - Trước mỗi lần gọi, backend giữ trước mức tốn tối đa của lần đó. Nếu tổng có thể vượt `DAILY_LIMIT_USD` (mặc định 1 USD) thì không gọi và việc chuyển sang "Tạm dừng vì hết ngân sách". Vì vậy web dừng hơi sớm hơn đúng 1 USD.
 - Hạn mức tính lại lúc 0 giờ Việt Nam, các việc đang tạm dừng tự chạy tiếp.
 - Mất kết nối giữa chừng thì tính theo mức tối đa, vì có thể đã bị thu tiền.
-- Hạn mức dựa trên bảng giá trong `server/llm/pricing.ts`. Anthropic đổi giá thì phải sửa ở đó. Nên đặt thêm giới hạn chi tiêu trong Claude Console.
+- Hạn mức dựa trên bảng giá trong `server/llm/pricing.ts`. Nhà cung cấp đổi giá thì phải sửa ở đó. Nên đặt thêm giới hạn chi tiêu trong Claude Console hoặc Google AI Studio.
 - Không bật `fallbacks` (tự chuyển model khi Claude từ chối), vì mỗi lần sẽ phải giữ trước nhiều tiền hơn. Bị từ chối thì việc báo lỗi rõ ràng.
 
 Thử tính năng tự dừng mà không tốn tiền: đặt `MOCK_ENFORCE_LIMIT=true` và `DAILY_LIMIT_USD=0.2`.
@@ -53,12 +68,12 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 | QA | Test case từ GDD, báo cáo bug từ mô tả được giao. Chưa chạy game | `agents/qa/tai-lieu/`, tài liệu của Game Design |
 
 - Sửa vai trò ở `agents/<mã>/vai-tro.md`. Thêm tài liệu `.md` hoặc `.txt` vào `tai-lieu/`, tối đa 60 KB mỗi tệp. Có hiệu lực từ việc tiếp theo, không cần khởi động lại.
-- Khi dùng Claude thật, nội dung tài liệu agent đọc được gửi tới Anthropic. Đừng để bí mật trong đó.
+- Khi dùng model thật, nội dung tài liệu agent đọc được gửi tới Anthropic hoặc Google. Đừng để bí mật trong đó.
 - `agents/design/tai-lieu/gdd-mau.md` là GDD mẫu, cố ý có vài chỗ mâu thuẫn để thử.
 - Phần mô phỏng kinh tế do code tính (`server/economy.ts`), kể cả ở chế độ giả lập.
-- Mỗi việc có tối đa 6 lượt gọi model, tới lượt cuối phải trả kết quả. Duyệt hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì Claude quá tải không tính là một lượt.
+- Mỗi việc có tối đa 6 lượt gọi model, tới lượt cuối phải trả kết quả. Duyệt hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì model quá tải không tính là một lượt.
 - Chỉ PM giao được việc, và không giao được cho chính mình.
-- Một mục tiêu qua PM tốn nhiều lần gọi model. Hạn mức 1 USD chỉ đủ khoảng một mục tiêu mỗi ngày (ước tính, chưa đo với Claude thật).
+- Một mục tiêu qua PM tốn nhiều lần gọi model. Với Claude Opus, hạn mức 1 USD chỉ đủ khoảng một mục tiêu mỗi ngày (ước tính, chưa đo thật).
 
 Thử giới hạn số lượt ở chế độ giả lập: giao cho QA một việc có chữ "thử lặp" trong tên.
 

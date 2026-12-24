@@ -213,8 +213,8 @@ describe('cấu hình', () => {
   it('không có key thì giả lập và không áp hạn mức', () => {
     expect(readConfig({})).toMatchObject({ provider: 'mock', enforceBudget: false, dailyLimitUsd: 1 })
   })
-  it('có key thì dùng Claude và luôn áp hạn mức', () => {
-    expect(readConfig({ ANTHROPIC_API_KEY: 'k', MOCK_ENFORCE_LIMIT: 'false' })).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-6', price: { input: 4, output: 20 }, enforceBudget: true })
+  it('chọn Claude thì luôn áp hạn mức', () => {
+    expect(readConfig({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k', MOCK_ENFORCE_LIMIT: 'false' })).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-6', price: { input: 4, output: 20 }, enforceBudget: true })
   })
   it('từ chối model chưa có giá và hạn mức sai', () => {
     expect(() => readConfig({ AI_MODEL: 'la' })).toThrow('Chưa có giá')

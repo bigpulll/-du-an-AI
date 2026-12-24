@@ -4,6 +4,7 @@ import { type Config, loadEnvFile, readConfig } from './config'
 import { openDb } from './db'
 import { AnthropicProvider } from './llm/anthropic'
 import { Gateway } from './llm/gateway'
+import { GeminiProvider } from './llm/gemini'
 import { MockProvider } from './llm/mock'
 import type { ModelProvider } from './llm/types'
 import { Runner } from './runner'
@@ -14,6 +15,7 @@ const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.u
 
 function createProvider(config: Config): ModelProvider {
   if (config.provider === 'anthropic') return new AnthropicProvider(config.apiKey!, config.model, config.effort)
+  if (config.provider === 'gemini') return new GeminiProvider(config.apiKey!, config.model, config.effort)
   return new MockProvider()
 }
 
@@ -46,6 +48,7 @@ async function main() {
 
   console.log(`Backend Công ty AI: http://localhost:${config.port}`)
   console.log(provider.simulated ? 'Chế độ giả lập, không gọi model thật.' : `Dùng ${provider.name} (${provider.model}), tối đa ${config.dailyLimitUsd} USD/ngày.`)
+  if (config.unusedKeys.length) console.log(`.env đã có API key. Muốn dùng model thật thì đặt AI_PROVIDER=${config.unusedKeys.join(' hoặc AI_PROVIDER=')}.`)
 
   let closing = false
   const close = async () => {

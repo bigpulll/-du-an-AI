@@ -95,6 +95,8 @@ export class ProviderError extends Error {
       /** Có thể đã bị tính tiền, ví dụ mất kết nối khi đang chờ trả lời. */
       maybeBilled: boolean
       retryable: boolean
+      /** Nhà cung cấp dặn chờ bao lâu rồi mới gọi lại, mili giây. */
+      retryAfterMs?: number
     },
   ) {
     super(message)
