@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n web,backend -c cyan,yellow vite \"tsx watch server/index.ts\"",
+    "dev": "concurrently -k -n web,backend -c cyan,yellow vite \"node --watch --import tsx server/index.ts\"",
     "build": "tsc --noEmit && vite build",
     "start": "npm run build && tsx server/index.ts",
     "test": "vitest run"

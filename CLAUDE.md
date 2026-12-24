@@ -52,6 +52,7 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 - Vite, React, TypeScript, React Three Fiber.
 - Backend Node.js (Fastify) và SQLite trong `server/`, kiểu dữ liệu dùng chung trong `shared/types.ts`. Giao diện nhận dữ liệu qua `src/lib/live.ts`, không tự giữ bản riêng.
 - SQLite dùng `node:sqlite` có sẵn trong Node.js. Không thêm thư viện cần biên dịch native: máy của Tổng giám đốc chạy Windows, không có Visual Studio.
+- `npm run dev` dùng `node --watch --import tsx`, không dùng `tsx watch`: trên Windows, `tsx watch` chạy dưới `concurrently` bị treo im lặng khi có thư viện import `node:process`, như MCP SDK (lỗi tsx #623).
 - Mọi lần gọi model đi qua `server/llm/gateway.ts`: giữ tiền trước, ghi token và chi phí, dừng khi có thể vượt hạn mức ngày. Không gọi SDK ở chỗ khác.
 - Vai trò và tài liệu của agent nằm trong `agents/<mã>/`. Marketing chỉ dùng tính năng có trong GDD, Lập trình không đọc hay sửa mã nguồn của web này và không chạy code, Art chỉ viết mô tả và prompt.
 - Công cụ của agent khai báo ở `server/tools.ts`. Công cụ file đi qua MCP server `server/mcp/workspace-server.ts`, mọi đường dẫn đi qua `server/workspace.ts`. MCP server không được có công cụ ghi đè, xoá hay chạy lệnh: nó chỉ trả về đề xuất, backend áp dụng trong `Runner.decide` khi Tổng giám đốc đồng ý. Sửa phần chặn đường dẫn thì thêm trường hợp vào `server/workspace.test.ts`, tính cả kiểu đường dẫn Windows.
