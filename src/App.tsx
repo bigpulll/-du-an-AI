@@ -91,7 +91,7 @@ export function App() {
         <header className="bar">
           <p className="brand">Công ty AI</p>
           <Search data={data} />
-          {data?.mode.simulated && <a className="simulated" href={href('chi-phi')} title="Chưa có API key nên agent trả lời mẫu">Giả lập</a>}
+          {data?.mode.simulated && <a className="simulated" href={href('chi-phi')} title="Agent đang trả lời mẫu. Chọn model thật bằng AI_PROVIDER trong .env">Giả lập</a>}
           <button type="button" className="button primary" disabled={!data} onClick={() => setAssigning(true)}>Giao việc</button>
         </header>
         {link === 'lost' && data && <p className="lost" role="status">Mất kết nối với backend, đang tự nối lại. Số liệu dưới đây là bản gần nhất.</p>}

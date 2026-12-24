@@ -102,7 +102,7 @@ function resultFor(request: ModelRequest): AgentOutput {
       `Việc: ${title}`,
       ...(children.length ? [`Các việc đã giao:\n${children.join('\n')}`] : []),
       ...computed,
-      'Khi có API key, phần này là phân tích, bản nháp hoặc đề xuất do Claude viết.',
+      'Khi dùng model thật, phần này là phân tích, bản nháp hoặc đề xuất do model viết.',
     ].join('\n\n'),
     group,
     request: {

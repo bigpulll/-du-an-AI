@@ -3,6 +3,9 @@ import { vnDay } from '../time'
 import { costOf, type Price } from './pricing'
 import { type ModelProvider, type ModelReply, type ModelRequest, ProviderError } from './types'
 
+/** Không chờ lâu hơn mức này, dù nhà cung cấp dặn lâu hơn. */
+const MAX_WAIT_MS = 65_000
+
 export class BudgetError extends Error {}
 
 export interface GatewayOptions {
@@ -25,7 +28,7 @@ export class Gateway {
       } catch (error) {
         const delay = delays[attempt]
         if (!(error instanceof ProviderError) || !error.options.retryable || delay === undefined) throw error
-        await new Promise((resolve) => setTimeout(resolve, delay))
+        await new Promise((resolve) => setTimeout(resolve, Math.max(delay, Math.min(error.options.retryAfterMs ?? 0, MAX_WAIT_MS))))
       }
     }
   }

@@ -17,6 +17,7 @@ export function Costs({ data, now }: PageProps) {
     <>
       <h1>Chi phí</h1>
       {mode.simulated && <p className="lead">Đang ở chế độ giả lập: số token là ước lượng, tiền tính theo giá model trong .env và không ai thu tiền thật.</p>}
+      {mode.provider === 'Gemini' && <p className="lead">Tiền ở đây tính theo giá gói trả phí của Gemini. Nếu key thuộc gói miễn phí thì Google không thu khoản này.</p>}
       <section className="budget">
         <h2>Hôm nay</h2>
         <p className="amount">{usd(costs.spentUsd)}</p>
@@ -26,7 +27,7 @@ export function Costs({ data, now }: PageProps) {
             <p>Còn {usd(left)} trong hạn mức {usd(costs.limitUsd)}.{costs.reservedUsd > 0 && ` Đang giữ trước ${usd(costs.reservedUsd)} cho các lần gọi chưa xong.`} Lần gọi nào có thể vượt hạn mức sẽ không được gọi. Hạn mức tính lại lúc 0 giờ.</p>
           </>
         ) : (
-          <p>Tiền giả lập không tính vào hạn mức {usd(costs.limitUsd)}/ngày. Khi có API key, hạn mức luôn được áp dụng.</p>
+          <p>Tiền giả lập không tính vào hạn mức {usd(costs.limitUsd)}/ngày. Khi dùng model thật, hạn mức luôn được áp dụng.</p>
         )}
       </section>
       <section>
