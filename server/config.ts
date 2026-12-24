@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
+import type { OrderLimits } from '../shared/types'
+import { ORDER_LIMITS } from './llm/gateway'
 import { type Price, PRICES, type RealProvider } from './llm/pricing'
 
 export interface Config {
@@ -12,13 +14,14 @@ export interface Config {
   price: Price
   maxOutputTokens: number
   dailyLimitUsd: number
+  orderLimits: OrderLimits
   /** Support tự tóm tắt phản hồi mỗi khi có dữ liệu của ngày mới. */
   dailyDigest: boolean
   port: number
 }
 
 const KEY_NAME: Record<RealProvider, string> = { anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY' }
-/** Flash-Lite có số lượt miễn phí mỗi ngày cao hơn hẳn Flash, mà một mục tiêu qua PM cần nhiều lượt. */
+/** Flash-Lite có số lượt miễn phí mỗi ngày cao hơn hẳn Flash, mà một lệnh qua Quản lý cần nhiều lượt. */
 const DEFAULT_MODEL: Record<RealProvider, string> = { anthropic: 'claude-opus-5-6', gemini: 'gemini-3.5-flash-lite' }
 /** Giá trị của các bản .env cũ, khi web còn chế độ giả lập. */
 const RETIRED = ['mock', 'auto']
@@ -68,6 +71,11 @@ export function readConfig(env: NodeJS.Dict<string>): Config {
     price: { input, output },
     maxOutputTokens: Math.floor(positive(env, 'AI_MAX_OUTPUT_TOKENS', 6000)),
     dailyLimitUsd: positive(env, 'DAILY_LIMIT_USD', 1),
+    orderLimits: {
+      tasks: Math.max(1, Math.floor(positive(env, 'ORDER_MAX_TASKS', ORDER_LIMITS.tasks))),
+      calls: Math.max(2, Math.floor(positive(env, 'ORDER_MAX_CALLS', ORDER_LIMITS.calls))),
+      usd: positive(env, 'ORDER_LIMIT_USD', ORDER_LIMITS.usd),
+    },
     dailyDigest: env.SUPPORT_DAILY_SUMMARY?.trim() !== 'false',
     port: Math.floor(positive(env, 'PORT', 8787)),
   }

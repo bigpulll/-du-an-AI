@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 export const PAGES = {
   'tong-quan': 'Tổng quan',
+  lenh: 'Lệnh',
   'nhan-su-ai': 'Nhân sự AI',
   'cong-viec': 'Công việc',
   'cho-duyet': 'Chờ duyệt',

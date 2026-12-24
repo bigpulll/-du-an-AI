@@ -3,15 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import Anthropic from '@anthropic-ai/sdk'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { type AgentId, MAX_STEPS } from '../shared/types'
 import { AgentFiles } from './agents'
 import { openDb } from './db'
 import { economyReport, simulateEconomy } from './economy'
 import { AnthropicProvider } from './llm/anthropic'
 import { Gateway } from './llm/gateway'
-import { MockProvider } from './testing/mock'
-import type { AgentOutput, ModelProvider, ModelReply, ModelRequest, PlanOutput, ToolCall } from './llm/types'
+import type { AgentOutput, ModelProvider, ModelReply, ModelRequest, ToolCall } from './llm/types'
 import { classify } from './policy'
 import { Runner } from './runner'
 import { Store } from './store'
@@ -33,14 +32,8 @@ function setup(answer: Answer, dailyLimitUsd = 100) {
   const store = new Store(openDb(':memory:'), () => clock.now)
   // Mỗi lần gọi giữ 0,2 USD, thật tốn 0,04 USD.
   const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 40 }, dailyLimitUsd }), 5000)
-  const assign = (agentId: AgentId, title: string, group: 'ads' | null = null) => runner.assign({ agentId, title, detail: '', group })
-  /** Đồng ý mọi kết quả cho tới khi không còn gì chờ. */
-  const approveAll = async () => {
-    for (await runner.settled(); store.tasksWith('awaiting').length; await runner.settled()) {
-      for (const task of store.tasksWith('awaiting')) runner.decide(store.approvalsOf(task.id).at(-1)!.id, 'approved', null)
-    }
-  }
-  return { store, runner, requests, clock, assign, approveAll }
+  const assign = (agentId: AgentId, title: string) => runner.assign({ agentId, title, detail: '', group: null })
+  return { store, runner, requests, clock, assign }
 }
 
 describe('giới hạn số lượt', () => {
@@ -76,79 +69,6 @@ describe('giới hạn số lượt', () => {
     expect(requests[2]?.turns).toHaveLength(2)
     expect(requests[2]?.system).toBe(requests[0]?.system)
     expect(store.task(id)).toMatchObject({ status: 'awaiting', steps: 3 })
-  })
-})
-
-describe('PM', () => {
-  const plan = (...agents: Exclude<AgentId, 'pm'>[]): PlanOutput => ({ summary: 'Chia việc', tasks: agents.map((agentId, index) => ({ agentId, title: `Việc ${index + 1}`, detail: 'Chi tiết' })) })
-  const answering = (tasks: PlanOutput, child: (request: ModelRequest) => object = () => done): Answer => (request) => reply(request.output === 'plan' ? tasks : request.agentId === 'pm' ? done : child(request))
-
-  it('chia việc, chờ, rồi tổng hợp báo cáo đúng một lần', async () => {
-    const { store, approveAll, requests, assign } = setup(answering(plan('design', 'qa')))
-    const id = assign('pm', 'Hoàn thiện chương 1')
-    await approveAll()
-    expect(requests.map((request) => request.agentId)).toEqual(['pm', 'design', 'qa', 'pm'])
-    expect(requests[3]?.prompt).toContain('=== Việc 2: Việc 2')
-    expect(store.taskDetail(id)).toMatchObject({ status: 'done', steps: 2, children: [{ status: 'done' }, { status: 'done' }] })
-    expect(store.taskDetail(store.childrenOf(id)[0]!.id)?.parent).toEqual({ id, title: 'Hoàn thiện chương 1' })
-  })
-
-  it('đang chờ thì hiện là đang họp, chờ cả việc cần duyệt, việc bị từ chối vẫn vào báo cáo', async () => {
-    const { store, runner, approveAll, requests, assign } = setup(answering(plan('design', 'marketing'), (request) => (request.agentId === 'marketing' ? { ...done, group: 'ads' } : done)))
-    const id = assign('pm', 'Hoàn thiện chương 1')
-    await runner.settled()
-    expect(store.task(id)?.status).toBe('delegating')
-    expect(store.agents().find((agent) => agent.id === 'pm')).toMatchObject({ status: 'meeting', currentTaskId: id })
-    runner.decide(store.approvalsOf(store.childrenOf(id)[0]!.id)[0]!.id, 'approved', null)
-    const [approval] = store.approvalsOf(store.childrenOf(id)[1]!.id)
-    runner.decide(approval!.id, 'rejected', null)
-    await runner.settled()
-    expect(requests.at(-1)?.prompt).toContain('Tình trạng: Đã từ chối')
-    await approveAll()
-    expect(store.task(id)?.status).toBe('done')
-  })
-
-  it('việc con lỗi không làm PM chờ mãi', async () => {
-    const { store, approveAll, assign } = setup(answering(plan('design'), () => ({ hỏng: true })))
-    const id = assign('pm', 'Hoàn thiện chương 1')
-    await approveAll()
-    expect(store.childrenOf(id)[0]?.status).toBe('failed')
-    expect(store.task(id)?.status).toBe('done')
-  })
-
-  it('chỉ giao tối đa 6 việc, và nhóm nhạy cảm của mục tiêu áp dụng cho mọi việc con', async () => {
-    const { store, runner, assign } = setup(answering(plan('design', 'qa', 'dev', 'it', 'sales', 'support', 'marketing', 'design')))
-    const id = assign('pm', 'Hoàn thiện chương 1', 'ads')
-    await runner.settled()
-    expect(store.childrenOf(id).map((child) => child.status)).toEqual(Array(6).fill('awaiting'))
-    expect(store.logs({ limit: 50 }).some((entry) => entry.message.includes('2 việc cuối không được giao'))).toBe(true)
-  })
-
-  it('không giao được việc cho chính mình', async () => {
-    const { store, runner, assign } = setup(() => reply({ summary: 'x', tasks: [{ agentId: 'pm', title: 'Lại chia', detail: '' }] }))
-    const id = assign('pm', 'Hoàn thiện chương 1')
-    await runner.settled()
-    expect(store.task(id)?.status).toBe('failed')
-    expect(store.childrenOf(id)).toEqual([])
-  })
-
-  it('PM lặp khi chia việc vẫn chừa một lượt cho báo cáo', async () => {
-    const { runner, requests, assign } = setup(() => using(readGdd))
-    assign('pm', 'Hoàn thiện chương 1')
-    await runner.settled()
-    expect(requests).toHaveLength(MAX_STEPS - 1)
-  })
-
-  it('backend tắt khi việc con đang chạy: khởi động lại thì PM viết báo cáo', async () => {
-    const { store, runner, approveAll, assign } = setup(answering(plan('design')))
-    const id = assign('pm', 'Hoàn thiện chương 1')
-    await runner.settled()
-    store.db.prepare("UPDATE tasks SET status = 'delegating' WHERE id = ?").run(id)
-    store.db.prepare("UPDATE tasks SET status = 'running' WHERE parent_id = ?").run(id)
-    runner.recover()
-    runner.pump()
-    await approveAll()
-    expect(store.task(id)?.status).toBe('done')
   })
 })
 
@@ -292,76 +212,5 @@ describe('Claude với công cụ', () => {
       { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'nội dung', is_error: false }, { type: 'text', text: 'lượt cuối' }] },
     ])
     expect(claude.maxInputTokens(second)).toBeGreaterThan(claude.maxInputTokens(request))
-  })
-})
-
-it('model giả chạy trọn một mục tiêu của PM', async () => {
-  const store = new Store(openDb(':memory:'))
-  const runner = new Runner(store, new Gateway(store, new MockProvider(), { price: { input: 4, output: 20 }, dailyLimitUsd: 100 }), 6000)
-  const id = runner.assign({ agentId: 'pm', title: 'Hoàn thiện GDD chương 1', detail: '', group: null })
-  await runner.settled()
-  expect(store.childrenOf(id).map((child) => [child.agentId, child.status, store.approvalsOf(child.id)[0]?.group])).toEqual([
-    ['design', 'awaiting', 'none'], ['qa', 'awaiting', 'none'], ['marketing', 'awaiting', 'ads'], ['dev', 'awaiting', 'none'], ['art', 'awaiting', 'none'],
-  ])
-  for (const child of store.childrenOf(id)) runner.decide(store.approvalsOf(child.id)[0]!.id, child.agentId === 'qa' ? 'rejected' : 'approved', null)
-  await runner.settled()
-  runner.decide(store.approvalsOf(id)[0]!.id, 'approved', null)
-  const task = store.taskDetail(id)!
-  expect(task.status).toBe('done')
-  expect(task.children.map((child) => child.status)).toEqual(['done', 'rejected', 'done', 'done', 'done'])
-  expect(store.task(task.children[0]!.id)?.result).toContain('Kéo tốt: mua lần đầu ngày 7')
-})
-
-describe('họp giao việc', () => {
-  const BRIEFING = 15_000
-  const plan: PlanOutput = { summary: 'Chia việc', tasks: [{ agentId: 'design', title: 'Viết nhiệm vụ', detail: '' }, { agentId: 'qa', title: 'Viết test case', detail: '' }] }
-  const open = (now: () => number) => {
-    const store = new Store(openDb(':memory:'), now, BRIEFING)
-    let calls = 0
-    const provider: ModelProvider = { name: 'Thử', model: 'm', maxInputTokens: () => 1000, call: async () => reply(calls++ ? done : plan) }
-    const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 0 }, dailyLimitUsd: 100 }), 5000)
-    const statusOf = (id: AgentId) => store.agents().find((agent) => agent.id === id)!
-    return { store, runner, statusOf }
-  }
-
-  it('PM và các agent được giao cùng họp, tan họp thì tự bắt đầu làm', async () => {
-    vi.useFakeTimers()
-    try {
-      const { store, runner, statusOf } = open(Date.now)
-      const goal = runner.assign({ agentId: 'pm', title: 'Mục tiêu', detail: '', group: null })
-      await runner.settled()
-      expect(statusOf('pm')).toMatchObject({ status: 'meeting', currentTaskId: goal })
-      expect(statusOf('design')).toMatchObject({ status: 'meeting', currentTask: 'Viết nhiệm vụ' })
-      expect(statusOf('qa').status).toBe('meeting')
-      expect(statusOf('art').status).toBe('idle')
-
-      await vi.advanceTimersByTimeAsync(BRIEFING - 100)
-      expect(store.childrenOf(goal).map((task) => task.status)).toEqual(['queued', 'queued'])
-      await vi.advanceTimersByTimeAsync(200)
-      await runner.settled()
-      expect(statusOf('design').status).toBe('waiting')
-      expect(statusOf('pm').status).toBe('meeting')
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('đang có kết quả chờ duyệt vẫn vào họp, và làm được việc khác được giao thẳng', async () => {
-    const clock = { now: 1_000_000 }
-    const { store, runner, statusOf } = open(() => clock.now)
-    for (const agentId of ['pm', 'qa'] as const) {
-      const old = store.createTask({ agentId, title: 'Việc cũ', detail: '', group: null })
-      store.moveTask(old, ['queued'], { status: 'awaiting' })
-    }
-    runner.assign({ agentId: 'pm', title: 'Mục tiêu', detail: '', group: null })
-    await runner.settled()
-    expect([statusOf('pm').status, statusOf('qa').status]).toEqual(['meeting', 'meeting'])
-    const direct = runner.assign({ agentId: 'qa', title: 'Việc gấp', detail: '', group: null })
-    expect(store.task(direct)?.status).toBe('running')
-    expect(statusOf('qa').status).toBe('working')
-    await runner.settled()
-    clock.now += BRIEFING
-    expect([statusOf('pm').status, statusOf('qa').status]).toEqual(['waiting', 'waiting'])
-    runner.stop()
   })
 })

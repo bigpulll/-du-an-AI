@@ -25,7 +25,7 @@ export class MockProvider implements ModelProvider {
 
   async call(request: ModelRequest): Promise<ModelReply> {
     const calls = toolCallsFor(request)
-    const text = calls.length ? '' : JSON.stringify(request.output === 'plan' ? planFor(request.prompt) : resultFor(request))
+    const text = calls.length ? '' : JSON.stringify(ANSWERS[request.output](request))
     return {
       model: this.model,
       inputTokens: estimateTokens(contentOf(request)),
@@ -44,6 +44,7 @@ const titleOf = (request: ModelRequest) => /^Việc: (.*)$/m.exec(request.prompt
 function toolCallsFor(request: ModelRequest): ToolCall[] {
   const { turns, tools, lastStep, prompt, system } = request
   if (lastStep || !tools.length) return []
+  if (inOrder(prompt)) return orderCallsFor(request)
   // Duyệt xong rồi thì chỉ soạn bản cuối, không đụng tới file lần nữa.
   if (wantsFile(prompt) && !prompt.includes('ĐÃ ĐƯỢC DUYỆT') && tools.some((tool) => tool.name === READ_TOOLS.list)) return fileCallsFor(request)
   const id = `model-gia-${turns.length + 1}`
@@ -117,6 +118,19 @@ function fileCallsFor(request: ModelRequest): ToolCall[] {
   return []
 }
 
+const inOrder = (prompt: string) => prompt.includes('Tiêu chí hoàn thành, Quản lý sẽ chấm')
+
+/** Việc trong lệnh: mỗi lượt tạo một file đầu ra. Việc sửa lỗi thì chỉ tạo lại file QA nêu đầu tiên. */
+function orderCallsFor({ prompt, turns }: ModelRequest): ToolCall[] {
+  const fixing = /^1\. (\S+): /m.exec(/^Mô tả:\n([\s\S]*?)\n\n/m.exec(prompt)?.[1] ?? '')?.[1]
+  const names = /^File đầu ra\..*\n((?:- .*\n)+)/m.exec(prompt)?.[1]?.trim().split('\n').map((line) => line.slice(2))
+  const path = (fixing && prompt.includes('Chỉ được sửa các file') ? [fixing] : names ?? [])[turns.length]
+  if (!path) return []
+  const body = `${fixing ? 'Đã sửa lỗi. ' : ''}Nội dung mẫu của model giả.`
+  const content = /\.html$/.test(path) ? `<!doctype html>\n<meta charset="utf-8">\n<title>Mẫu</title>\n<p>${body}</p>\n` : /\.js$/.test(path) ? `// ${body}\n` : `# ${path}\n\n${body}\n`
+  return [{ id: `model-gia-${turns.length + 1}`, name: WRITE_TOOLS.create, input: { path, content } }]
+}
+
 const SAMPLE_ECONOMY: EconomyInput = {
   days: 30,
   startingGold: 50,
@@ -130,34 +144,42 @@ const SAMPLE_ECONOMY: EconomyInput = {
   ],
 }
 
-/** Mục tiêu là một file cụ thể thì giao cho đúng một agent, để năm agent không cùng ghi vào file đó. */
+const task = (agentId: PlanOutput['tasks'][number]['agentId'], title: string, detail: string, outputs: string[] = [], dependsOn: number[] = []): PlanOutput['tasks'][number] => ({
+  agentId, title, detail, outputs, dependsOn, inputs: dependsOn.length ? `Kết quả việc ${dependsOn.join(', ')}` : 'Lệnh của Tổng giám đốc', criteria: ['Đúng yêu cầu của lệnh', 'Đủ file đầu ra'],
+})
+
+/** Lệnh có "thử hỏi lại" thì hỏi trước. Nhắc tới người chơi hoặc số liệu thì giao ba agent dùng dữ liệu giả. */
 function planFor(prompt: string): PlanOutput {
-  const text = assignment(prompt)
-  const title = text.split('\n')[0]!
-  const file = fileNameIn(text)
-  if (!file) return samplePlan(title)
-  const agentId = /test|bug|kiểm thử/i.test(text) ? 'qa' : /quảng cáo/i.test(text) ? 'marketing' : /prompt|texture|icon/i.test(text) ? 'art' : /\.(?:cs|js|ts|lua|py|shader|hlsl)$/i.test(file) ? 'dev' : 'design'
-  return { summary: `Giao một agent tạo file ${file}.`, tasks: [{ agentId, title, detail: `Việc mẫu của model giả. Lưu kết quả vào file ${file}.` }] }
+  const title = assignment(prompt).split('\n')[0]!
+  if (/thử hỏi lại/i.test(prompt) && !prompt.includes('Trả lời:')) return { summary: 'Cần hỏi thêm.', questions: ['Chơi trên máy tính hay điện thoại?', 'Bao nhiêu câu hỏi mỗi ván?'], tasks: [] }
+  if (/ticket|phản hồi|retention|gian lận|roas|cpi|chiến dịch|người chơi/i.test(title)) {
+    return { summary: 'Chia thành 3 việc mẫu cho Support, Live Ops và UA.', questions: [], tasks: [
+      task('support', 'Tóm tắt phản hồi của người chơi', 'Việc mẫu của model giả.'),
+      task('liveops', 'Kiểm tra retention và kinh tế game', 'Việc mẫu của model giả.'),
+      task('ua', 'Phân tích ROAS và CPI', 'Việc mẫu của model giả. Chỉ đề xuất.'),
+    ] }
+  }
+  return { summary: 'Chia thành 4 việc mẫu: luật chơi, hình ảnh, code và lời giới thiệu.', questions: [], tasks: [
+    task('design', 'Viết luật chơi', 'Việc mẫu của model giả.', ['luat-choi.md']),
+    task('art', 'Viết mô tả hình ảnh', 'Việc mẫu của model giả.', ['hinh-anh.md']),
+    task('dev', `Viết trang chơi thử${/thử trả lại/i.test(prompt) ? ', thử trả lại' : ''}`, 'Việc mẫu của model giả.', ['index.html', 'game.js'], [1, 2]),
+    task('marketing', 'Viết lời quảng cáo', 'Việc mẫu của model giả.', ['loi-gioi-thieu.md'], [1]),
+  ] }
 }
 
-/** Mục tiêu nhắc tới người chơi hoặc số liệu thì giao cho ba agent làm việc trên dữ liệu giả. */
-const samplePlan = (title: string): PlanOutput => (/ticket|phản hồi|retention|gian lận|roas|cpi|chiến dịch|người chơi/i.test(title) ? {
-  summary: 'Chia mục tiêu thành 3 việc mẫu cho Support, Live Ops và UA.',
-  tasks: [
-    { agentId: 'support', title: `Tóm tắt phản hồi của người chơi cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả.' },
-    { agentId: 'liveops', title: `Kiểm tra retention, gian lận và kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả.' },
-    { agentId: 'ua', title: `Phân tích ROAS và CPI cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Chỉ đề xuất bật, tắt chiến dịch.' },
-  ],
-} : {
-  summary: 'Chia mục tiêu thành 5 việc mẫu cho Game Design, QA, Marketing, Lập trình và Art.',
-  tasks: [
-    { agentId: 'design', title: `Soát GDD và cân bằng kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Đọc GDD, tìm chỗ mâu thuẫn và mô phỏng 30 ngày.' },
-    { agentId: 'qa', title: `Viết test case từ GDD cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Bao gồm cả trường hợp biên.' },
-    { agentId: 'marketing', title: `Viết 3 biến thể quảng cáo Việt, Anh, Trung cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Chỉ dùng tính năng có trong GDD.' },
-    { agentId: 'dev', title: `Viết code mẫu cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Chỉ đề xuất, không sửa mã nguồn.' },
-    { agentId: 'art', title: `Viết prompt asset 2D cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Chưa tạo ảnh.' },
-  ],
-})
+const ANSWERS: Record<ModelRequest['output'], (request: ModelRequest) => object> = {
+  plan: ({ prompt }) => planFor(prompt),
+  result: (request) => resultFor(request),
+  // Tên việc có "thử trả lại" thì lần đầu chấm chưa đạt.
+  check: ({ prompt }) => (/^Việc: .*thử trả lại/im.test(prompt) && !prompt.includes('Đã sửa theo lý do trả lại')
+    ? { passed: false, reason: 'Tiêu chí 1 chưa đạt: trang chưa có nút Bắt đầu.' } : { passed: true, reason: 'Đạt mọi tiêu chí khi đọc.' }),
+  // Lần rà đầu tìm ra một lỗi, đã sửa thì hết lỗi.
+  qa: ({ prompt }) => ({
+    summary: 'Đã rà bằng cách đọc file.', result: 'Đối chiếu từng file với tiêu chí. Chưa chạy sản phẩm nên chưa biết giao diện có đúng không.',
+    issues: prompt.includes('--- file game.js') && !prompt.includes('Đã sửa lỗi.') ? [{ file: 'game.js', problem: 'Chưa xử lý khi hết câu hỏi', fix: 'Hiện điểm và nút chơi lại' }] : [],
+  }),
+  report: () => ({ done: 'Đã có bản chơi thử mẫu theo lệnh.', howToRun: 'Bấm đúp vào index.html để mở bằng trình duyệt.', missing: 'Nội dung là mẫu của model giả.' }),
+}
 
 /** Phần văn mẫu dựa trên số liệu thật sự do mã tính, để thử được cả luồng mà không gọi model. */
 function insightFor({ agentId, prompt }: ModelRequest): string[] {
@@ -186,24 +208,23 @@ function resultFor(request: ModelRequest): AgentOutput {
   const group = approved ? 'none' : agentId === 'ua' ? 'ads' : classify(title, agentId)
   const revision = /^TỔNG GIÁM ĐỐC YÊU CẦU SỬA, lần (\d+):\n([\s\S]*?)\n\n/m.exec(prompt)
   const oldNotes = prompt.match(/^- (?:Đồng ý|Yêu cầu sửa|Từ chối), việc "/gm)?.length ?? 0
-  const children = [...prompt.matchAll(/^=== Việc \d+: (.*)\nNgười làm: (.*)\nTình trạng: (.*)$/gm)].map(([, name, agent, status]) => `- ${agent}: ${name}. ${status}`)
   // Kết quả mô phỏng kinh tế là số tính thật, phần còn lại là văn mẫu.
   const computed = turns.flatMap((turn) => turn.results).filter((result) => result.text.startsWith('Mô phỏng')).map((result) => result.text)
-  const fileSteps = turns.flatMap((turn) => turn.results).map((result) => result.text).filter((text) => /^(?:Đã tạo|Đã ghi nhận|Lỗi: )/.test(text))
-  const readOnly = wantsFile(prompt) && !children.length && !approved && !request.tools.some((tool) => tool.name === WRITE_TOOLS.create)
+  const fileSteps = turns.flatMap((turn) => turn.results).map((result) => result.text).filter((text) => /^(?:Đã tạo|Đã lưu|Đã ghi nhận|Lỗi: )/.test(text))
+  const readOnly = !inOrder(prompt) && wantsFile(prompt) && !approved && !request.tools.some((tool) => tool.name === WRITE_TOOLS.create)
   return {
     summary: approved
       ? 'Đã hoàn thiện nội dung theo đúng phần được duyệt.'
       : revision ? `Đã làm lại lần ${revision[1]} theo ghi chú của Tổng giám đốc.`
       : group !== 'none' ? 'Đã soạn đề xuất, chờ Tổng giám đốc duyệt.'
-      : children.length ? `Đã tổng hợp ${children.length} việc từ các agent.` : 'Đã phân tích và soạn xong bản nháp.',
+      : 'Đã phân tích và soạn xong bản nháp.',
     result: [
       'Đây là câu trả lời mẫu của model giả, không phải kết quả thật.',
       ...(readOnly ? ['CHƯA tạo hay sửa file nào: agent này chỉ có quyền đọc. Hãy giao việc cho Lập trình, Marketing, Game Design, QA hoặc Art.'] : []),
       `Việc: ${title}`,
       ...(revision ? [`Đã sửa lần ${revision[1]} theo ghi chú:\n${revision[2]}`] : []),
       ...(oldNotes ? [`Đã tham khảo ${oldNotes} ghi chú cũ của Tổng giám đốc.`] : []),
-      ...(children.length ? [`Các việc đã giao:\n${children.join('\n')}`] : []),
+      ...(prompt.includes('BẢN TRƯỚC BỊ TRẢ LẠI') ? ['Đã sửa theo lý do trả lại.'] : []),
       ...computed,
       ...insightFor(request),
       ...(fileSteps.length ? [`Thao tác file, làm thật trong workspace/:\n${fileSteps.map((step) => `- ${step}`).join('\n')}`] : []),

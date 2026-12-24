@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { AGENT_IDS } from '../../shared/types'
-import { CAFE_SPOTS, CAST_IDS, deskSeat, meetingSeat, type Spot, visitorSpot } from './agents'
+import { CAFE_SPOTS, CAST_IDS, deskSeat, meetingSeat, type Spot, visitorSpot, visitSpot } from './agents'
 import { findPath, isFree, OBSTACLES } from './nav'
 
 const seats: [string, Spot][] = CAST_IDS.flatMap((id): [string, Spot][] => [[`bàn ${id}`, deskSeat(id)], [`họp ${id}`, meetingSeat(id)]])
 const standing: [string, Spot][] = [
   ...CAST_IDS.map((id): [string, Spot] => [`chờ ${id}`, visitorSpot(id)]),
+  ...CAST_IDS.map((id): [string, Spot] => [`giao việc cho ${id}`, visitSpot(id)]),
   ...CAFE_SPOTS.map((spot, i): [string, Spot] => [`cà phê ${i}`, spot]),
 ]
 const all = [...seats, ...standing]

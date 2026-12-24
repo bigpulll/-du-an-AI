@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AGENT_IDS, type AgentId, GROUPS, MAX_CHILDREN } from '../../shared/types'
+import { AGENT_IDS, type AgentId, GROUPS, MAX_OUTPUTS, MAX_QUESTIONS } from '../../shared/types'
 
 /** Kết quả mà mọi nhà cung cấp phải trả về cho một lượt làm việc của agent. */
 export const AgentOutput = z.object({
@@ -16,19 +16,61 @@ export const AgentOutput = z.object({
 })
 export type AgentOutput = z.infer<typeof AgentOutput>
 
-/** PM trả về khi chia mục tiêu. PM không giao việc cho chính mình, nên không thể chia mãi. */
+/** Quản lý trả về khi lập kế hoạch. Không giao được việc cho chính mình, nên không thể chia mãi. */
 export const PlanOutput = z.object({
-  summary: z.string().describe('Một câu nói mục tiêu được chia thế nào'),
+  summary: z.string().describe('Một câu nói lệnh được chia thế nào'),
+  questions: z.array(z.string()).describe(`Tối đa ${MAX_QUESTIONS} câu hỏi cho Tổng giám đốc, chỉ khi thiếu thông tin mà đoán sai thì phải làm lại cả lệnh. Có câu hỏi thì tasks để trống. Đủ thông tin thì để trống`),
   tasks: z.array(z.object({
-    agentId: z.enum(AGENT_IDS).exclude(['pm']).describe('Agent nhận việc'),
+    agentId: z.enum(AGENT_IDS).exclude(['pm']).describe('Agent phụ trách'),
     title: z.string().describe('Tên việc, một câu ngắn, dưới 150 ký tự'),
-    detail: z.string().describe('Bối cảnh, việc cần làm và kết quả mong đợi. Phải tự đủ thông tin'),
-  })).describe(`Từ 1 đến ${MAX_CHILDREN} việc`),
+    detail: z.string().describe('Bối cảnh và việc cần làm. Phải tự đủ thông tin'),
+    inputs: z.string().describe('Đầu vào: thông tin, tài liệu hoặc file của việc nào'),
+    dependsOn: z.array(z.number().int()).describe('Số thứ tự các việc phải xong trước, tính từ 1. Chỉ được là việc đứng trước trong danh sách. Để trống nếu làm được ngay'),
+    outputs: z.array(z.string()).describe(`Tên các file phải tạo, ví dụ index.html hoặc docs/luat-choi.md. Tối đa ${MAX_OUTPUTS}. Để trống nếu kết quả chỉ là chữ`),
+    criteria: z.array(z.string()).describe('1 đến 6 tiêu chí hoàn thành, kiểm tra được bằng cách đọc kết quả'),
+  })).describe('Các việc theo thứ tự làm'),
 })
 export type PlanOutput = z.infer<typeof PlanOutput>
 
-export const OUTPUTS = { result: AgentOutput, plan: PlanOutput }
+/** Quản lý chấm một việc theo tiêu chí. */
+export const CheckOutput = z.object({
+  reason: z.string().describe('Chưa đạt: tiêu chí nào chưa đạt và phải sửa gì. Đạt: một câu ngắn'),
+  passed: z.boolean().describe('true chỉ khi mọi tiêu chí đều đạt'),
+})
+
+/** QA rà sản phẩm cuối. */
+export const QaOutput = z.object({
+  summary: z.string().describe('Một câu kết luận'),
+  result: z.string().describe('Đã đối chiếu những gì, phần nào không kiểm được vì không chạy sản phẩm'),
+  issues: z.array(z.object({
+    file: z.string().describe('File có lỗi, đúng tên trong danh sách'),
+    problem: z.string().describe('Lỗi gì, ở đâu, trái với tiêu chí hay yêu cầu nào'),
+    fix: z.string().describe('Cách sửa đề nghị'),
+  })).describe('Chỉ ghi lỗi làm sản phẩm sai yêu cầu hoặc không chạy được. Góp ý thì ghi ở result. Không có lỗi thì để trống'),
+})
+export type QaOutput = z.infer<typeof QaOutput>
+
+/** Phần chữ của báo cáo. File, chi phí và việc chưa xong do backend tự ghi. */
+export const ReportOutput = z.object({
+  done: z.string().describe('Đã làm được gì so với lệnh, câu đầu nói đạt tới đâu'),
+  howToRun: z.string().describe('Các bước mở hoặc chạy sản phẩm. Không có gì để chạy thì nói cách dùng các file'),
+  missing: z.string().describe('Phần còn thiếu hoặc chưa chắc so với lệnh. Không có thì ghi Không có'),
+})
+
+export const OUTPUTS = { result: AgentOutput, plan: PlanOutput, check: CheckOutput, qa: QaOutput, report: ReportOutput }
 export type OutputKind = keyof typeof OUTPUTS
+
+export function parseOutput<K extends OutputKind>(kind: K, text: string): z.infer<(typeof OUTPUTS)[K]> {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    value = null
+  }
+  const parsed = OUTPUTS[kind].safeParse(value)
+  if (!parsed.success) throw new ProviderError('Model trả lời không đúng khuôn. Hãy thử lại.', { maybeBilled: true, retryable: false })
+  return parsed.data as z.infer<(typeof OUTPUTS)[K]>
+}
 
 /** Mô tả công cụ gửi cho model, giống nhau với mọi nhà cung cấp. */
 export interface ToolSpec {
@@ -53,6 +95,8 @@ export interface Turn {
 export interface ModelRequest {
   agentId: AgentId
   taskId: number
+  /** Lệnh mà lần gọi này thuộc về, để giữ giới hạn của lệnh. final: báo cáo cuối, được dùng phần chừa lại. */
+  order?: { taskId: number; final?: boolean }
   system: string
   prompt: string
   /** Các lượt trước của cùng việc, chỉ được nối thêm. */

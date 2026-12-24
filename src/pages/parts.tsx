@@ -7,6 +7,9 @@ export interface PageProps { data: Snapshot; now: number }
 
 export const OpenTask = createContext<(id: number) => void>(() => {})
 
+/** Mở hộp Giao việc với agent chọn sẵn. */
+export const NewTask = createContext<(agentId: AgentId) => void>(() => {})
+
 export function Status({ of }: { of: { label: string; color: string; icon: string } }) {
   return <span className="status" style={{ color: of.color }}><span aria-hidden="true">{of.icon}</span> {of.label}</span>
 }
@@ -55,6 +58,12 @@ export function RetryButton({ taskId }: { taskId: number }) {
   )
 }
 
+/** Ba nút giống nhau ở mọi thẻ, nên phải nói rõ mỗi nút dẫn tới đâu. */
+const EFFECT: Partial<Record<Approval['purpose'], string>> = {
+  plan: 'Đồng ý thì Quản lý bắt đầu giao việc và không hỏi lại từng việc, trừ các việc có ghi chờ bạn duyệt. Từ chối thì lệnh kết thúc.',
+  stuck: 'Quản lý đã trả lại đủ số lần mà việc này vẫn chưa đạt. Đồng ý: nhận kết quả hiện có. Yêu cầu sửa: cho làm lại theo ghi chú của bạn. Từ chối: bỏ việc này, các việc phụ thuộc cũng dừng.',
+}
+
 /** Ô ghi chú và ba quyết định. Chỗ nào cho duyệt cũng dùng chung phần này. */
 export function ReviewForm({ approval }: { approval: Approval }) {
   const { busy, error, run } = useAction()
@@ -71,6 +80,7 @@ export function ReviewForm({ approval }: { approval: Approval }) {
   }
   return (
     <div className="review">
+      {EFFECT[approval.purpose] && <p className="hint-text">{EFFECT[approval.purpose]}</p>}
       <label htmlFor={id}>{left > 0 ? 'Ghi chú cho agent, bắt buộc khi yêu cầu sửa' : 'Ghi chú cho agent (không bắt buộc)'}</label>
       <textarea ref={input} id={id} rows={2} value={note} maxLength={500} aria-invalid={missing} aria-describedby={missing ? `${id}-error` : undefined}
         onChange={(event) => { setNote(event.target.value); setMissing(false) }} />
@@ -88,7 +98,7 @@ export function ReviewForm({ approval }: { approval: Approval }) {
 }
 
 export const approvalMeta = (data: Snapshot, approval: Approval, now: number) =>
-  `${agentName(data, approval.agentId)}, ${approval.group === 'none' ? '' : `nhóm ${GROUP_LABEL[approval.group].toLowerCase()}, `}${approval.revisions ? `bản sửa lần ${approval.revisions}, ` : ''}chờ ${elapsed(approval.createdAt, now)}`
+  `${agentName(data, approval.agentId)}, ${approval.purpose === 'stuck' ? 'chưa đạt, ' : ''}${approval.group === 'none' ? '' : `nhóm ${GROUP_LABEL[approval.group].toLowerCase()}, `}${approval.revisions ? `bản sửa lần ${approval.revisions}, ` : ''}chờ ${elapsed(approval.createdAt, now)}`
 
 export function BudgetMeter({ costs }: { costs: Snapshot['costs'] }) {
   const share = Math.min(1, costs.spentUsd / costs.limitUsd)

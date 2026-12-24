@@ -13,9 +13,6 @@ import { AgentFiles } from './agents'
 import { Runner } from './runner'
 import { Store } from './store'
 
-/** Đủ để agent ở phòng xa nhất đi tới phòng họp trong Văn phòng 3D. */
-const BRIEFING_MS = 15_000
-
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 
 function createProvider(config: Config): ModelProvider {
@@ -27,13 +24,14 @@ async function main() {
   const config = readConfig(loadEnvFile(root('.env')))
   const provider = createProvider(config)
 
-  const store = new Store(openDb(root('data/cong-ty-ai.db')), Date.now, BRIEFING_MS)
+  const store = new Store(openDb(root('data/cong-ty-ai.db')))
   // Trước khi bật MCP server, để thư mục workspace/ luôn có sẵn.
   const dataset = new Dataset(root('workspace/data'))
   const copied = dataset.seed()
   const gateway = new Gateway(store, provider, {
     price: config.price,
     dailyLimitUsd: config.dailyLimitUsd,
+    orderLimits: config.orderLimits,
     missingKey: config.apiKey ? null : config.keyName,
     mask: dataset.mask,
   })

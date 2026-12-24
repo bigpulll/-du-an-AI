@@ -4,7 +4,10 @@ import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema
 import type { Effort } from '../config'
 import { type ModelProvider, type ModelReply, type ModelRequest, OUTPUTS, ProviderError, type ToolSpec } from './types'
 
-const FORMATS = { result: zodOutputFormat(OUTPUTS.result), plan: zodOutputFormat(OUTPUTS.plan) }
+const FORMATS = {
+  result: zodOutputFormat(OUTPUTS.result), plan: zodOutputFormat(OUTPUTS.plan), check: zodOutputFormat(OUTPUTS.check),
+  qa: zodOutputFormat(OUTPUTS.qa), report: zodOutputFormat(OUTPUTS.report),
+}
 /** Phần API tự thêm quanh nội dung: vai trò, hướng dẫn dùng công cụ và theo khuôn JSON. */
 const OVERHEAD_TOKENS = 1500
 

@@ -345,20 +345,6 @@ describe('chờ duyệt thay đổi file', () => {
       expect(JSON.parse(readFileSync(at('quests/chuong-1.json'), 'utf8')).items).toHaveLength(5)
     })
 
-    it('PM giao cho đúng một agent tạo file', async () => {
-      const { path: at, task, store } = await give('pm', TITLE)
-      expect(task.children.map((child) => child.agentId)).toEqual(['design'])
-      expect(existsSync(at('quests.md'))).toBe(true)
-      expect(store.taskDetail(task.children[0]!.id)?.createdFiles).toEqual(['quests.md'])
-    })
-
-    it.each(['sales', 'support', 'it'] as const)('%s chỉ đọc: không tạo file và nói rõ', async (agentId) => {
-      const { path: at, task, store } = await give(agentId, TITLE)
-      expect(existsSync(at('quests.md'))).toBe(false)
-      expect(task).toMatchObject({ createdFiles: [], result: expect.stringContaining('CHƯA tạo hay sửa file nào') })
-      expect(store.agents().find((agent) => agent.id === agentId)?.writes).toBe(false)
-    })
-
     it('tên file trỏ ra ngoài vẫn bị chặn', async () => {
       const { root, task } = await give('dev', 'Lưu ghi chú vào file ../ngoai.md')
       expect(readdirSync(root).sort()).toEqual(['.env', 'workspace'])
