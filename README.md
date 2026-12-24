@@ -76,4 +76,4 @@ Hạn mức, ghi chi phí và phê duyệt không phải sửa.
 - `agents/`: vai trò và tài liệu của PM, Game Design, QA.
 - `shared/types.ts`: kiểu dữ liệu, nhãn và màu trạng thái dùng chung.
 - `src/pages/`, `src/lib/`: các trang và phần nhận dữ liệu realtime. `useAgents()` trong `src/lib/live.ts` trả về trạng thái các agent.
-- `src/office/`: Văn phòng 3D, đang làm theo ba bước. Mặt bằng khai báo ở `src/office/layout.ts`.
+- `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. `VITE_DEMO=1 npm run build` tạo bản xem thử dùng dữ liệu mẫu, không cần backend.

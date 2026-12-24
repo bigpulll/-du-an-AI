@@ -1,4 +1,4 @@
-import { type Item, type ItemKind, ROOMS, type Wall } from './layout'
+import { type Item, type ItemKind, LEAF_OFFSET, leafCenter, ROOMS, type Wall, WALL_THICKNESS as THICKNESS } from './layout'
 
 /** Một khối hình học đơn giản. Mọi khối cùng hình và chất liệu được vẽ trong một lần gọi. */
 export interface Piece {
@@ -233,7 +233,6 @@ export function itemPieces(item: Item, seed: number): Piece[] {
 }
 
 const WALL = { solid: 1.6, low: 0.5, glass: 1.5 }
-const THICKNESS = 0.12
 const DOOR_HEIGHT = 2.05
 
 export function wallPieces(wall: Wall): Piece[] {
@@ -270,13 +269,11 @@ export function wallPieces(wall: Wall): Piece[] {
     along(box, at, width + 0.14, DOOR_HEIGHT, 0.1, 0.16, C.walnut)
     if (leaf) {
       // Cửa kính trượt, đang mở và nép vào vách.
-      const room = ROOMS.find((r) => wall.axis === 'x' && r.door.x === at && (r.z0 === wall.at || r.z1 === wall.at))
-      const direction = room && (room.x0 + room.x1) / 2 < at ? -1 : 1
-      const center = at + direction * (width - 0.12)
-      along(glass, center, width, 0.98, 1.9, 0.03, C.glass, 0.1)
-      for (const side of [-1, 1]) along(box, center + side * (width / 2 - 0.03), 0.06, 0.98, 1.9, 0.045, C.oak, 0.1)
-      along(box, center, width, 1.92, 0.06, 0.045, C.oak, 0.1)
-      along(box, center, width, 0.05, 0.08, 0.045, C.oak, 0.1)
+      const center = leafCenter(wall, { at, width, leaf })
+      along(glass, center, width, 0.98, 1.9, 0.03, C.glass, LEAF_OFFSET)
+      for (const side of [-1, 1]) along(box, center + side * (width / 2 - 0.03), 0.06, 0.98, 1.9, 0.045, C.oak, LEAF_OFFSET)
+      along(box, center, width, 1.92, 0.06, 0.045, C.oak, LEAF_OFFSET)
+      along(box, center, width, 0.05, 0.08, 0.045, C.oak, LEAF_OFFSET)
     }
   }
   segment(cursor, wall.to)

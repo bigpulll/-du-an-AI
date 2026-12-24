@@ -68,3 +68,20 @@ export function labelTexture(text: string, color: string) {
   texture.colorSpace = SRGBColorSpace
   return texture
 }
+
+let glow: CanvasTexture | undefined
+
+/** Vệt tròn mờ dần ra ngoài, dùng cho quầng sáng và bóng dưới chân. */
+export function glowTexture() {
+  if (glow) return glow
+  const { element, ctx } = canvas(128, 128)
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
+  gradient.addColorStop(0, 'rgba(255,255,255,1)')
+  gradient.addColorStop(0.45, 'rgba(255,255,255,.45)')
+  gradient.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 128, 128)
+  glow = new CanvasTexture(element)
+  glow.colorSpace = SRGBColorSpace
+  return glow
+}
