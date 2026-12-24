@@ -76,12 +76,15 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 
 | Agent | Làm gì | Đọc được |
 | --- | --- | --- |
-| PM | Chia mục tiêu thành tối đa 6 việc, giao cho 8 agent còn lại, xong hết thì viết báo cáo | `agents/pm/tai-lieu/`, tài liệu của Game Design |
+| PM | Chia mục tiêu thành tối đa 6 việc, giao cho 10 agent còn lại, xong hết thì viết báo cáo | `agents/pm/tai-lieu/`, tài liệu của Game Design |
 | Game Design | Hội thoại NPC, nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game | `agents/design/tai-lieu/` |
 | QA | Test case từ GDD, báo cáo bug từ mô tả được giao. Chưa chạy game | `agents/qa/tai-lieu/`, tài liệu của Game Design |
 | Marketing | Biến thể quảng cáo tiếng Việt, Anh, Trung giản thể, chỉ dùng tính năng có trong GDD | `agents/marketing/tai-lieu/`, tài liệu của Game Design |
 | Lập trình (mã `dev`) | Code mẫu, gợi ý tối ưu shader, phân tích lỗi. Chỉ thấy mã nguồn bạn chép vào `workspace/`, không chạy được code | `agents/dev/tai-lieu/`, tài liệu của Game Design |
 | Art | Mô tả phong cách, prompt asset 2D và texture nháp. Chưa tạo ảnh | `agents/art/tai-lieu/`, tài liệu của Game Design |
+| Support (mã `support`, trước là CSKH) | Trả lời ticket, phân loại mức độ, chuyển ticket cho người thật, tóm tắt phản hồi | `agents/support/tai-lieu/`, tài liệu của Game Design |
+| Live Ops | Retention, dấu hiệu gian lận, bất thường kinh tế game, gợi ý cấu hình sự kiện | `agents/liveops/tai-lieu/`, tài liệu của Game Design |
+| UA | ROAS, CPI, đề xuất bật, tắt chiến dịch | `agents/ua/tai-lieu/` |
 
 - Sửa vai trò ở `agents/<mã>/vai-tro.md`. Thêm tài liệu `.md` hoặc `.txt` vào `tai-lieu/`, tối đa 60 KB mỗi tệp. Có hiệu lực từ việc tiếp theo, không cần khởi động lại.
 - Khi dùng model thật, nội dung tài liệu agent đọc được gửi tới Anthropic hoặc Google. Đừng để bí mật trong đó.
@@ -95,13 +98,35 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 
 Thử giới hạn số lượt ở chế độ giả lập: giao cho QA một việc có chữ "thử lặp" trong tên.
 
+## Support, Live Ops và UA dùng dữ liệu giả
+
+Dữ liệu nằm trong `workspace/data/`. Khi khởi động, web chép file mẫu còn thiếu từ `server/sample-data/`, không ghi đè file bạn đã sửa. Xoá một file rồi khởi động lại thì có lại bản mẫu.
+
+| File | Dùng cho |
+| --- | --- |
+| `ticket.json` | Support |
+| `giu-chan.csv`, `kinh-te.csv`, `vang-nguoi-choi.csv`, `giao-dich.csv` | Live Ops |
+| `chien-dich.csv` | UA |
+| `nguoi-choi.csv` | Chỉ để biết tên cần ẩn |
+| `nguong.json` | Ngưỡng báo động và đề xuất. Là mức mẫu, hãy sửa theo công ty |
+
+- Mọi chỉ số do code trong `server/insight/` tính, và hiện trong mục "Số liệu do code tính" cạnh kết quả. Số nào agent viết mà không có trong nguồn thì web nhắc kiểm tra lại.
+- Tên, email, số điện thoại và mã giao dịch được ẩn trước khi gửi model. Agent không mở được `workspace/data/` bằng công cụ file. Mọi nội dung khác gửi đi, kể cả việc bạn tự gõ, cũng được lọc. Mã người chơi như `P-0021` không bị ẩn.
+- Giới hạn: tên được ẩn theo `nguoi-choi.csv` và các câu tự giới thiệu như "tôi là...". Tên lạ nằm giữa câu, địa chỉ, hoặc số viết bằng chữ có thể bị sót.
+- Ticket về lỗi nghiêm trọng, hoàn tiền hoặc có dấu hiệu ra lệnh cho AI vào mục "Cần người xử lý" ở trang Chờ duyệt. Ticket có dấu hiệu ra lệnh thì nội dung không được gửi cho model. Bộ nhận biết dựa trên từ khoá nên có thể sót, vì vậy Support không có công cụ nào để gửi câu trả lời, hoàn tiền hay sửa file.
+- Support tự tóm tắt phản hồi một lần cho ngày mới nhất trong `ticket.json`. Tắt bằng `SUPPORT_DAILY_SUMMARY=false`.
+- UA chỉ đề xuất. Bạn đồng ý thì web ghi quyết định, còn bật, tắt chiến dịch là do người làm.
+- GDD mẫu chưa có gói nạp, nên doanh thu và mã giao dịch là số tự đặt ra.
+
+Thử ở chế độ giả lập: giao cho UA việc có chữ "thử số lạ" để xem web đánh dấu số không có nguồn.
+
 ## Agent làm việc với file
 
 Agent dùng file trong thư mục `workspace/`, tự được tạo khi chạy web lần đầu. Chép file muốn agent đọc vào đó. Thư mục này không được đưa lên GitHub.
 
 | Việc | Ai | Khi nào có hiệu lực |
 | --- | --- | --- |
-| Liệt kê, đọc | Cả 9 agent | Ngay |
+| Liệt kê, đọc | Cả 11 agent, trừ `workspace/data/` | Ngay |
 | Tạo file mới | Lập trình, Marketing, Game Design, QA, Art | Ngay, có ghi Nhật ký |
 | Ghi đè, xoá | 5 agent trên đề xuất | Sau khi bạn bấm Đồng ý |
 
@@ -128,7 +153,8 @@ Hạn mức, ghi chi phí và phê duyệt không phải sửa.
 ## Mã nguồn
 
 - `server/`: API, SQLite, hàng đợi việc, lớp gọi model, giả lập. Phần chặn đường dẫn ở `workspace.ts`, MCP server file ở `mcp/`.
-- `agents/`: vai trò và tài liệu riêng của từng agent. Kinh doanh, CSKH và IT chưa có.
+- `server/insight/`: đọc dữ liệu, ẩn thông tin cá nhân, tính số liệu cho Support, Live Ops và UA. `server/sample-data/` là dữ liệu mẫu.
+- `agents/`: vai trò và tài liệu riêng của từng agent. Kinh doanh và IT chưa có.
 - `shared/types.ts`: kiểu dữ liệu, nhãn và màu trạng thái dùng chung.
 - `src/pages/`, `src/lib/`: các trang và phần nhận dữ liệu realtime. `useAgents()` trong `src/lib/live.ts` trả về trạng thái các agent.
 - `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. `VITE_DEMO=1 npm run build` tạo bản xem thử dùng dữ liệu mẫu, không cần backend.

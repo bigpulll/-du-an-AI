@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { AGENT_IDS } from '../../shared/types'
 import { CAFE_SPOTS, CAST_IDS, deskSeat, meetingSeat, type Spot, visitorSpot } from './agents'
 import { findPath, isFree, OBSTACLES } from './nav'
 
@@ -10,6 +11,13 @@ const standing: [string, Spot][] = [
 const all = [...seats, ...standing]
 
 describe('đường đi trong văn phòng', () => {
+  it('đủ chỗ riêng cho mọi agent, và khu cà phê còn chỗ để đổi', () => {
+    for (const list of [CAST_IDS.map(meetingSeat), CAST_IDS.map(visitorSpot), CAST_IDS.map(deskSeat)]) {
+      expect(new Set(list.map(({ x, z }) => `${x}/${z}`)).size).toBe(AGENT_IDS.length)
+    }
+    expect(CAFE_SPOTS.length).toBeGreaterThan(AGENT_IDS.length)
+  })
+
   it('chỗ đứng nào cũng trống', () => {
     expect(standing.filter(([, { x, z }]) => !isFree(x, z)).map(([name]) => name)).toEqual([])
   })

@@ -1,10 +1,13 @@
 import type { z } from 'zod'
 import { type AgentId, type Approval, type Decision, DECISION, type FileChange, type Group, GROUP_LABEL, MAX_CHILDREN, MAX_REVISIONS, MAX_STEPS, TASK_STATUS, type TaskStatus } from '../shared/types'
+import { type Briefing, briefingFor } from './insight/desk'
+import type { Dataset } from './insight/dataset'
+import { unmatchedNumbers } from './insight/numbers'
 import { AgentFiles, AGENTS, profileOf } from './agents'
 import { BudgetError, type Gateway } from './llm/gateway'
 import { type AgentOutput, type OutputKind, OUTPUTS, type PlanOutput, ProviderError, type Turn } from './llm/types'
 import { classify } from './policy'
-import type { FullTask, Store } from './store'
+import type { FullTask, Store, StoredData } from './store'
 import { vnDay } from './time'
 import type { FileTools } from './mcp/client'
 import { type Outcome, runTool, toolsFor } from './tools'
@@ -50,7 +53,7 @@ export class Runner {
   private readonly active = new Set<Promise<void>>()
   private stopped = false
 
-  constructor(private readonly store: Store, private readonly gateway: Gateway, private readonly maxOutputTokens: number, private readonly files = new AgentFiles(), private readonly fileTools: FileTools | null = null) {}
+  constructor(private readonly store: Store, private readonly gateway: Gateway, private readonly maxOutputTokens: number, private readonly files = new AgentFiles(), private readonly fileTools: FileTools | null = null, private readonly dataset: Dataset | null = null) {}
 
   /** Gọi một lần khi khởi động, trước khi nhận việc mới. */
   recover() {
@@ -174,7 +177,7 @@ export class Runner {
       const session = usable ? saved : this.open(task, children, planning, reviews)
       const text = await this.converse(task, session, planning)
       if (planning) this.delegate(task, parse('plan', text))
-      else this.finish(task, parse('result', text), approved)
+      else this.finish(task, parse('result', text), approved, session)
     } catch (error) {
       this.fail(task, error)
     }
@@ -184,14 +187,72 @@ export class Runner {
     // Làm lại từ đầu thì đề xuất file soạn dở cũng bỏ.
     this.store.dropDrafts(task.id)
     const latest = reviews.at(-1)
+    const prompt = promptFor(task, children, reviews, latest ? this.store.changesOf(latest.id) : [], this.store.notesFor(task.agentId, task.id, NOTES_KEPT))
+    // Số liệu đặt cuối, sau mọi lời dặn. Làm theo ghi chú hoặc bản đã duyệt thì dùng lại đúng số cũ.
+    const data = reviews.length && task.data ? (JSON.parse(task.data) as StoredData) : this.brief(task)
     return {
       provider: this.gateway.provider.name,
       system: this.systemFor(task.agentId, planning),
-      prompt: promptFor(task, children, reviews, latest ? this.store.changesOf(latest.id) : [], this.store.notesFor(task.agentId, task.id, NOTES_KEPT)),
+      prompt: data ? `${prompt}\n\n${data.prompt}` : prompt,
       turns: [],
       // PM luôn chừa lại một lượt để viết báo cáo.
       limit: planning ? MAX_STEPS - 1 : MAX_STEPS,
     }
+  }
+
+  /** Tính số liệu bằng mã rồi mới đưa cho model, và chuyển ngay các ticket phải do người thật xử lý. */
+  private brief(task: FullTask): StoredData | null {
+    const { store, dataset } = this
+    const briefing: Briefing | null = dataset && briefingFor(task.agentId, dataset)
+    if (!briefing) return null
+    const data: StoredData = { prompt: briefing.prompt, view: { ...briefing.view, unmatched: [] } }
+    store.transaction(() => {
+      store.moveTask(task.id, ['running'], { data: JSON.stringify(data) })
+      for (const { ticketId, reason, title, body } of briefing.handoffs) this.handOff(task, ticketId, reason, title, body)
+    })
+    task.data = JSON.stringify(data)
+    return data
+  }
+
+  private handOff(task: FullTask, ticketId: string, reason: string, title: string, body: string): boolean {
+    const added = this.store.addHandoff({ ticketId, taskId: task.id, reason, title, body })
+    if (added) this.store.log('approval', `Chuyển ticket ${ticketId} cho người thật: ${reason}`, task.agentId, task.id)
+    return added
+  }
+
+  /** Model chỉ thêm được ticket vào danh sách, không có cách nào bỏ ra. */
+  private handOffByModel(task: FullTask, ticketId: string, reason: string): string {
+    const ticket = this.dataset && briefingFor('support', this.dataset)?.tickets.find((item) => item.ticketId === ticketId)
+    if (!ticket) throw new Error(`Không có ticket "${ticketId}" đang mở.`)
+    return this.handOff(task, ticketId, `Support đề nghị: ${reason}`, ticket.title, ticket.body) ? `Đã chuyển ${ticketId} cho người thật.` : `${ticketId} đã được chuyển cho người thật từ trước.`
+  }
+
+  closeHandoff(id: number) {
+    const { store } = this
+    const closed = store.closeHandoff(id)
+    if (!closed) throw new ActionError('Ticket này không còn chờ xử lý.', 409)
+    store.log('approval', `Tổng giám đốc đánh dấu đã xử lý ticket ${closed.ticketId}`, 'support', closed.taskId)
+  }
+
+  /** Mỗi ngày có dữ liệu mới thì giao Support tóm tắt một lần. */
+  digest() {
+    const { store, dataset } = this
+    if (!dataset) return
+    let day: string
+    try {
+      day = dataset.tickets().reduce((last, { ngay }) => (ngay > last ? ngay : last), '')
+    } catch {
+      // File đang được sửa dở, hoặc hỏng. Việc giao cho Support sẽ báo lỗi rõ, còn ở đây đợi lần sau.
+      return
+    }
+    if (store.hasDigest(day)) return
+    const id = store.transaction(() => {
+      const taskId = store.createTask({ agentId: 'support', title: `Tóm tắt phản hồi ngày ${day}`, detail: 'Việc tự động mỗi khi có dữ liệu của ngày mới. Tóm tắt chủ đề chính, điều người chơi khen và phàn nàn, việc cần Tổng giám đốc quan tâm.', group: null })
+      store.addDigest(day, taskId)
+      return taskId
+    })
+    store.log('task', `Tự giao việc hằng ngày: tóm tắt phản hồi ngày ${day}`, 'support', id)
+    this.pump()
   }
 
   private systemFor(agentId: AgentId, planning: boolean): string {
@@ -236,7 +297,7 @@ export class Runner {
       // Lần lượt từng công cụ: tạo file rồi đọc lại trong cùng một lượt phải đúng thứ tự.
       const outcomes: Outcome[] = []
       for (const call of reply.toolCalls) {
-        const outcome = await runTool(task.agentId, tools, call, files, fileTools)
+        const outcome = await runTool(task.agentId, tools, call, files, fileTools, (ticket, reason) => this.handOffByModel(task, ticket, reason))
         if (outcome.change) store.draftChange(task.id, outcome.change)
         store.log(outcome.logType, outcome.log, task.agentId, task.id)
         outcomes.push(outcome)
@@ -279,13 +340,19 @@ export class Runner {
     if (children.every((child) => SETTLED.includes(child.status))) this.store.moveTask(parentId, ['delegating'], { status: 'queued' })
   }
 
-  private finish(task: FullTask, output: AgentOutput, approved: Approval | undefined) {
+  private finish(task: FullTask, output: AgentOutput, approved: Approval | undefined, session: Session) {
     const { store } = this
+    const data = task.data ? (JSON.parse(task.data) as StoredData) : null
+    if (data) {
+      // Không lấy bản nháp cũ làm nguồn, để số tự nghĩ ra ở lần trước không thành số hợp lệ.
+      const sources = [task.title, task.detail, data.prompt, ...store.approvalsOf(task.id).map(({ note }) => note ?? ''), ...session.turns.flatMap((turn) => turn.results.map(({ text }) => text))]
+      data.view.unmatched = unmatchedNumbers([output.summary, output.result, output.request.action, output.request.cost].join('\n'), sources)
+    }
     // Bản hoàn chỉnh đúng phần đã duyệt, không đụng thêm file nào, thì xong luôn. Mọi kết quả khác đều chờ Tổng giám đốc.
     const settled = approved !== undefined && output.group === 'none' && !store.hasDrafts(task.id)
     const group = approved ? output.group : gate(task, output)
     store.transaction(() => {
-      const content = { summary: output.summary, result: output.result, session: null }
+      const content = { summary: output.summary, result: output.result, session: null, ...(data && { data: JSON.stringify(data) }) }
       if (settled) {
         store.moveTask(task.id, ['running'], { ...content, status: 'done', finishedAt: store.now() })
         store.log('task', `Hoàn thành: ${task.title}`, task.agentId, task.id)
@@ -333,6 +400,8 @@ export class Runner {
 function gate(task: FullTask, output: AgentOutput): Group {
   if (task.declaredGroup && task.declaredGroup !== 'none') return task.declaredGroup
   if (output.group !== 'none') return output.group
+  // Kết quả nào của UA cũng là đề xuất về chiến dịch.
+  if (task.agentId === 'ua') return 'ads'
   return classify([task.title, task.detail, output.request.action].join('\n'), task.agentId)
 }
 

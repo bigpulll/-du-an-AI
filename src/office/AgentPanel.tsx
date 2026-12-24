@@ -1,6 +1,6 @@
 import { useContext, useEffect } from 'react'
 import { usd } from '../lib/format'
-import { AgentBadge, OpenTask } from '../pages/parts'
+import { AgentBadge, FakeTag, OpenTask } from '../pages/parts'
 import type { OfficeAgent } from './agents'
 import { DEMO } from './source'
 
@@ -27,7 +27,7 @@ export function AgentPanel({ agent, onClose }: { agent: OfficeAgent; onClose: ()
         <h2>{agent.name}</h2>
         <button type="button" className="button icon" aria-label="Đóng" onClick={onClose}>×</button>
       </header>
-      <AgentBadge status={agent.status} />
+      <AgentBadge status={agent.status} /> <FakeTag agentId={agent.id} />
       <dl>
         <dt>Việc đang làm</dt>
         <dd>{agent.currentTask ?? NOTHING_TO_DO[agent.status] ?? 'Chưa có việc.'}</dd>

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import type {
-  Agent, AgentId, Approval, CallStatus, Costs, Decision, FileChange, Group, LogEntry, LogType, ModelCall, ReviewStats, Snapshot, Task, TaskDetail, TaskStatus,
+  Agent, AgentId, Approval, CallStatus, Costs, Decision, FileChange, Group, Handoff, LogEntry, LogType, ModelCall, ReviewStats, Snapshot, Task, TaskData, TaskDetail, TaskStatus,
 } from '../shared/types'
 import { AGENTS } from './agents'
 import { type Db, transaction } from './db'
@@ -21,12 +21,16 @@ export interface FullTask extends Task {
   steps: number
   /** Cuộc trao đổi dở dang với model, dạng JSON. */
   session: string | null
+  /** Số liệu đã tính, dạng JSON của StoredData. */
+  data: string | null
 }
-const FULL_TASK_COLUMNS = `${TASK_COLUMNS}, detail, declared_group AS declaredGroup, demo, result, steps, session`
+/** Bản gửi model được giữ lại để lần sửa và bản hoàn chỉnh dùng đúng số đã duyệt. */
+export interface StoredData { prompt: string; view: TaskData }
+const FULL_TASK_COLUMNS = `${TASK_COLUMNS}, detail, declared_group AS declaredGroup, demo, result, steps, session, data`
 
-type TaskPatch = Partial<Pick<FullTask, 'status' | 'summary' | 'result' | 'error' | 'finishedAt' | 'steps' | 'session'>>
+type TaskPatch = Partial<Pick<FullTask, 'status' | 'summary' | 'result' | 'error' | 'finishedAt' | 'steps' | 'session' | 'data'>>
 const PATCH_COLUMN: Record<keyof TaskPatch, string> = {
-  status: 'status', summary: 'summary', result: 'result', error: 'error', finishedAt: 'finished_at', steps: 'steps', session: 'session',
+  status: 'status', summary: 'summary', result: 'result', error: 'error', finishedAt: 'finished_at', steps: 'steps', session: 'session', data: 'data',
 }
 
 /** Mọi câu lệnh SQL nằm ở đây. Phát 'change' sau mỗi lần ghi để đẩy realtime. */
@@ -118,12 +122,13 @@ export class Store extends EventEmitter {
   taskDetail(id: number): TaskDetail | undefined {
     const task = this.task(id)
     if (!task) return undefined
-    const { declaredGroup: _group, demo: _demo, session: _session, ...rest } = task
+    const { declaredGroup: _group, demo: _demo, session: _session, data, ...rest } = task
     const parent = task.parentId === null ? undefined : this.task(task.parentId)
     return {
       ...rest,
       parent: parent ? { id: parent.id, title: parent.title } : null,
       children: this.db.prepare(`SELECT ${TASK_COLUMNS} FROM tasks WHERE parent_id = ? ORDER BY id`).all(id) as unknown[] as Task[],
+      data: data === null ? null : (JSON.parse(data) as StoredData).view,
       approvals: this.approvalsOf(id),
       fileChanges: this.db.prepare(`SELECT ${CHANGE_COLUMNS} FROM file_changes WHERE task_id = ? AND approval_id IS NOT NULL ORDER BY id`).all(id) as unknown[] as FileChange[],
     }
@@ -191,6 +196,38 @@ export class Store extends EventEmitter {
       WHERE approvals.agent_id = ? AND approvals.task_id <> ? AND approvals.status <> 'pending' AND approvals.note <> ''
       ORDER BY approvals.decided_at DESC, approvals.id DESC LIMIT ?
     `).all(agentId, exceptTaskId, limit) as unknown[] as { status: Decision; note: string; title: string }[]
+  }
+
+  // --- Ticket cho người thật
+
+  /** Trả về false nếu ticket đã được chuyển từ trước, kể cả khi đã xử lý xong. */
+  addHandoff({ ticketId, taskId, reason, title, body }: Omit<Handoff, 'id' | 'createdAt'>): boolean {
+    const { changes } = this.db.prepare(`
+      INSERT INTO handoffs (ticket_id, task_id, reason, title, body, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (ticket_id) DO NOTHING
+    `).run(ticketId, taskId, reason, title, body, this.now())
+    if (changes) this.changed()
+    return Number(changes) > 0
+  }
+
+  /** Trả về null nếu không có, hoặc đã xử lý rồi. */
+  closeHandoff(id: number): { ticketId: string; taskId: number } | null {
+    const row = this.db.prepare('UPDATE handoffs SET handled_at = ? WHERE id = ? AND handled_at IS NULL RETURNING ticket_id AS ticketId, task_id AS taskId').get(this.now(), id)
+    if (row) this.changed()
+    return (row as { ticketId: string; taskId: number } | undefined) ?? null
+  }
+
+  handoffs(): Handoff[] {
+    return this.db.prepare(`
+      SELECT id, ticket_id AS ticketId, task_id AS taskId, reason, title, body, created_at AS createdAt FROM handoffs WHERE handled_at IS NULL ORDER BY id
+    `).all() as unknown[] as Handoff[]
+  }
+
+  hasDigest(day: string): boolean {
+    return this.db.prepare('SELECT 1 FROM digests WHERE day = ?').get(day) !== undefined
+  }
+
+  addDigest(day: string, taskId: number) {
+    this.db.prepare('INSERT INTO digests (day, task_id) VALUES (?, ?)').run(day, taskId)
   }
 
   // --- Đề xuất thay đổi file
@@ -292,6 +329,7 @@ export class Store extends EventEmitter {
         ORDER BY created_at, id
       `).all() as unknown[] as Approval[],
       reviews: this.reviews(),
+      handoffs: this.handoffs(),
       recentLogs: this.logs({ limit: 40 }),
       costs: this.costs(limitUsd, enforced),
       doneToday: (this.db.prepare("SELECT COUNT(*) AS total FROM tasks WHERE status = 'done' AND finished_at >= ?").get(vnDayStart(this.now())) as { total: number }).total,

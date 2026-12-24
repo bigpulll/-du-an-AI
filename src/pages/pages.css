@@ -153,6 +153,22 @@ dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
 .task-detail .rows li:last-child { border-bottom: 0; }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+.fake { display: inline-block; padding: 0 8px; border: 1px dashed var(--warn); border-radius: 4px; color: var(--warn); font-size: 13px; font-weight: 400; line-height: 22px; white-space: nowrap; }
+.staff .fake { align-self: flex-start; }
+.as-link { display: inline-flex; align-items: center; text-decoration: none; }
+.numbers { display: grid; gap: 10px; margin-top: 10px; min-width: 0; }
+.numbers summary { min-height: 44px; padding: 10px 0; color: var(--accent); cursor: pointer; }
+.numbers .findings { display: grid; gap: 6px; max-width: 72ch; }
+.numbers caption { padding: 10px 0 2px; font-weight: 600; text-align: left; }
+.numbers :is(th, td) { white-space: normal; text-align: left; vertical-align: top; }
+.mismatch { max-width: 72ch; padding: 10px 14px; border-left: 3px solid var(--warn); background: var(--raised); overflow-wrap: anywhere; }
+.handoffs { max-width: 820px; margin-bottom: 20px; padding: 0 20px; border-left: 3px solid var(--danger); border-radius: 4px; background: var(--surface); }
+.handoffs summary { min-height: 52px; padding: 13px 0; cursor: pointer; }
+.handoffs .rows li:last-child { border-bottom: 0; }
+.handoffs li { align-items: flex-start; }
+.handoffs h3 { font-size: 16px; font-weight: 600; }
+.handoffs .pre { margin-top: 6px; }
+
 @media (max-width: 1000px) {
   .split { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .figures { grid-template-columns: repeat(2, 1fr); }

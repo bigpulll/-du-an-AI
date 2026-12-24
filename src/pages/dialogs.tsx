@@ -1,10 +1,11 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
-import { type AgentId, DECISION, type Group, GROUP_LABEL, GROUPS, MAX_CHILDREN, MAX_STEPS, type Snapshot, type TaskDetail } from '../../shared/types'
+import { type AgentId, DECISION, FAKE_DATA_AGENTS, type Group, GROUP_LABEL, GROUPS, MAX_CHILDREN, MAX_STEPS, type Snapshot, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { time } from '../lib/format'
 import { ApprovalFacts } from './Approvals'
 import { FileChanges } from './FileChanges'
-import { agentName, RetryButton, ReviewForm, TaskBadge, TaskLink, useAction } from './parts'
+import { agentName, FakeTag, RetryButton, ReviewForm, TaskBadge, TaskLink, useAction } from './parts'
+import { TaskNumbers } from './TaskNumbers'
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -42,6 +43,7 @@ export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onC
           </select>
         </label>
         {agentId === 'pm' && <p className="hint-text">PM chia mục tiêu thành tối đa {MAX_CHILDREN} việc, giao cho các agent khác rồi viết báo cáo. Mỗi việc đều gọi model nên tốn hơn giao thẳng cho một agent.</p>}
+        {FAKE_DATA_AGENTS.includes(agentId) && <p className="hint-text">Agent này đang dùng dữ liệu giả trong workspace/data.</p>}
         <label>Mô tả, số liệu cần dùng (không bắt buộc)<textarea rows={5} maxLength={4000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
         <label>Việc này có đụng tới
           <select value={group} onChange={(event) => setGroup(event.target.value as Group | '')}>
@@ -80,7 +82,7 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
       {!task && !error && <p role="status">Đang tải…</p>}
       {task && (
         <div className="task-detail">
-          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, {task.parent ? 'PM giao' : 'giao'} lúc {time(task.createdAt, now)}{task.steps > 0 && `, đã dùng ${task.steps}/${MAX_STEPS} lượt`}</p>
+          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, {task.parent ? 'PM giao' : 'giao'} lúc {time(task.createdAt, now)}{task.steps > 0 && `, đã dùng ${task.steps}/${MAX_STEPS} lượt`} <FakeTag agentId={task.agentId} /></p>
           {task.parent && <p>Thuộc mục tiêu: <TaskLink id={task.parent.id}>{task.parent.title}</TaskLink></p>}
           {task.error && <p className="form-error">{task.error}</p>}
           {(task.status === 'failed' || task.status === 'paused') && <div><RetryButton taskId={task.id} /></div>}
@@ -111,6 +113,7 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
             </section>
           )}
           {task.result && <section><h3>{task.status === 'done' ? (task.agentId === 'pm' ? 'Báo cáo' : 'Kết quả') : task.status === 'delegating' ? 'Cách chia việc' : 'Bản nháp'}</h3><p className="pre">{task.result}</p></section>}
+          {task.data && <section><h3>Số liệu</h3><TaskNumbers data={task.data} /></section>}
           {/* Đặt cuối để đọc xong kết quả rồi mới quyết định. */}
           {pending && <section><h3>Quyết định của bạn</h3><ReviewForm key={pending.id} approval={pending} /></section>}
         </div>

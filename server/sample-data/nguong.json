@@ -1,0 +1,24 @@
+{
+  "giu_chan": {
+    "so_ngay_moi": 3,
+    "so_ngay_so_sanh": 14,
+    "giam_phan_tram": 15,
+    "luot_cai_toi_thieu": 300
+  },
+  "gian_lan": {
+    "hoan_tien_toi_thieu": 3,
+    "tai_khoan_moi_thiet_bi": 3,
+    "gap_trung_vi_vang": 5
+  },
+  "kinh_te": {
+    "gap_trung_vi": 2,
+    "so_ngay_so_sanh": 14
+  },
+  "ua": {
+    "roas_tat": 0.3,
+    "roas_bat": 0.5,
+    "luot_cai_toi_thieu": 300,
+    "cpi_tang_phan_tram": 30,
+    "so_ngay_roas": 14
+  }
+}

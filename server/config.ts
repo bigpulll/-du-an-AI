@@ -14,6 +14,8 @@ export interface Config {
   dailyLimitUsd: number
   enforceBudget: boolean
   demoActivity: boolean
+  /** Support tự tóm tắt phản hồi mỗi khi có dữ liệu của ngày mới. */
+  dailyDigest: boolean
   port: number
 }
 
@@ -74,6 +76,7 @@ export function readConfig(env: NodeJS.Dict<string>): Config {
     dailyLimitUsd: positive(env, 'DAILY_LIMIT_USD', 1),
     enforceBudget: provider !== 'mock' || env.MOCK_ENFORCE_LIMIT === 'true',
     demoActivity: provider === 'mock' && env.MOCK_ACTIVITY !== 'false',
+    dailyDigest: env.SUPPORT_DAILY_SUMMARY?.trim() !== 'false',
     port: Math.floor(positive(env, 'PORT', 8787)),
   }
 }

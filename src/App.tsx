@@ -65,7 +65,7 @@ export function App() {
   const [taskId, setTaskId] = useState<number | null>(null)
   const more = useRef<HTMLDetailsElement>(null)
   const main = useRef<HTMLElement>(null)
-  const pending = data?.approvals.filter((approval) => approval.status === 'pending').length ?? 0
+  const pending = data ? data.approvals.filter((approval) => approval.status === 'pending').length + data.handoffs.length : 0
 
   useEffect(() => {
     document.title = `${PAGES[page]} | Công ty AI`

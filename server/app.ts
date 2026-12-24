@@ -117,6 +117,11 @@ export function createApp(deps: { store: Store; runner: Runner; gateway: Gateway
     })
   }
 
+  app.post('/api/handoffs/:id/done', async (request) => {
+    runner.closeHandoff(Id.parse(request.params).id)
+    return { ok: true }
+  })
+
   if (deps.webRoot && existsSync(deps.webRoot)) app.register(fastifyStatic, { root: deps.webRoot })
 
   return { app, watching: () => viewers.size > 0 }

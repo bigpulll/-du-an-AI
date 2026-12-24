@@ -1,5 +1,6 @@
 import type { Store } from '../store'
 import { vnDay } from '../time'
+import { maskPatterns } from '../insight/privacy'
 import { costOf, type Price } from './pricing'
 import { type ModelProvider, type ModelReply, type ModelRequest, ProviderError } from './types'
 
@@ -14,13 +15,30 @@ export interface GatewayOptions {
   enforceBudget: boolean
   /** Thời gian chờ trước mỗi lần thử lại, mili giây. */
   retryDelays?: number[]
+  /** Ẩn thông tin cá nhân. Mặc định chỉ lọc theo khuôn mẫu, không biết tên người chơi. */
+  mask?: (text: string) => string
 }
 
 /** Cửa duy nhất để gọi model: giữ tiền trước, gọi, rồi ghi token và chi phí thật. */
 export class Gateway {
   constructor(private readonly store: Store, readonly provider: ModelProvider, readonly options: GatewayOptions) {}
 
-  async call(request: ModelRequest): Promise<ModelReply> {
+  /**
+   * Ẩn thông tin cá nhân trong mọi thứ backend gửi đi. turns.raw là lời của chính model, phải gửi lại y nguyên,
+   * và chỉ được viết ra từ nội dung đã ẩn.
+   */
+  private hidden(request: ModelRequest): ModelRequest {
+    const mask = this.options.mask ?? maskPatterns
+    return {
+      ...request,
+      system: mask(request.system),
+      prompt: mask(request.prompt),
+      turns: request.turns.map((turn) => ({ ...turn, results: turn.results.map((result) => ({ ...result, text: mask(result.text) })) })),
+    }
+  }
+
+  async call(original: ModelRequest): Promise<ModelReply> {
+    const request = this.hidden(original)
     const delays = this.options.retryDelays ?? [2000, 8000]
     for (let attempt = 0; ; attempt++) {
       try {
