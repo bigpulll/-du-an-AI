@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { type AgentId, GROUPS } from '../../shared/types'
+import { AGENT_IDS, type AgentId, GROUPS, MAX_CHILDREN } from '../../shared/types'
 
 /** Kết quả mà mọi nhà cung cấp phải trả về cho một lượt làm việc của agent. */
 export const AgentOutput = z.object({
@@ -16,11 +16,50 @@ export const AgentOutput = z.object({
 })
 export type AgentOutput = z.infer<typeof AgentOutput>
 
+/** PM trả về khi chia mục tiêu. PM không giao việc cho chính mình, nên không thể chia mãi. */
+export const PlanOutput = z.object({
+  summary: z.string().describe('Một câu nói mục tiêu được chia thế nào'),
+  tasks: z.array(z.object({
+    agentId: z.enum(AGENT_IDS).exclude(['pm']).describe('Agent nhận việc'),
+    title: z.string().describe('Tên việc, một câu ngắn, dưới 150 ký tự'),
+    detail: z.string().describe('Bối cảnh, việc cần làm và kết quả mong đợi. Phải tự đủ thông tin'),
+  })).describe(`Từ 1 đến ${MAX_CHILDREN} việc`),
+})
+export type PlanOutput = z.infer<typeof PlanOutput>
+
+export const OUTPUTS = { result: AgentOutput, plan: PlanOutput }
+export type OutputKind = keyof typeof OUTPUTS
+
+/** Công cụ chỉ đọc hoặc chỉ tính toán. Không công cụ nào được thay đổi dữ liệu hay gửi ra ngoài. */
+export interface ToolSpec {
+  name: string
+  description: string
+  input: z.ZodType
+}
+
+export interface ToolCall { id: string; name: string; input: unknown }
+export interface ToolResult { callId: string; text: string; failed: boolean }
+
+/** Một lượt đã qua: model gọi công cụ, backend trả kết quả. */
+export interface Turn {
+  /** Nội dung gốc của nhà cung cấp, phải gửi lại y nguyên. */
+  raw: unknown
+  results: ToolResult[]
+  /** Lời nhắc của backend đi kèm kết quả. */
+  note: string | null
+}
+
 export interface ModelRequest {
   agentId: AgentId
   taskId: number
   system: string
   prompt: string
+  /** Các lượt trước của cùng việc, chỉ được nối thêm. */
+  turns: Turn[]
+  tools: ToolSpec[]
+  /** Lượt cuối: không được gọi công cụ nữa, phải trả kết quả. */
+  lastStep: boolean
+  output: OutputKind
   maxOutputTokens: number
   /** Việc do chế độ giả lập tự tạo. */
   demo: boolean
@@ -30,8 +69,10 @@ export interface ModelReply {
   model: string
   inputTokens: number
   outputTokens: number
-  /** Văn bản JSON theo AgentOutput. Được kiểm tra sau khi đã ghi chi phí. */
+  /** Văn bản JSON theo khuôn trong OUTPUTS. Được kiểm tra sau khi đã ghi chi phí. Trống khi model gọi công cụ. */
   text: string
+  toolCalls: ToolCall[]
+  raw: unknown
   /** Lý do không dùng được câu trả lời, dù lần gọi vẫn bị tính tiền. */
   problem?: string
 }

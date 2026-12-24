@@ -4,6 +4,26 @@ import Database from 'better-sqlite3'
 
 export type Db = Database.Database
 
+const tasksTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent_id TEXT NOT NULL REFERENCES agents(id),
+  parent_id INTEGER REFERENCES tasks(id),
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  declared_group TEXT,
+  demo INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'delegating', 'awaiting', 'done', 'failed', 'paused', 'rejected')),
+  summary TEXT,
+  result TEXT,
+  error TEXT,
+  steps INTEGER NOT NULL DEFAULT 0,
+  -- Cuộc trao đổi dở dang với model, dạng JSON, để việc tạm dừng vì hết ngân sách chạy tiếp được.
+  session TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  finished_at INTEGER
+);`
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS agents (
   id TEXT PRIMARY KEY,
@@ -14,21 +34,7 @@ CREATE TABLE IF NOT EXISTS agents (
   mood TEXT NOT NULL DEFAULT 'idle' CHECK (mood IN ('idle', 'meeting', 'error')),
   position INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS tasks (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  agent_id TEXT NOT NULL REFERENCES agents(id),
-  title TEXT NOT NULL,
-  detail TEXT NOT NULL,
-  declared_group TEXT,
-  demo INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'awaiting', 'done', 'failed', 'paused', 'rejected')),
-  summary TEXT,
-  result TEXT,
-  error TEXT,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  finished_at INTEGER
-);
+${tasksTable('tasks')}
 CREATE INDEX IF NOT EXISTS tasks_by_status ON tasks(status, agent_id);
 CREATE TABLE IF NOT EXISTS approvals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,14 +75,30 @@ CREATE TABLE IF NOT EXISTS costs (
   cost_usd REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS costs_by_day ON costs(day);
-PRAGMA user_version = 1;
+CREATE INDEX IF NOT EXISTS tasks_by_parent ON tasks(parent_id);
+PRAGMA user_version = 2;
 `
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
   const db = new Database(path)
   db.pragma('journal_mode = WAL')
-  db.pragma('foreign_keys = ON')
+  // Đổi bảng phải làm khi chưa bật khoá ngoại, theo hướng dẫn của SQLite.
+  db.pragma('foreign_keys = OFF')
+  if (db.pragma('user_version', { simple: true }) === 1) db.transaction(() => migrateTasks(db))()
   db.exec(SCHEMA)
+  db.pragma('foreign_keys = ON')
   return db
+}
+
+/** Bản 1 chưa có việc con, đếm bước và trạng thái "delegating". SQLite không sửa được CHECK nên phải dựng lại bảng. */
+function migrateTasks(db: Db) {
+  const kept = 'id, agent_id, title, detail, declared_group, demo, status, summary, result, error, created_at, updated_at, finished_at'
+  db.exec(`
+    ${tasksTable('tasks_new')}
+    INSERT INTO tasks_new (${kept}) SELECT ${kept} FROM tasks;
+    DROP TABLE tasks;
+    ALTER TABLE tasks_new RENAME TO tasks;
+    PRAGMA user_version = 2;
+  `)
 }
