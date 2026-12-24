@@ -48,3 +48,7 @@
   .agent-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 46%; border-radius: 14px 14px 0 0; border-width: 1px 0 0; }
   .camera-controls.beside-panel { right: 12px; }
 }
+/* Ngón tay cần ô cao hơn. Nới bằng padding để bubbleLayout vẫn tính đúng chỗ và các ô không đè nhau. */
+@media (pointer: coarse) {
+  .bubble.compact { padding: 7px 10px; }
+}

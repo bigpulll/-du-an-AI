@@ -21,6 +21,10 @@ export interface GatewayOptions {
 
 /** Cửa duy nhất để gọi model: giữ tiền trước, gọi, rồi ghi token và chi phí thật. */
 export class Gateway {
+  /** Số lần gọi chưa xong, và những việc đang đợi một lần gọi xong để có tiền gọi tiếp. */
+  private inFlight = 0
+  private waiting: (() => void)[] = []
+
   constructor(private readonly store: Store, readonly provider: ModelProvider, readonly options: GatewayOptions) {}
 
   /**
@@ -52,11 +56,26 @@ export class Gateway {
   }
 
   private async once(request: ModelRequest): Promise<ModelReply> {
-    const { provider, store } = this
+    const { provider } = this
     const { price } = this.options
     const worstCase = costOf(price, provider.maxInputTokens(request), request.maxOutputTokens)
-    const callId = this.reserve(request, worstCase)
+    let callId = this.reserve(request, worstCase)
+    while (callId === null) {
+      await new Promise<void>((resolve) => this.waiting.push(resolve))
+      callId = this.reserve(request, worstCase)
+    }
+    this.inFlight++
+    try {
+      return await this.send(request, callId, worstCase)
+    } finally {
+      this.inFlight--
+      for (const wake of this.waiting.splice(0)) wake()
+    }
+  }
 
+  private async send(request: ModelRequest, callId: number, worstCase: number): Promise<ModelReply> {
+    const { provider, store } = this
+    const { price } = this.options
     let reply: ModelReply
     try {
       reply = await provider.call(request)
@@ -84,12 +103,16 @@ export class Gateway {
     return reply
   }
 
-  /** Kiểm tra và giữ tiền trong cùng một giao dịch, nên các agent gọi cùng lúc không thể vượt hạn mức. */
-  private reserve(request: ModelRequest, worstCase: number): number {
+  /**
+   * Kiểm tra và giữ tiền trong cùng một giao dịch, nên các agent gọi cùng lúc không thể vượt hạn mức.
+   * null: tiền còn đủ nhưng đang được giữ cho lần gọi khác. Lần đó thường tốn ít hơn mức giữ, nên hãy đợi nó xong.
+   */
+  private reserve(request: ModelRequest, worstCase: number): number | null {
     const { store, provider, options } = this
     return store.transaction(() => {
       const { spent, reserved } = store.spentOn(vnDay(store.now()))
       if (options.enforceBudget && spent + reserved + worstCase > options.dailyLimitUsd) {
+        if (this.inFlight > 0 && spent + worstCase <= options.dailyLimitUsd) return null
         throw new BudgetError('Lần gọi này có thể vượt ngân sách hôm nay nên đã dừng.')
       }
       return store.reserveCall({ agentId: request.agentId, taskId: request.taskId, provider: provider.name, model: provider.model, costUsd: worstCase })

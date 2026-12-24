@@ -2,25 +2,63 @@
 
 Web điều hành các AI agent của một công ty game: giao việc, duyệt, xem chi phí và nhật ký, có văn phòng 3D.
 
-## Chạy
+Các lệnh dưới đây dành cho cửa sổ **cmd** của Windows. Ví dụ dùng thư mục `D:\du an hoan thien\cong-ty-ai`, hãy thay bằng thư mục của bạn. Đường dẫn có dấu cách nên phải để trong ngoặc kép.
 
-Cần Node.js 22.13 trở lên (riêng dòng 23 thì từ 23.4). Xem bản đang dùng bằng `node -v`. Dữ liệu lưu bằng SQLite có sẵn trong Node.js, nên không cần Visual Studio hay công cụ biên dịch nào. Node.js 22 có thể in dòng "SQLite is an experimental feature", không ảnh hưởng gì.
+## Cài đặt
 
-```bash
+Cần [Git](https://git-scm.com/download/win) và [Node.js](https://nodejs.org) 22.13 trở lên (riêng dòng 23 thì từ 23.4). Xem bản đang dùng bằng `node -v`. Không cần Visual Studio.
+
+Cài lần đầu:
+
+```bat
+cd /d "D:\du an hoan thien"
+git clone https://github.com/bigpulll/-du-an-AI.git cong-ty-ai
+cd /d "D:\du an hoan thien\cong-ty-ai"
 npm install
-npm run dev      # mở http://localhost:5173
-npm start        # đóng gói rồi chạy bản gọn ở http://localhost:8787
-npm test         # kiểm tra backend và mặt bằng văn phòng
-npm run build    # kiểm tra kiểu và đóng gói
 ```
 
-Mặc định web chạy **giả lập**, kể cả khi `.env` đã có API key: agent trả lời mẫu, tự nhận việc mẫu mỗi 8 đến 15 giây khi có người đang xem, không gọi mạng và không tốn tiền.
+## Chạy
 
-## Dùng model thật
+```bat
+cd /d "D:\du an hoan thien\cong-ty-ai"
+npm run dev
+```
 
-1. Chép `.env.example` thành `.env`.
-2. Đặt `AI_PROVIDER` và điền key tương ứng theo bảng dưới.
-3. Khởi động lại.
+Mở http://localhost:5173. Muốn tắt thì bấm `Ctrl+C` trong cửa sổ cmd.
+
+| Lệnh | Dùng khi |
+| --- | --- |
+| `npm run dev` | Dùng hằng ngày hoặc đang sửa mã. Mở http://localhost:5173 |
+| `npm start` | Đóng gói rồi chạy bản gọn, hoặc khi `npm run dev` gặp trục trặc. Mở http://localhost:8787 |
+| `npm test` | Kiểm tra backend và mặt bằng văn phòng |
+| `npm run build` | Kiểm tra kiểu và đóng gói |
+
+- Mặc định web chạy **giả lập**, kể cả khi `.env` đã có API key: agent trả lời mẫu, tự nhận việc mẫu mỗi 8 đến 15 giây khi có người đang xem, không gọi mạng và không tốn tiền. Không muốn có việc mẫu thì đặt `MOCK_ACTIVITY=false` trong `.env`.
+- Web chỉ mở được trên chính máy đang chạy, vì chưa có đăng nhập. Máy khác trong cùng mạng không vào được.
+- Tắt rồi bật lại thì công việc, phê duyệt, nhật ký và chi phí vẫn còn. Việc đang chạy dở lúc tắt sẽ báo lỗi, bấm "Chạy lại" để làm tiếp.
+- Báo "Cổng của backend đang được dùng": một cửa sổ khác đang chạy web. Tắt cửa sổ đó, hoặc đổi `PORT` trong `.env`.
+- Node.js 22 có thể in dòng "SQLite is an experimental feature", không ảnh hưởng gì.
+
+## Đặt API key
+
+Chỉ cần khi muốn dùng model thật.
+
+1. Tạo `.env` từ tệp mẫu, nếu chưa có, rồi mở ra sửa:
+
+   ```bat
+   cd /d "D:\du an hoan thien\cong-ty-ai"
+   if not exist .env copy .env.example .env
+   notepad .env
+   ```
+
+2. Dán key vào sau dấu `=`, ví dụ dòng `GEMINI_API_KEY=`.
+3. Chọn nhà cung cấp theo mục dưới, lưu lại, tắt web bằng `Ctrl+C` rồi chạy lại.
+
+Key chỉ nằm trong `.env`, chỉ backend đọc. Git bỏ qua tệp này. Đừng dán key vào mã nguồn, vào việc giao cho agent, vào `workspace/` hay ảnh chụp. Lỡ để lộ thì vào trang của nhà cung cấp thu hồi key ngay, xoá khỏi tệp là chưa đủ.
+
+## Đổi nhà cung cấp model
+
+Sửa dòng `AI_PROVIDER` trong `.env`, rồi tắt và chạy lại web:
 
 | `AI_PROVIDER` | Key cần có | Model mặc định |
 | --- | --- | --- |
@@ -28,9 +66,10 @@ Mặc định web chạy **giả lập**, kể cả khi `.env` đã có API key:
 | `gemini` | `GEMINI_API_KEY`, lấy ở https://aistudio.google.com/apikey | `gemini-3.5-flash-lite` |
 | `anthropic` | `ANTHROPIC_API_KEY`, lấy ở https://platform.claude.com | `claude-opus-5-6`, Anthropic lưu dữ liệu 30 ngày |
 
-Key chỉ được đọc từ `.env`, ở phía máy chủ. Đổi model, hạn mức và độ kỹ trong `.env`. `.env` cũ ghi `AI_PROVIDER=auto` thì nay chạy giả lập.
-
-Đổi nhà cung cấp khi có việc đang tạm dừng thì việc đó làm lại từ đầu.
+- Để trống `AI_MODEL` khi đổi nhà cung cấp, trừ khi muốn một model cụ thể. Các model dùng được ghi trong `.env.example`.
+- Lúc khởi động, cửa sổ cmd ghi rõ đang giả lập hay đang dùng model nào.
+- Việc đang tạm dừng lúc đổi nhà cung cấp sẽ làm lại từ đầu. `.env` cũ ghi `AI_PROVIDER=auto` thì nay chạy giả lập.
+- Dữ liệu thật nằm ở `data/cong-ty-ai.db`, dữ liệu giả lập ở `data/gia-lap.db`. Vì vậy chuyển từ giả lập sang model thật sẽ thấy danh sách việc khác, dữ liệu cũ không mất.
 
 ### Gói miễn phí của Gemini
 
@@ -39,11 +78,46 @@ Key chỉ được đọc từ `.env`, ở phía máy chủ. Đổi model, hạn
 - Hết lượt trong phút thì backend tự chờ rồi gọi lại, tối đa hai lần. Hết lượt trong ngày thì việc báo lỗi, bấm "Chạy lại" sau 14 hoặc 15 giờ Việt Nam.
 - API không cho biết key thuộc gói nào, nên trang Chi phí và hạn mức luôn tính theo giá trả phí. Dùng gói miễn phí thì Google không thu khoản đó.
 
-Dữ liệu thật nằm ở `data/cong-ty-ai.db`, dữ liệu giả lập ở `data/gia-lap.db`, không lẫn nhau.
+## Sao lưu dữ liệu
+
+Những thứ này không có trên GitHub, nên phải tự sao lưu:
+
+| Thư mục, tệp | Có gì |
+| --- | --- |
+| `data` | Công việc, phê duyệt, nhật ký, chi phí |
+| `workspace` | File của agent và dữ liệu cho Support, Live Ops, UA |
+| `.env` | Cài đặt và API key |
+
+**Sao lưu:** tắt web bằng `Ctrl+C` trước, rồi chép cả ba. Mỗi lần dùng một thư mục mới, ví dụ theo ngày:
+
+```bat
+cd /d "D:\du an hoan thien\cong-ty-ai"
+robocopy data "D:\sao luu\2026-12-24\data" /E
+robocopy workspace "D:\sao luu\2026-12-24\workspace" /E
+copy .env "D:\sao luu\2026-12-24\"
+```
+
+Phải chép **cả thư mục** `data`: nếu web bị tắt đột ngột, phần mới nhất còn nằm trong tệp `-wal` bên cạnh tệp `.db`. Bản sao lưu có API key, nên đừng gửi cho người khác hay để ở nơi chia sẻ chung.
+
+**Khôi phục:** tắt web, đổi tên thư mục đang dùng để giữ lại, rồi chép bản sao lưu về. Đừng chép đè lên `data` cũ, vì tệp `-wal` cũ có thể làm hỏng dữ liệu.
+
+```bat
+cd /d "D:\du an hoan thien\cong-ty-ai"
+ren data data-cu
+ren workspace workspace-cu
+robocopy "D:\sao luu\2026-12-24\data" data /E
+robocopy "D:\sao luu\2026-12-24\workspace" workspace /E
+npm start
+```
+
+Khôi phục xong và kiểm tra ổn thì xoá `data-cu` và `workspace-cu`. Cần cả cài đặt cũ thì chép thêm `.env` từ bản sao lưu.
+
+Vai trò và tài liệu bạn sửa trong `agents` cũng chỉ có trên máy cho tới khi được commit. Nếu có sửa, hãy sao lưu thêm: `robocopy agents "D:\sao luu\2026-12-24\agents" /E`.
 
 ## Hạn mức
 
 - Trước mỗi lần gọi, backend giữ trước mức tốn tối đa của lần đó. Nếu tổng có thể vượt `DAILY_LIMIT_USD` (mặc định 1 USD) thì không gọi và việc chuyển sang "Tạm dừng vì hết ngân sách". Vì vậy web dừng hơi sớm hơn đúng 1 USD.
+- Nhiều agent chạy cùng lúc thì phần tiền giữ trước có thể chạm hạn mức dù tiêu thật còn ít. Khi đó agent đợi lần gọi khác xong rồi gọi tiếp, việc không bị tạm dừng.
 - Hạn mức tính lại lúc 0 giờ Việt Nam, các việc đang tạm dừng tự chạy tiếp.
 - Mất kết nối giữa chừng thì tính theo mức tối đa, vì có thể đã bị thu tiền.
 - Hạn mức dựa trên bảng giá trong `server/llm/pricing.ts`. Nhà cung cấp đổi giá thì phải sửa ở đó. Nên đặt thêm giới hạn chi tiêu trong Claude Console hoặc Google AI Studio.
