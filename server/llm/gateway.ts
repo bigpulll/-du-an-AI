@@ -1,0 +1,77 @@
+import type { Store } from '../store'
+import { vnDay } from '../time'
+import { costOf, type Price } from './pricing'
+import { type ModelProvider, type ModelReply, type ModelRequest, ProviderError } from './types'
+
+export class BudgetError extends Error {}
+
+export interface GatewayOptions {
+  price: Price
+  dailyLimitUsd: number
+  enforceBudget: boolean
+  /** Thời gian chờ trước mỗi lần thử lại, mili giây. */
+  retryDelays?: number[]
+}
+
+/** Cửa duy nhất để gọi model: giữ tiền trước, gọi, rồi ghi token và chi phí thật. */
+export class Gateway {
+  constructor(private readonly store: Store, readonly provider: ModelProvider, readonly options: GatewayOptions) {}
+
+  async call(request: ModelRequest): Promise<ModelReply> {
+    const delays = this.options.retryDelays ?? [2000, 8000]
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.once(request)
+      } catch (error) {
+        const delay = delays[attempt]
+        if (!(error instanceof ProviderError) || !error.options.retryable || delay === undefined) throw error
+        await new Promise((resolve) => setTimeout(resolve, delay))
+      }
+    }
+  }
+
+  private async once(request: ModelRequest): Promise<ModelReply> {
+    const { provider, store } = this
+    const { price } = this.options
+    const worstCase = costOf(price, provider.maxInputTokens(request), request.maxOutputTokens)
+    const callId = this.reserve(request, worstCase)
+
+    let reply: ModelReply
+    try {
+      reply = await provider.call(request)
+    } catch (error) {
+      // Không chắc đã bị tính tiền hay chưa thì tính mức tối đa, để không bao giờ vượt hạn mức.
+      const maybeBilled = !(error instanceof ProviderError) || error.options.maybeBilled
+      store.settleCall(callId, {
+        status: maybeBilled ? 'unknown' : 'error',
+        model: provider.model,
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: maybeBilled ? worstCase : 0,
+      })
+      throw error
+    }
+
+    store.settleCall(callId, {
+      status: 'ok',
+      model: reply.model,
+      inputTokens: reply.inputTokens,
+      outputTokens: reply.outputTokens,
+      costUsd: costOf(price, reply.inputTokens, reply.outputTokens),
+    })
+    store.log('call', `Gọi ${provider.name}: ${reply.inputTokens} token vào, ${reply.outputTokens} token ra`, request.agentId, request.taskId)
+    return reply
+  }
+
+  /** Kiểm tra và giữ tiền trong cùng một giao dịch, nên các agent gọi cùng lúc không thể vượt hạn mức. */
+  private reserve(request: ModelRequest, worstCase: number): number {
+    const { store, provider, options } = this
+    return store.transaction(() => {
+      const { spent, reserved } = store.spentOn(vnDay(store.now()))
+      if (options.enforceBudget && spent + reserved + worstCase > options.dailyLimitUsd) {
+        throw new BudgetError('Lần gọi này có thể vượt ngân sách hôm nay nên đã dừng.')
+      }
+      return store.reserveCall({ agentId: request.agentId, taskId: request.taskId, provider: provider.name, model: provider.model, costUsd: worstCase })
+    })
+  }
+}

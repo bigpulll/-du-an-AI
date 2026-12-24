@@ -1,0 +1,97 @@
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type AgentId, type Group, GROUP_LABEL, GROUPS, type Snapshot, type TaskDetail } from '../../shared/types'
+import { api } from '../lib/api'
+import { time } from '../lib/format'
+import { ApprovalFacts } from './Approvals'
+import { agentName, DecideButtons, RetryButton, TaskBadge, useAction } from './parts'
+
+function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog ref={ref} aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); onClose() }}>
+      <header><h2 id={titleId}>{title}</h2><button type="button" className="button icon" aria-label="Đóng" onClick={onClose}>×</button></header>
+      {children}
+    </dialog>
+  )
+}
+
+export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onClose: () => void; onCreated: (id: number) => void }) {
+  const [agentId, setAgentId] = useState<AgentId>('dev')
+  const [title, setTitle] = useState('')
+  const [detail, setDetail] = useState('')
+  const [group, setGroup] = useState<Group | ''>('')
+  const { busy, error, run } = useAction()
+
+  return (
+    <Dialog title="Giao việc" onClose={onClose}>
+      <form onSubmit={(event) => {
+        event.preventDefault()
+        void run(async () => onCreated((await api.assign({ agentId, title, detail, group: group || null })).id))
+      }}>
+        <label>Mục tiêu<input required minLength={3} maxLength={200} autoFocus value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <label>Phòng ban
+          <select value={agentId} onChange={(event) => setAgentId(event.target.value as AgentId)}>
+            {data.agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+          </select>
+        </label>
+        <label>Mô tả, số liệu cần dùng (không bắt buộc)<textarea rows={5} maxLength={4000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
+        <label>Việc này có đụng tới
+          <select value={group} onChange={(event) => setGroup(event.target.value as Group | '')}>
+            <option value="">Để hệ thống tự xác định</option>
+            {GROUPS.filter((id) => id !== 'none').map((id) => <option key={id} value={id}>{GROUP_LABEL[id]}</option>)}
+          </select>
+        </label>
+        <p className="hint-text">Việc về tiền, quảng cáo, tài khoản hoặc phát hành sẽ tự vào Chờ duyệt.</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <footer><button type="button" className="button" onClick={onClose}>Huỷ</button><button type="submit" className="button primary" disabled={busy}>Giao việc</button></footer>
+      </form>
+    </Dialog>
+  )
+}
+
+export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snapshot; now: number; onClose: () => void }) {
+  const [task, setTask] = useState<TaskDetail | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  // Việc đổi trạng thái thì tải lại nội dung.
+  const version = data.tasks.find((item) => item.id === id)?.updatedAt
+
+  useEffect(() => {
+    let current = true
+    api.task(id).then((next) => {
+      if (!current) return
+      setTask(next)
+      setError(null)
+    }).catch((cause: Error) => current && setError(cause.message))
+    return () => { current = false }
+  }, [id, version])
+
+  return (
+    <Dialog title={task?.title ?? 'Công việc'} onClose={onClose}>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {!task && !error && <p role="status">Đang tải…</p>}
+      {task && (
+        <div className="task-detail">
+          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, giao lúc {time(task.createdAt, now)}</p>
+          {task.error && <p className="form-error">{task.error}</p>}
+          {(task.status === 'failed' || task.status === 'paused') && <div><RetryButton taskId={task.id} /></div>}
+          {task.detail && <section><h3>Mô tả</h3><p className="pre">{task.detail}</p></section>}
+          {task.approvals.map((approval) => (
+            <section key={approval.id}>
+              <h3>{approval.status === 'pending' ? 'Đang xin duyệt' : approval.status === 'approved' ? 'Đã duyệt' : 'Đã từ chối'}: {approval.action}</h3>
+              <ApprovalFacts approval={approval} />
+              {approval.note && <p>Ghi chú của bạn: {approval.note}</p>}
+              {approval.status === 'pending' && <DecideButtons approval={approval} />}
+            </section>
+          ))}
+          {task.result && <section><h3>{task.status === 'done' ? 'Kết quả' : 'Bản nháp'}</h3><p className="pre">{task.result}</p></section>}
+        </div>
+      )}
+    </Dialog>
+  )
+}

@@ -1,0 +1,251 @@
+import { EventEmitter } from 'node:events'
+import type {
+  Agent, AgentId, Approval, CallStatus, Costs, Group, LogEntry, LogType, ModelCall, Snapshot, Task, TaskDetail, TaskStatus,
+} from '../shared/types'
+import type { Db } from './db'
+import { vnDay, vnDayStart } from './time'
+
+const AGENTS: Pick<Agent, 'id' | 'name' | 'role'>[] = [
+  { id: 'dev', name: 'Phát triển game', role: 'Phân tích lỗi, soạn đề xuất tính năng và ghi chú cập nhật game' },
+  { id: 'marketing', name: 'Marketing', role: 'Soạn nội dung quảng bá, phân tích chiến dịch và đề xuất ngân sách' },
+  { id: 'sales', name: 'Kinh doanh', role: 'Phân tích doanh thu, giá bán và cơ hội hợp tác' },
+  { id: 'support', name: 'CSKH', role: 'Tổng hợp góp ý, soạn câu trả lời cho người chơi' },
+  { id: 'it', name: 'IT', role: 'Đọc nhật ký hệ thống, tìm nguyên nhân sự cố, đề xuất cách xử lý' },
+]
+
+const TASK_COLUMNS = 'id, agent_id AS agentId, title, status, summary, error, created_at AS createdAt, updated_at AS updatedAt, finished_at AS finishedAt'
+const APPROVAL_COLUMNS = 'id, task_id AS taskId, agent_id AS agentId, kind AS "group", action, reason, cost, impact, reversible, status, note, created_at AS createdAt, decided_at AS decidedAt'
+const LOG_COLUMNS = 'id, at, type, agent_id AS agentId, task_id AS taskId, message'
+const CALL_COLUMNS = 'id, at, agent_id AS agentId, task_id AS taskId, provider, model, status, input_tokens AS inputTokens, output_tokens AS outputTokens, cost_usd AS costUsd'
+
+export interface FullTask extends Task {
+  detail: string
+  declaredGroup: Group | null
+  demo: 0 | 1
+  result: string | null
+}
+const FULL_TASK_COLUMNS = `${TASK_COLUMNS}, detail, declared_group AS declaredGroup, demo, result`
+
+type TaskPatch = Partial<Pick<FullTask, 'status' | 'summary' | 'result' | 'error' | 'finishedAt'>>
+const PATCH_COLUMN: Record<keyof TaskPatch, string> = {
+  status: 'status', summary: 'summary', result: 'result', error: 'error', finishedAt: 'finished_at',
+}
+
+/** Mọi câu lệnh SQL nằm ở đây. Phát 'change' sau mỗi lần ghi để đẩy realtime. */
+export class Store extends EventEmitter {
+  constructor(readonly db: Db, readonly now: () => number = Date.now) {
+    super()
+    const insert = db.prepare("INSERT OR IGNORE INTO agents (id, name, department, role, permission, position) VALUES (?, ?, ?, ?, 'Chỉ đọc', ?)")
+    AGENTS.forEach((agent, index) => insert.run(agent.id, agent.name, agent.name, agent.role, index))
+  }
+
+  /** Gộp nhiều lệnh ghi: hoặc xong hết, hoặc không ghi gì. */
+  transaction<T>(work: () => T): T {
+    return this.db.transaction(work)()
+  }
+
+  private changed() {
+    this.emit('change')
+  }
+
+  // --- Nhật ký
+
+  log(type: LogType, message: string, agentId: AgentId | null = null, taskId: number | null = null) {
+    this.db.prepare('INSERT INTO logs (at, type, agent_id, task_id, message) VALUES (?, ?, ?, ?, ?)').run(this.now(), type, agentId, taskId, message)
+    this.changed()
+  }
+
+  logs(filter: { agentId?: AgentId; type?: LogType; before?: number; limit: number }): LogEntry[] {
+    return this.db.prepare(`
+      SELECT ${LOG_COLUMNS} FROM logs
+      WHERE (@agentId IS NULL OR agent_id = @agentId) AND (@type IS NULL OR type = @type) AND (@before IS NULL OR id < @before)
+      ORDER BY id DESC LIMIT @limit
+    `).all({ agentId: null, type: null, before: null, ...definedOnly(filter) }) as LogEntry[]
+  }
+
+  // --- Agent
+
+  agentIds(): AgentId[] {
+    return this.db.prepare('SELECT id FROM agents ORDER BY position').pluck().all() as AgentId[]
+  }
+
+  agentInfo(id: AgentId) {
+    return this.db.prepare('SELECT name, role FROM agents WHERE id = ?').get(id) as { name: string; role: string }
+  }
+
+  setMood(id: AgentId, mood: 'idle' | 'meeting' | 'error') {
+    if (this.db.prepare('UPDATE agents SET mood = ? WHERE id = ? AND mood <> ?').run(mood, id, mood).changes) this.changed()
+  }
+
+  agents(): Agent[] {
+    const rows = this.db.prepare('SELECT id, name, department, role, permission, mood FROM agents ORDER BY position').all() as
+      (Omit<Agent, 'status' | 'currentTask' | 'currentTaskId' | 'costToday'> & { mood: 'idle' | 'meeting' | 'error' })[]
+    const latest = this.db.prepare('SELECT id, title FROM tasks WHERE agent_id = ? AND status = ? ORDER BY updated_at DESC, id DESC LIMIT 1')
+    const cost = this.db.prepare("SELECT COALESCE(SUM(cost_usd), 0) FROM costs WHERE day = ? AND agent_id = ? AND status <> 'reserved'").pluck()
+    const day = vnDay(this.now())
+
+    return rows.map(({ mood, ...agent }) => {
+      const find = (status: TaskStatus) => latest.get(agent.id, status) as { id: number; title: string } | undefined
+      const running = find('running')
+      const waiting = find('awaiting')
+      const status = running ? 'working' : mood === 'error' ? 'error' : mood === 'meeting' ? 'meeting' : waiting ? 'waiting' : 'idle'
+      const task = status === 'working' ? running : status === 'waiting' ? waiting : status === 'error' ? find('failed') : undefined
+      return {
+        ...agent,
+        status,
+        currentTask: task?.title ?? null,
+        currentTaskId: task?.id ?? null,
+        costToday: cost.get(day, agent.id) as number,
+      }
+    })
+  }
+
+  // --- Công việc
+
+  createTask(input: { agentId: AgentId; title: string; detail: string; group: Group | null; demo?: boolean }): number {
+    const now = this.now()
+    const { lastInsertRowid } = this.db.prepare(`
+      INSERT INTO tasks (agent_id, title, detail, declared_group, demo, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)
+    `).run(input.agentId, input.title, input.detail, input.group, input.demo ? 1 : 0, now, now)
+    this.changed()
+    return Number(lastInsertRowid)
+  }
+
+  task(id: number) {
+    return this.db.prepare(`SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE id = ?`).get(id) as FullTask | undefined
+  }
+
+  taskDetail(id: number): TaskDetail | undefined {
+    const task = this.task(id)
+    if (!task) return undefined
+    const { declaredGroup: _group, demo: _demo, ...rest } = task
+    return { ...rest, approvals: this.approvalsOf(id) }
+  }
+
+  tasksWith(status: TaskStatus) {
+    return this.db.prepare(`SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE status = ? ORDER BY id`).all(status) as FullTask[]
+  }
+
+  /** Việc cũ nhất đang chờ của mỗi agent chưa bận. */
+  nextTasks(): FullTask[] {
+    return this.db.prepare(`
+      SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE id IN (
+        SELECT MIN(id) FROM tasks WHERE status = 'queued'
+        AND agent_id NOT IN (SELECT agent_id FROM tasks WHERE status = 'running') GROUP BY agent_id
+      ) ORDER BY id
+    `).all() as FullTask[]
+  }
+
+  /** Chỉ ghi khi việc đang đúng trạng thái `from`. Trả về false nếu không phải. */
+  moveTask(id: number, from: TaskStatus[], patch: TaskPatch): boolean {
+    const keys = Object.keys(patch) as (keyof TaskPatch)[]
+    const { changes } = this.db.prepare(`
+      UPDATE tasks SET ${keys.map((key) => `${PATCH_COLUMN[key]} = ?`).join(', ')}, updated_at = ?
+      WHERE id = ? AND status IN (${from.map(() => '?').join(', ')})
+    `).run(...keys.map((key) => patch[key] ?? null), this.now(), id, ...from)
+    if (changes) this.changed()
+    return changes > 0
+  }
+
+  // --- Phê duyệt
+
+  createApproval(input: Pick<Approval, 'taskId' | 'agentId' | 'group' | 'action' | 'reason' | 'cost' | 'impact' | 'reversible'>) {
+    this.db.prepare(`
+      INSERT INTO approvals (task_id, agent_id, kind, action, reason, cost, impact, reversible, status, created_at)
+      VALUES (@taskId, @agentId, @group, @action, @reason, @cost, @impact, @reversible, 'pending', @now)
+    `).run({ ...input, now: this.now() })
+    this.changed()
+  }
+
+  approval(id: number) {
+    return this.db.prepare(`SELECT ${APPROVAL_COLUMNS} FROM approvals WHERE id = ?`).get(id) as Approval | undefined
+  }
+
+  approvalsOf(taskId: number) {
+    return this.db.prepare(`SELECT ${APPROVAL_COLUMNS} FROM approvals WHERE task_id = ? ORDER BY id`).all(taskId) as Approval[]
+  }
+
+  decideApproval(id: number, status: 'approved' | 'rejected', note: string | null): boolean {
+    const { changes } = this.db.prepare("UPDATE approvals SET status = ?, note = ?, decided_at = ? WHERE id = ? AND status = 'pending'").run(status, note, this.now(), id)
+    if (changes) this.changed()
+    return changes > 0
+  }
+
+  // --- Chi phí
+
+  spentOn(day: string): { spent: number; reserved: number } {
+    return this.db.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN status <> 'reserved' THEN cost_usd END), 0) AS spent,
+             COALESCE(SUM(CASE WHEN status = 'reserved' THEN cost_usd END), 0) AS reserved
+      FROM costs WHERE day = ?
+    `).get(day) as { spent: number; reserved: number }
+  }
+
+  reserveCall(input: Pick<ModelCall, 'agentId' | 'taskId' | 'provider' | 'model' | 'costUsd'>): number {
+    const now = this.now()
+    const { lastInsertRowid } = this.db.prepare(`
+      INSERT INTO costs (at, day, agent_id, task_id, provider, model, status, input_tokens, output_tokens, cost_usd)
+      VALUES (?, ?, ?, ?, ?, ?, 'reserved', 0, 0, ?)
+    `).run(now, vnDay(now), input.agentId, input.taskId, input.provider, input.model, input.costUsd)
+    this.changed()
+    return Number(lastInsertRowid)
+  }
+
+  settleCall(id: number, result: Pick<ModelCall, 'model' | 'inputTokens' | 'outputTokens' | 'costUsd'> & { status: Exclude<CallStatus, 'reserved'> }) {
+    this.db.prepare('UPDATE costs SET status = ?, model = ?, input_tokens = ?, output_tokens = ?, cost_usd = ? WHERE id = ?')
+      .run(result.status, result.model, result.inputTokens, result.outputTokens, result.costUsd, id)
+    this.changed()
+  }
+
+  /** Các lần gọi dở dang khi backend tắt đột ngột: giữ nguyên mức tối đa vì có thể đã bị tính tiền. */
+  settleInterruptedCalls(): number {
+    return this.db.prepare("UPDATE costs SET status = 'unknown' WHERE status = 'reserved'").run().changes
+  }
+
+  costs(limitUsd: number, enforced: boolean): Costs {
+    const now = this.now()
+    const day = vnDay(now)
+    const { spent, reserved } = this.spentOn(day)
+    const byDay = new Map((this.db.prepare("SELECT day, SUM(cost_usd) AS cost FROM costs WHERE status <> 'reserved' AND day >= ? GROUP BY day")
+      .all(vnDay(now - 6 * 86_400_000)) as { day: string; cost: number }[]).map((row) => [row.day, row.cost]))
+    return {
+      day,
+      limitUsd,
+      spentUsd: spent,
+      reservedUsd: reserved,
+      enforced,
+      week: Array.from({ length: 7 }, (_, index) => vnDay(now - (6 - index) * 86_400_000)).map((d) => ({ day: d, costUsd: byDay.get(d) ?? 0 })),
+      byAgent: this.db.prepare(`
+        SELECT a.id AS agentId, COUNT(c.id) AS calls, COALESCE(SUM(c.input_tokens), 0) AS inputTokens,
+               COALESCE(SUM(c.output_tokens), 0) AS outputTokens, COALESCE(SUM(c.cost_usd), 0) AS costUsd
+        FROM agents a LEFT JOIN costs c ON c.agent_id = a.id AND c.day = ? AND c.status <> 'reserved'
+        GROUP BY a.id ORDER BY a.position
+      `).all(day) as Costs['byAgent'],
+      recentCalls: this.db.prepare(`SELECT ${CALL_COLUMNS} FROM costs ORDER BY id DESC LIMIT 30`).all() as ModelCall[],
+    }
+  }
+
+  // --- Ảnh chụp toàn bộ, gửi cho giao diện
+
+  snapshot(mode: Snapshot['mode'], limitUsd: number, enforced: boolean): Snapshot {
+    return {
+      mode,
+      agents: this.agents(),
+      tasks: this.db.prepare(`
+        SELECT ${TASK_COLUMNS} FROM tasks WHERE status NOT IN ('done', 'rejected')
+          OR id IN (SELECT id FROM tasks WHERE status IN ('done', 'rejected') ORDER BY finished_at DESC, id DESC LIMIT 60)
+        ORDER BY updated_at DESC, id DESC
+      `).all() as Task[],
+      approvals: this.db.prepare(`
+        SELECT ${APPROVAL_COLUMNS} FROM approvals WHERE status = 'pending'
+          OR id IN (SELECT id FROM approvals WHERE status <> 'pending' ORDER BY decided_at DESC, id DESC LIMIT 30)
+        ORDER BY created_at, id
+      `).all() as Approval[],
+      recentLogs: this.logs({ limit: 40 }),
+      costs: this.costs(limitUsd, enforced),
+      doneToday: this.db.prepare("SELECT COUNT(*) FROM tasks WHERE status = 'done' AND finished_at >= ?").pluck().get(vnDayStart(this.now())) as number,
+    }
+  }
+}
+
+const definedOnly = <T extends object>(value: T) => Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined))

@@ -1,0 +1,53 @@
+# Công ty AI
+
+Web điều hành các AI agent của một công ty game. Người dùng web là Tổng giám đốc.
+
+## Vai trò
+
+- **Tổng giám đốc** là chủ dự án: giao mục tiêu, duyệt hoặc từ chối. Quyết định cuối cùng luôn thuộc về Tổng giám đốc.
+- **Agent** nhận mục tiêu, tự chia việc, làm trong phạm vi được phép và báo cáo kết quả.
+- Trả lời và viết giao diện bằng tiếng Việt, ngắn gọn, nói kết quả trước.
+
+## Quyền của agent
+
+Mặc định agent **chỉ được đọc**: xem dữ liệu, phân tích, soạn nháp, đề xuất. Muốn ghi, sửa, xoá hoặc gửi ra ngoài thì phải được Tổng giám đốc giao rõ.
+
+Những việc sau **luôn phải chờ duyệt**, kể cả khi agent đã được cấp quyền ghi:
+
+| Nhóm | Ví dụ |
+| --- | --- |
+| Tiền | thanh toán, hoàn tiền, đổi giá, mua dịch vụ, tăng hạn mức |
+| Quảng cáo | bật, tắt, đổi ngân sách hoặc nội dung chiến dịch |
+| Tài khoản | tạo, khoá, xoá, đổi quyền, đổi mật khẩu, của người chơi lẫn nội bộ |
+| Phát hành | đưa bản game lên cửa hàng, cập nhật máy chủ thật, đăng thông báo công khai |
+
+Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng tới ai, có hoàn tác được không.
+
+- Chưa được duyệt thì dừng ở bản nháp. Im lặng không phải là đồng ý.
+- Mỗi lần duyệt chỉ có hiệu lực cho đúng việc đó. Nội dung hoặc số tiền thay đổi thì xin duyệt lại.
+- Không chắc việc có thuộc bốn nhóm trên không thì coi như có.
+- Mọi lần xin duyệt, duyệt và từ chối đều ghi vào Nhật ký.
+
+## API key và bí mật
+
+- API key chỉ nằm trong `.env`. Không ghi vào mã nguồn, dữ liệu giả, nhật ký, ảnh chụp, commit hay tin nhắn.
+- `.env` phải có trong `.gitignore`. Chỉ commit `.env.example` với giá trị để trống.
+- Không đặt API key vào biến bắt đầu bằng `VITE_`: Vite đưa các biến này vào mã chạy trên trình duyệt, ai mở web cũng đọc được. Key chỉ được dùng ở phía máy chủ.
+- Lỡ để lộ key thì báo ngay để thu hồi. Xoá khỏi commit là chưa đủ.
+
+## Kỹ thuật
+
+- Vite, React, TypeScript, React Three Fiber.
+- Backend Node.js (Fastify) và SQLite trong `server/`, kiểu dữ liệu dùng chung trong `shared/types.ts`. Giao diện nhận dữ liệu qua `src/lib/live.ts`, không tự giữ bản riêng.
+- Mọi lần gọi model đi qua `server/llm/gateway.ts`: giữ tiền trước, ghi token và chi phí, dừng khi có thể vượt hạn mức ngày. Không gọi SDK ở chỗ khác.
+- Không có `ANTHROPIC_API_KEY` trong `.env` thì chạy giả lập. Ngoài Claude, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định và cho agent soạn tiếp.
+- Backend chưa có đăng nhập nên chỉ nghe ở máy này. Không mở ra mạng khi chưa làm đăng nhập.
+- Màu trạng thái khai báo ở một nơi và dùng chung cho mọi trang, kể cả văn phòng 3D. Trạng thái luôn có chữ hoặc biểu tượng đi kèm, không chỉ dựa vào màu.
+- Trang nào cũng có đủ trạng thái trống, đang tải và lỗi, dùng tốt trên laptop và điện thoại.
+- Văn phòng 3D chỉ tải khi mở trang đó, hạn chế đổ bóng.
+
+## Cách làm việc trên kho mã
+
+- Thay đổi lớn về giao diện hoặc phạm vi: trình bày bố cục trước, chờ Tổng giám đốc đồng ý rồi mới code.
+- Trước khi commit: build thành công và đã mở thử trên trình duyệt.
+- Không commit thẳng vào `main`.
