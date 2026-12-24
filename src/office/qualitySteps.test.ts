@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { firstStep, nextQuality, STEPS } from './quality'
+import { firstStep, nextQuality, STEPS } from './qualitySteps'
 
 const run = (fps: number[]) => fps.reduce((state, value) => nextQuality(state.step, state.slow, value), { step: 0, slow: 0 })
 

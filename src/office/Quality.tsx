@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
-import { firstStep, nextQuality, STEPS } from './quality'
+import { firstStep, nextQuality, STEPS } from './qualitySteps'
 
 /** Máy vẽ chậm thì giảm dần độ nét. Không tự tăng lại, để hình khỏi lúc nét lúc mờ. */
 export function Quality() {
