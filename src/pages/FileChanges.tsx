@@ -39,3 +39,15 @@ export function FileChanges({ changes, status = 'pending' }: { changes: FileChan
     </div>
   )
 }
+
+/** Đường dẫn đầy đủ, để chép thẳng vào File Explorer. */
+export function CreatedFiles({ files, workspace }: { files: string[]; workspace: string | null }) {
+  if (!files.length) return null
+  const slash = workspace?.includes('\\') ? '\\' : '/'
+  return (
+    <div>
+      <h3 className="changes-title">File đã tạo</h3>
+      <ul className="changes">{files.map((file) => <li key={file}><code className="path">{[workspace ?? 'workspace', ...file.split('/')].join(slash)}</code></li>)}</ul>
+    </div>
+  )
+}

@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events'
 import type {
   Agent, AgentId, Approval, CallStatus, Costs, Decision, FileChange, Group, Handoff, LogEntry, LogType, ModelCall, ReviewStats, Snapshot, Task, TaskData, TaskDetail, TaskStatus,
 } from '../shared/types'
-import { AGENTS } from './agents'
+import { AGENTS, profileOf } from './agents'
 import { type Db, transaction } from './db'
 import { vnDay, vnDayStart } from './time'
 import type { Change } from './workspace'
@@ -81,7 +81,7 @@ export class Store extends EventEmitter {
 
   agents(): Agent[] {
     const rows = this.db.prepare('SELECT id, name, department, role, permission, mood FROM agents ORDER BY position').all() as
-      (Omit<Agent, 'status' | 'currentTask' | 'currentTaskId' | 'costToday'> & { mood: 'idle' | 'meeting' | 'error' })[]
+      (Omit<Agent, 'writes' | 'status' | 'currentTask' | 'currentTaskId' | 'costToday'> & { mood: 'idle' | 'meeting' | 'error' })[]
     const latest = this.db.prepare('SELECT id, title FROM tasks WHERE agent_id = ? AND status = ? ORDER BY updated_at DESC, id DESC LIMIT 1')
     const cost = this.db.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS total FROM costs WHERE day = ? AND agent_id = ? AND status <> 'reserved'")
     const day = vnDay(this.now())
@@ -96,6 +96,7 @@ export class Store extends EventEmitter {
       const task = status === 'working' ? running : status === 'meeting' ? delegating : status === 'waiting' ? waiting : status === 'error' ? find('failed') : undefined
       return {
         ...agent,
+        writes: profileOf(agent.id).writes ?? false,
         status,
         currentTask: task?.title ?? null,
         currentTaskId: task?.id ?? null,
@@ -131,6 +132,7 @@ export class Store extends EventEmitter {
       data: data === null ? null : (JSON.parse(data) as StoredData).view,
       approvals: this.approvalsOf(id),
       fileChanges: this.db.prepare(`SELECT ${CHANGE_COLUMNS} FROM file_changes WHERE task_id = ? AND approval_id IS NOT NULL ORDER BY id`).all(id) as unknown[] as FileChange[],
+      createdFiles: (this.db.prepare('SELECT path FROM created_files WHERE task_id = ? ORDER BY rowid').all(id) as { path: string }[]).map((row) => row.path),
     }
   }
 
@@ -232,6 +234,10 @@ export class Store extends EventEmitter {
 
   // --- Đề xuất thay đổi file
 
+  recordCreated(taskId: number, path: string) {
+    this.db.prepare('INSERT OR IGNORE INTO created_files (task_id, path) VALUES (?, ?)').run(taskId, path)
+  }
+
   /** Đề xuất sau của cùng một file thay cho đề xuất trước. */
   draftChange(taskId: number, { action, path, before, after }: Change) {
     this.db.prepare('DELETE FROM file_changes WHERE task_id = ? AND approval_id IS NULL AND path = ?').run(taskId, path)
@@ -314,9 +320,10 @@ export class Store extends EventEmitter {
 
   // --- Ảnh chụp toàn bộ, gửi cho giao diện
 
-  snapshot(mode: Snapshot['mode'], limitUsd: number, enforced: boolean): Snapshot {
+  snapshot(mode: Snapshot['mode'], limitUsd: number, enforced: boolean, workspace: string | null = null): Snapshot {
     return {
       mode,
+      workspace,
       agents: this.agents(),
       tasks: this.db.prepare(`
         SELECT ${TASK_COLUMNS} FROM tasks WHERE status NOT IN ('done', 'rejected')

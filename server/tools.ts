@@ -6,7 +6,7 @@ import type { ToolCall, ToolResult, ToolSpec } from './llm/types'
 import type { FileTools } from './mcp/client'
 import { hasHidden } from './insight/privacy'
 import { READ_TOOLS, WRITE_TOOLS } from './mcp/names'
-import type { Change } from './workspace'
+import { type Change, splitPath } from './workspace'
 
 const ReadDocument = z.object({ document: z.string().describe('Mã tài liệu, đúng như trong danh sách, ví dụ design/gdd-mau.md') })
 
@@ -53,6 +53,8 @@ export interface Outcome {
   logType: LogType
   /** Đề xuất ghi đè hoặc xoá, để đưa vào Chờ duyệt. */
   change?: Change
+  /** File mới vừa tạo. */
+  created?: string
 }
 
 const FILE_LOG: Record<string, string> = {
@@ -89,7 +91,7 @@ export async function runTool(agentId: AgentId, tools: ToolSpec[], call: ToolCal
     }
     // Lời khuyên cho model ở sau câu đầu không cần vào Nhật ký.
     if (failed) return answer(`Lỗi: ${text}`, `Không thực hiện được: ${action.toLowerCase()} "${target}". ${text.split('. Chỉ dùng')[0]}`, true, 'file')
-    return { ...answer(text, `${action}${target && ` workspace/${target}`}`, false, 'file'), ...(change && { change }) }
+    return { ...answer(text, `${action}${target && ` workspace/${target}`}`, false, 'file'), ...(change && { change }), ...(call.name === WRITE_TOOLS.create && { created: splitPath(target).join('/') }) }
   } catch (error) {
     const reason = error instanceof z.ZodError
       ? error.issues.slice(0, 5).map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')

@@ -138,7 +138,9 @@ Agent dùng file trong thư mục `workspace/`, tự được tạo khi chạy w
 - Không có công cụ chạy lệnh. File agent viết cũng không được web hay `npm test` chạy.
 - Khi dùng model thật, nội dung file agent đọc được gửi tới Anthropic hoặc Google. Với Gemini miễn phí, Google được dùng nội dung đó, nên đừng để bí mật trong `workspace/`.
 
-Thử ở chế độ giả lập, giao cho Lập trình hoặc QA lần lượt các việc: "Viết file ghi chú", "Cập nhật file ghi chú", "Xoá file ghi chú", "Thử chặn đọc file bí mật". Các thao tác này làm thật trong `workspace/gia-lap/`.
+Đường dẫn đầy đủ của file đã tạo hiện trên thẻ duyệt và trong chi tiết việc. Vị trí của `workspace/` hiện ở trang Nhân sự AI và trong cửa sổ cmd lúc khởi động.
+
+Thử ở chế độ giả lập: giao cho Game Design việc "Lưu 5 nhiệm vụ phụ vào file quests.md", agent sẽ tạo `workspace/quests.md` với nội dung mẫu. Giao cho PM thì PM chuyển việc đó cho một agent tạo được file. Có thể giao tiếp cho Lập trình hoặc QA lần lượt các việc: "Viết file ghi chú", "Cập nhật file ghi chú", "Xoá file ghi chú", "Thử chặn đọc file bí mật". Các thao tác này làm thật trong `workspace/`. Việc không nêu tên file thì dùng `workspace/gia-lap/`.
 
 Công cụ nằm trong một MCP server riêng (`server/mcp/workspace-server.ts`), backend tự bật và không đưa API key sang. Server này không có khả năng ghi đè hay xoá, chỉ trả về đề xuất.
 

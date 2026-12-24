@@ -3,7 +3,7 @@ import { type AgentId, DECISION, FAKE_DATA_AGENTS, type Group, GROUP_LABEL, GROU
 import { api } from '../lib/api'
 import { time } from '../lib/format'
 import { ApprovalFacts } from './Approvals'
-import { FileChanges } from './FileChanges'
+import { CreatedFiles, FileChanges } from './FileChanges'
 import { agentName, FakeTag, RetryButton, ReviewForm, TaskBadge, TaskLink, useAction } from './parts'
 import { TaskNumbers } from './TaskNumbers'
 
@@ -29,6 +29,8 @@ export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onC
   const [detail, setDetail] = useState('')
   const [group, setGroup] = useState<Group | ''>('')
   const { busy, error, run } = useAction()
+  const readOnly = data.agents.some((agent) => agent.id === agentId && !agent.writes)
+  const writers = data.agents.filter((agent) => agent.writes).map((agent) => agent.name).join(', ')
 
   return (
     <Dialog title="Giao việc" onClose={onClose}>
@@ -44,6 +46,7 @@ export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onC
         </label>
         {agentId === 'pm' && <p className="hint-text">PM chia mục tiêu thành tối đa {MAX_CHILDREN} việc, giao cho các agent khác rồi viết báo cáo. Mỗi việc đều gọi model nên tốn hơn giao thẳng cho một agent.</p>}
         {FAKE_DATA_AGENTS.includes(agentId) && <p className="hint-text">Agent này đang dùng dữ liệu giả trong workspace/data.</p>}
+        {readOnly && <p className="hint-text">{agentId === 'pm' ? 'PM không tự tạo được file, nhưng giao được cho agent tạo được' : 'Agent này chỉ đọc được file, không tạo được. Muốn lưu kết quả vào file thì giao cho'}: {writers}.</p>}
         <label>Mô tả, số liệu cần dùng (không bắt buộc)<textarea rows={5} maxLength={4000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
         <label>Việc này có đụng tới
           <select value={group} onChange={(event) => setGroup(event.target.value as Group | '')}>
@@ -114,6 +117,7 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
           )}
           {task.result && <section><h3>{task.status === 'done' ? (task.agentId === 'pm' ? 'Báo cáo' : 'Kết quả') : task.status === 'delegating' ? 'Cách chia việc' : 'Bản nháp'}</h3><p className="pre">{task.result}</p></section>}
           {task.data && <section><h3>Số liệu</h3><TaskNumbers data={task.data} /></section>}
+          <CreatedFiles files={task.createdFiles} workspace={data.workspace} />
           {/* Đặt cuối để đọc xong kết quả rồi mới quyết định. */}
           {pending && <section><h3>Quyết định của bạn</h3><ReviewForm key={pending.id} approval={pending} /></section>}
         </div>

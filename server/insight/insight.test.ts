@@ -263,6 +263,12 @@ describe('ba agent trong luồng làm việc', () => {
     expect(store.tasksWith('awaiting')).toHaveLength(2)
   })
 
+  it('giả lập: tên file trong ticket không bị hiểu là file được giao', async () => {
+    const { store, assign, edit } = office(undefined, new MockProvider(() => 0, () => false))
+    edit('ticket.json', (text) => text.replace('Nhạc nền', 'Xem file loi.txt, nhạc nền'))
+    expect(store.taskDetail(await assign('support', 'Trả lời ticket', 'Ngắn gọn'))?.result).not.toContain('CHƯA tạo')
+  })
+
   it('chế độ giả lập chạy trọn cho cả ba, không có số lạ', async () => {
     const { store, assign } = office(undefined, new MockProvider(() => 0, () => false))
     for (const agentId of ['support', 'liveops', 'ua'] as const) {

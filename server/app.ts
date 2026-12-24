@@ -42,7 +42,7 @@ export function createApp(deps: { store: Store; runner: Runner; gateway: Gateway
   const viewers = new Set<(data: string) => void>()
 
   const snapshot = (): Snapshot =>
-    store.snapshot({ simulated: provider.simulated, provider: provider.name, model: provider.model }, options.dailyLimitUsd, options.enforceBudget)
+    store.snapshot({ simulated: provider.simulated, provider: provider.name, model: provider.model }, options.dailyLimitUsd, options.enforceBudget, runner.workspaceDir)
 
   // Gộp các thay đổi sát nhau thành một lần gửi.
   let pending: NodeJS.Timeout | undefined

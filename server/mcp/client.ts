@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
@@ -18,10 +19,12 @@ export interface FileAnswer { text: string; failed: boolean; change?: Change }
 
 /** Phía backend của MCP server file. Server tắt thì lần dùng sau tự bật lại. */
 export class FileTools {
+  readonly dir: string
   private readonly workspace: Workspace
   private connection: Promise<{ client: Client; tools: ToolSpec[] }> | undefined
 
-  constructor(private readonly dir: string) {
+  constructor(dir: string) {
+    this.dir = resolve(dir)
     this.workspace = new Workspace(dir)
   }
 
