@@ -1,22 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { AGENT_IDS } from '../../shared/types'
-import { CAFE_SPOTS, CAST_IDS, deskSeat, meetingSeat, type Spot, visitorSpot, visitSpot } from './agents'
+import { CAST_IDS, deskSeat, type Spot, visitorSpot, visitSpot } from './agents'
 import { findPath, isFree, OBSTACLES } from './nav'
 
-const seats: [string, Spot][] = CAST_IDS.flatMap((id): [string, Spot][] => [[`bàn ${id}`, deskSeat(id)], [`họp ${id}`, meetingSeat(id)]])
+const seats: [string, Spot][] = CAST_IDS.map((id) => [`bàn ${id}`, deskSeat(id)])
 const standing: [string, Spot][] = [
   ...CAST_IDS.map((id): [string, Spot] => [`chờ ${id}`, visitorSpot(id)]),
   ...CAST_IDS.map((id): [string, Spot] => [`giao việc cho ${id}`, visitSpot(id)]),
-  ...CAFE_SPOTS.map((spot, i): [string, Spot] => [`cà phê ${i}`, spot]),
 ]
 const all = [...seats, ...standing]
 
 describe('đường đi trong văn phòng', () => {
-  it('đủ chỗ riêng cho mọi agent, và khu cà phê còn chỗ để đổi', () => {
-    for (const list of [CAST_IDS.map(meetingSeat), CAST_IDS.map(visitorSpot), CAST_IDS.map(deskSeat)]) {
+  it('đủ chỗ riêng cho mọi agent', () => {
+    for (const list of [CAST_IDS.map(visitorSpot), CAST_IDS.map(deskSeat)]) {
       expect(new Set(list.map(({ x, z }) => `${x}/${z}`)).size).toBe(AGENT_IDS.length)
     }
-    expect(CAFE_SPOTS.length).toBeGreaterThan(AGENT_IDS.length)
   })
 
   it('chỗ đứng nào cũng trống', () => {

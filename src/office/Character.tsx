@@ -2,24 +2,18 @@ import { createPortal, useFrame } from '@react-three/fiber'
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bone, Color, type Group, MathUtils, Matrix4, type Mesh, MeshBasicMaterial, MeshLambertMaterial, Skeleton, SkinnedMesh, type SpriteMaterial } from 'three'
 import { AGENT_STATUS, type AgentStatus } from '../../shared/types'
-import { CAST, type CastId, deskSeat, meetingSeat, type OfficeAgent, type Spot, visitorSpot, visitSpot } from './agents'
-import { claimCafeSpot, crowd, releaseCafeSpot } from './crowd'
+import { CAST, type CastId, deskSeat, type OfficeAgent, type Spot, visitorSpot, visitSpot } from './agents'
+import { crowd, neighbours } from './crowd'
 import { buildFigure, type Joint, JOINTS } from './figure'
 import { LiveScreen } from './LiveScreen'
 import { reducedMotion } from './motion'
-import { findPath, isFree, type Point } from './nav'
-import { blend, BODY, createPose, type Pose, settle, walk } from './pose'
+import { Mover } from './mover'
+import { blend, BODY, createPose, type Pose, settle, stand, walk } from './pose'
 import { glowTexture } from './textures'
 
 const BODY_MATERIAL = new MeshLambertMaterial({ vertexColors: true })
-const STROLL = 0.95
-/** Đi xa thì bước nhanh hơn để tới nơi trong khoảng 10 giây. */
-const TRIP_SECONDS = 10
-const MAX_SPEED = 2.1
-const TURN_RATE = 6
-const STAND_UP = 0.45
-const MAX_STEP = 0.1
-const SIDESTEP = 0.3
+/** Thời gian trộn tư thế chậm hơn khi chuyển giữa ngồi, đứng và đi, ở giây. */
+const EASING = 0.6
 /** Đỏ đậm hơn màu chữ báo lỗi, để ánh đèn nổi trên sàn gỗ. */
 const ALARM = '#ff4a3d'
 
@@ -155,33 +149,10 @@ function Alarm() {
 }
 const ERROR_ON = new Color(ALARM)
 
-/** Góc quay ngắn nhất từ a đến b. */
-const shortest = (a: number, b: number) => MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) - Math.PI
-
-const isSeated = (status: AgentStatus) => status !== 'idle' && status !== 'waiting'
-
+/** Chờ duyệt thì ra phòng Tổng giám đốc, đi giao việc thì tới bàn người nhận, còn lại đều ở bàn của mình. */
 function destination(id: CastId, status: AgentStatus, visiting: CastId | null): Spot {
-  if (status === 'idle') return claimCafeSpot(id)
-  releaseCafeSpot(id)
   if (visiting) return visitSpot(visiting)
-  if (status === 'meeting') return meetingSeat(id)
   return status === 'waiting' ? visitorSpot(id) : deskSeat(id)
-}
-
-interface Motion {
-  time: number
-  travelled: number
-  spot: Spot
-  path: Point[]
-  speed: number
-  /** Thời gian còn lại để đứng dậy trước khi bước đi. */
-  rising: number
-  /** Đã tới chỗ và quay đúng hướng. */
-  settled: boolean
-  seated: boolean
-  pause: number
-  /** Đang chuyển giữa ngồi, đứng và đi: trộn tư thế chậm hơn cho mềm. */
-  easing: number
 }
 
 export function Character({ agent, index, selected, onSelect }: {
@@ -197,130 +168,51 @@ export function Character({ agent, index, selected, onSelect }: {
   const root = useRef<Group>(null)
   const body = useRef<Group>(null)
   const rig = useRef<RigHandle>(null)
-  const motion = useRef<Motion>(null)
+  const mover = useRef<Mover>(null)
+  const clock = useRef({ time: index * 1.7, easing: 0, walking: false })
   const [current, target] = useMemo(() => [createPose(), createPose()], [])
-  const [atDesk, setAtDesk] = useState(false)
+  const [arrived, setArrived] = useState(true)
   const [hovered, setHovered] = useState(false)
 
-  const goTo = (spot: Spot, speed?: number) => {
-    const state = motion.current!
-    const position = root.current!.position
-    state.spot = spot
-    if (Math.hypot(spot.x - position.x, spot.z - position.z) < 0.03) {
-      state.path = []
-      return
-    }
-    state.path = findPath(position, spot)
-    let length = 0
-    state.path.forEach((p, i) => {
-      const before = i ? state.path[i - 1] : position
-      length += Math.hypot(p.x - before.x, p.z - before.z)
-    })
-    state.speed = speed ?? MathUtils.clamp(length / TRIP_SECONDS, 1.2, MAX_SPEED)
-    state.rising = state.seated ? STAND_UP : 0
-    state.easing = 0.6
-    state.settled = false
-    state.seated = false
-    setAtDesk(false)
-  }
-
-  // Lần đầu xuất hiện thì đứng sẵn ở chỗ của mình; sau đó đổi trạng thái là đi bộ tới.
+  // Mở trang thì đứng sẵn ở chỗ của mình; sau đó đổi trạng thái là đi bộ tới từ chỗ đang đứng.
   useLayoutEffect(() => {
     const spot = destination(id, status, visiting)
-    const first = !motion.current
-    motion.current ??= {
-      time: index * 1.7, travelled: 0, spot, path: [], speed: STROLL, rising: 0, settled: true, seated: isSeated(status), pause: 2 + index % 3, easing: 0,
-    }
-    if (first || reducedMotion()) {
-      Object.assign(motion.current, { spot, path: [], settled: true, seated: isSeated(status) })
-      root.current!.position.set(spot.x, 0, spot.z)
-      root.current!.rotation.y = spot.heading
-      settle(current, status, motion.current.time)
-      crowd.set(id, { x: spot.x, z: spot.z, moving: false })
-      setAtDesk(status === 'working' || status === 'error')
+    const seated = status !== 'waiting'
+    if (mover.current) {
+      mover.current.goTo(spot, seated)
+      clock.current.easing = EASING
+      setArrived(mover.current.settled)
     } else {
-      goTo(spot)
-      if (!motion.current.path.length) motion.current.easing = 0.6
+      mover.current = new Mover(spot, seated)
+      settle(current, status, clock.current.time)
+      crowd.set(id, { x: spot.x, z: spot.z, moving: false })
     }
   }, [id, status, visiting])
 
-  useEffect(() => () => {
-    crowd.delete(id)
-    releaseCafeSpot(id)
-  }, [id])
+  useEffect(() => () => { crowd.delete(id) }, [id])
 
   useFrame((_, frameDelta) => {
-    const group = root.current!
-    const { position, rotation } = group
-    const state = motion.current!
-    // Tab bị ẩn lâu thì khung đầu tiên có delta rất lớn, chặn lại để không nhảy cóc.
-    const delta = reducedMotion() ? 0 : Math.min(frameDelta, MAX_STEP)
-    state.time += delta
+    const delta = Math.min(frameDelta, 0.1)
+    const move = mover.current!
+    const state = clock.current
+    const wasSettled = move.settled
+    move.step(delta, neighbours(id))
+    if (move.settled && !wasSettled) setArrived(true)
+    if (move.walking !== state.walking || move.settled !== wasSettled) state.easing = EASING
+    state.walking = move.walking
+    // Người dùng tắt hiệu ứng chuyển động thì vẫn đi bộ, nhưng tới nơi là ngồi yên.
+    if (!reducedMotion() || !move.settled) state.time += delta
     state.easing = Math.max(0, state.easing - delta)
 
-    let walking = false
-    if (state.rising > 0) {
-      state.rising -= delta
-    } else if (state.path.length) {
-      const [next] = state.path
-      const dx = next.x - position.x
-      const dz = next.z - position.z
-      const distance = Math.hypot(dx, dz)
-      if (distance < 0.015) {
-        state.path.shift()
-      } else {
-        const gap = shortest(rotation.y, Math.atan2(-dx, -dz))
-        rotation.y += MathUtils.clamp(gap, -TURN_RATE * delta, TURN_RATE * delta)
-        // Quay người gần xong mới bước nhanh, tránh cảnh đi ngang như cua.
-        const step = Math.min(distance, state.speed * delta * MathUtils.clamp(1.3 - Math.abs(gap), 0, 1))
-        position.x += (dx / distance) * step
-        position.z += (dz / distance) * step
-        state.travelled += step
-      }
-      walking = true
-      if (!state.path.length) state.easing = 0.6
-    } else if (!state.settled) {
-      const gap = shortest(rotation.y, state.spot.heading)
-      rotation.y += MathUtils.clamp(gap, -TURN_RATE * delta, TURN_RATE * delta)
-      if (Math.abs(gap) < 0.02) {
-        state.settled = true
-        state.seated = isSeated(status)
-        state.easing = 0.6
-        state.pause = 4 + Math.random() * 6
-        if (status === 'working' || status === 'error') setAtDesk(true)
-      }
-    } else if (status === 'idle' && delta > 0) {
-      state.pause -= delta
-      if (state.pause <= 0) goTo(claimCafeSpot(id), STROLL)
-    }
+    root.current!.position.set(move.x, 0, move.z)
+    root.current!.rotation.y = move.heading
+    body.current!.position.x = move.aside
+    Object.assign(crowd.get(id)!, move.shown, { moving: move.walking })
 
-    // Gặp người khác thì né sang bên, miễn là bên đó không có tường hay đồ đạc.
-    let aside = 0
-    if (walking && state.path.length > 1) {
-      const rightX = Math.cos(rotation.y)
-      const rightZ = -Math.sin(rotation.y)
-      for (const [otherId, other] of crowd) {
-        if (otherId === id) continue
-        const dx = other.x - position.x
-        const dz = other.z - position.z
-        if (Math.hypot(dx, dz) > 1.2) continue
-        // Cùng đi thì ai cũng né sang phải mình; người đứng yên thì né sang phía trống.
-        aside = other.moving || dx * rightX + dz * rightZ <= 0 ? SIDESTEP : -SIDESTEP
-        break
-      }
-      if (aside && !isFree(position.x + rightX * aside, position.z + rightZ * aside)) aside = 0
-    }
-    body.current!.position.x = MathUtils.damp(body.current!.position.x, aside, 5, delta)
-
-    const place = crowd.get(id)!
-    const shift = body.current!.position.x
-    place.x = position.x + Math.cos(rotation.y) * shift
-    place.z = position.z - Math.sin(rotation.y) * shift
-    place.moving = walking
-
-    if (walking) walk(target, state.travelled)
-    else settle(target, state.settled ? status : 'idle', state.time)
-    if (delta > 0) blend(current, target, 1 - Math.exp(-(state.easing > 0 ? 7 : 14) * delta))
+    if (move.walking) walk(target, move.travelled)
+    else if (move.settled) settle(target, status, state.time)
+    else stand(target, state.time)
+    blend(current, target, 1 - Math.exp(-(state.easing > 0 ? 7 : 14) * delta))
     rig.current!.apply(current)
   })
 
@@ -363,7 +255,7 @@ export function Character({ agent, index, selected, onSelect }: {
           </mesh>
         </group>
       </group>
-      {atDesk && <LiveScreen desk={CAST[id].desk} mode={status === 'error' ? 'error' : 'code'} offset={index} />}
+      {arrived && (status === 'working' || status === 'error') && <LiveScreen desk={CAST[id].desk} mode={status === 'error' ? 'error' : 'code'} offset={index} />}
     </>
   )
 }

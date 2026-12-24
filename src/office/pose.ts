@@ -57,7 +57,7 @@ function sit(p: Pose) {
   p.legL.knee = p.legR.knee = -1.3
 }
 
-function stand(p: Pose, t: number) {
+export function stand(p: Pose, t: number) {
   p.hipY = STAND
   p.lean = 0.02
   p.sway = Math.sin(t * 1.1) * 0.025
@@ -93,20 +93,18 @@ function working(p: Pose, t: number) {
   p.armL.roll = p.armR.roll = 0
 }
 
-function meeting(p: Pose, t: number) {
+/** Ngồi chờ việc: hai tay đặt yên trên đùi, chỉ thở và thỉnh thoảng nhìn quanh. */
+function ready(p: Pose, t: number) {
   sit(p)
-  // Nói vài giây rồi ngồi nghe vài giây.
-  const talk = clamp(Math.sin(t * 0.7) * 3 + 0.8, 0, 1)
-  p.lean = 0.06 + talk * 0.05
-  p.sway = Math.sin(t * 0.8) * 0.02
-  p.twist = Math.sin(t * 0.5) * 0.12
-  p.turn = Math.sin(t * 0.6) * 0.4
-  p.nod = 0.05 + (1 - talk) * Math.max(0, Math.sin(t * 4)) * 0.12
-  p.tilt = 0
-  reach(p.armL, 0.42, 0.24, p.lean)
-  p.armL.yaw = -0.35
-  reach(p.armR, 0.42 + talk * Math.sin(t * 3.3) * 0.05, 0.24 + talk * (0.17 + Math.sin(t * 4.1) * 0.07), p.lean)
-  p.armR.yaw = 0.3 - talk * (0.45 + Math.sin(t * 2.6) * 0.25)
+  const breath = Math.sin(t * 1.5)
+  p.lean = 0.01 + breath * 0.008
+  p.sway = p.twist = p.tilt = 0
+  p.nod = 0.03 + breath * 0.01
+  p.turn = clamp(Math.sin(t * 0.45) * 2 - 1.2, 0, 1) * 0.45 - clamp(-Math.sin(t * 0.45) * 2 - 1.2, 0, 1) * 0.45
+  reach(p.armL, 0.3, 0.11, p.lean)
+  reach(p.armR, 0.3, 0.11, p.lean)
+  p.armL.yaw = -0.12
+  p.armR.yaw = 0.12
   p.armL.roll = p.armR.roll = 0
 }
 
@@ -169,7 +167,7 @@ export function walk(p: Pose, travelled: number) {
   p.armR.roll = 0.1
 }
 
-const STILL: Record<AgentStatus, (p: Pose, t: number) => void> = { working, idle: stand, meeting, waiting, error }
+const STILL: Record<AgentStatus, (p: Pose, t: number) => void> = { working, idle: ready, meeting: ready, waiting, error }
 
 /** Tư thế khi đã đến chỗ, theo trạng thái. */
 export function settle(p: Pose, status: AgentStatus, t: number) {

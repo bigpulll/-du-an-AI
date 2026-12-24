@@ -40,7 +40,7 @@ interface StatusStyle { label: string; color: string; icon: string }
 export const AGENT_STATUS: Record<AgentStatus, StatusStyle> = {
   working: { label: 'Đang làm', color: '#5fd68a', icon: '●' },
   idle: { label: 'Rảnh', color: '#a5bdc6', icon: '○' },
-  /** Chỉ Quản lý: đang điều hành một lệnh. Trong Văn phòng 3D thì ở phòng họp hoặc đang đi giao việc. */
+  /** Chỉ Quản lý: đang điều hành một lệnh. Trong Văn phòng 3D thì đang đi giao việc, hoặc ngồi ở bàn mình theo dõi. */
   meeting: { label: 'Đang điều hành', color: '#b9a2ff', icon: '◆' },
   waiting: { label: 'Chờ duyệt', color: '#f5b942', icon: '!' },
   error: { label: 'Lỗi', color: '#ff7a6b', icon: '▲' },

@@ -13,7 +13,7 @@ const STEM = 6
 /** Một khu có từ ngần này người thì bong bóng chỉ hiện tên. */
 const CROWDED = 3
 /** Độ cao của bong bóng, chừa chỗ cho dấu chấm than và đèn báo lỗi. */
-const HEIGHT: Record<AgentStatus, number> = { working: 1.8, idle: 1.85, meeting: 1.8, waiting: 2.75, error: 2.2 }
+const HEIGHT: Record<AgentStatus, number> = { working: 1.8, idle: 1.8, meeting: 1.8, waiting: 2.75, error: 2.2 }
 
 const elements = new Map<CastId, HTMLElement>()
 
@@ -28,7 +28,7 @@ export function Bubbles({ agents, selected, onSelect }: { agents: OfficeAgent[];
             <span style={{ color }} aria-hidden="true">{icon}</span> {name}
             <span className="sr-only">, {label}</span>
           </span>
-          {currentTask && <span className="bubble-task">{currentTask}</span>}
+          {status === 'idle' ? <span className="bubble-idle">Chờ việc</span> : currentTask && <span className="bubble-task">{currentTask}</span>}
         </button>
       </div>
     )

@@ -110,24 +110,8 @@ export function visitSpot(id: CastId): Spot {
       if (isFree(x, z) && roomAt(x, z) === room) return { x, z, heading: Math.atan2(x - seat.x, z - seat.z) }
     }
   }
-  return meetingSeat(id)
+  throw new Error(`Không có chỗ đứng cạnh bàn của ${id}`)
 }
-
-/** Mỗi agent có một ghế họp riêng, nên bao nhiêu người họp cùng lúc cũng không trùng chỗ. */
-const MEETING: Placement[] = [
-  { x: 3.12, z: 3.25, turn: 2 },
-  { x: 1.95, z: 3.25, turn: 2 },
-  { x: 4.28, z: 3.25, turn: 2 },
-  { x: 0.95, z: 4.3, turn: 3 },
-  { x: 6.45, z: 4.3, turn: 1 },
-  { x: 3.7, z: 5.35, turn: 0 },
-  { x: 1.36, z: 5.35, turn: 0 },
-  { x: 6.04, z: 5.35, turn: 0 },
-  { x: 4.87, z: 5.35, turn: 0 },
-  { x: 5.45, z: 3.25, turn: 2 },
-  { x: 2.53, z: 5.35, turn: 0 },
-]
-export const meetingSeat = (id: CastId) => seatOf(MEETING[CAST_IDS.indexOf(id)], -0.06)
 
 /** Chỗ chờ trước bàn Tổng giám đốc, ai cũng quay mặt về bàn. */
 const VISITORS: [number, number][] = [
@@ -138,19 +122,3 @@ export function visitorSpot(id: CastId): Spot {
   const [x, z] = VISITORS[CAST_IDS.indexOf(id)]
   return { x, z, heading: Math.atan2(-(11.2 - x), -(-5 - z)) }
 }
-
-/** Các chỗ đứng nghỉ trong khu cà phê; nhiều hơn số agent để luôn còn chỗ trống mà đổi. */
-export const CAFE_SPOTS: Spot[] = [
-  { x: 8.75, z: 3.1, heading: Math.PI / 2 },
-  { x: 8.75, z: 5.2, heading: Math.PI / 2 },
-  { x: 10.1, z: 2.4, heading: Math.PI },
-  { x: 12.4, z: 2.4, heading: Math.PI * 0.75 },
-  { x: 13.3, z: 3.9, heading: Math.PI / 2 },
-  { x: 10.3, z: 5, heading: -Math.PI * 0.8 },
-  { x: 12.4, z: 4.7, heading: Math.PI * 0.3 },
-  { x: 8.75, z: 4.15, heading: Math.PI / 2 },
-  { x: 10.6, z: 6.2, heading: -Math.PI / 2 },
-  { x: 9.6, z: 3.4, heading: -Math.PI / 2 },
-  { x: 11.3, z: 2.3, heading: Math.PI },
-  { x: 13.5, z: 6.5, heading: Math.PI / 4 },
-]

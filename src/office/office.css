@@ -16,6 +16,8 @@
 @media (prefers-reduced-motion: reduce) { .bubble, .bubble::after { transition: none; } }
 .bubble-name { display: block; font-weight: 600; white-space: nowrap; }
 .bubble-task { display: block; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+/* Ngắn nên luôn hiện, kể cả khi khu đông người. */
+.bubble-idle { display: block; color: var(--muted); white-space: nowrap; }
 /* Khu đông người: chỉ hiện tên. Tên việc hiện thành ô riêng phía trên, không làm đổi cỡ bong bóng nên các bong bóng khác đứng yên. */
 .bubble.compact { padding: 2px 8px; }
 .bubble.compact .bubble-task { display: none; }

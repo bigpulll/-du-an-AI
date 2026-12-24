@@ -4,7 +4,7 @@ import { AgentBadge, FakeTag, OpenTask } from '../pages/parts'
 import type { OfficeAgent } from './agents'
 
 const NOTHING_TO_DO: Partial<Record<OfficeAgent['status'], string>> = {
-  idle: 'Đang nghỉ ở khu cà phê, chưa có việc.',
+  idle: 'Chưa có việc, đang ngồi chờ ở bàn.',
 }
 
 const TASK_LABEL: Partial<Record<OfficeAgent['status'], string>> = { waiting: 'Việc chờ duyệt', error: 'Việc bị lỗi', meeting: 'Đang điều hành lệnh' }
