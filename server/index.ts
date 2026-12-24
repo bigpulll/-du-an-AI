@@ -1,0 +1,67 @@
+import { fileURLToPath } from 'node:url'
+import { createApp } from './app'
+import { type Config, loadEnvFile, readConfig } from './config'
+import { openDb } from './db'
+import { AnthropicProvider } from './llm/anthropic'
+import { Gateway } from './llm/gateway'
+import { MockProvider } from './llm/mock'
+import type { ModelProvider } from './llm/types'
+import { Runner } from './runner'
+import { seedDemo, startSimulator } from './simulator'
+import { Store } from './store'
+
+const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
+
+function createProvider(config: Config): ModelProvider {
+  if (config.provider === 'anthropic') return new AnthropicProvider(config.apiKey!, config.model, config.effort)
+  return new MockProvider()
+}
+
+async function main() {
+  const config = readConfig(loadEnvFile(root('.env')))
+  const provider = createProvider(config)
+
+  // Hai tệp riêng để dữ liệu và chi phí giả lập không lẫn với thật.
+  const store = new Store(openDb(root(provider.simulated ? 'data/gia-lap.db' : 'data/cong-ty-ai.db')))
+  const gateway = new Gateway(store, provider, {
+    price: config.price,
+    dailyLimitUsd: config.dailyLimitUsd,
+    enforceBudget: config.enforceBudget,
+  })
+  const runner = new Runner(store, gateway, config.maxOutputTokens)
+  const { app, watching } = createApp({ store, runner, gateway, webRoot: root('dist') })
+
+  // Mở cổng trước: nếu một backend khác đang chạy thì dừng ở đây, không đụng vào việc của nó.
+  await app.listen({ host: '127.0.0.1', port: config.port })
+  runner.recover()
+  if (config.demoActivity) seedDemo(store, runner)
+  runner.resumePaused()
+  runner.pump()
+
+  const stopSimulator = config.demoActivity ? startSimulator(store, runner, watching) : () => {}
+  const daily = setInterval(() => {
+    runner.resumePaused()
+    store.emit('change')
+  }, 60_000)
+
+  console.log(`Backend Công ty AI: http://localhost:${config.port}`)
+  console.log(provider.simulated ? 'Chế độ giả lập, không gọi model thật.' : `Dùng ${provider.name} (${provider.model}), tối đa ${config.dailyLimitUsd} USD/ngày.`)
+
+  let closing = false
+  const close = async () => {
+    if (closing) return
+    closing = true
+    stopSimulator()
+    clearInterval(daily)
+    runner.stop()
+    await app.close()
+    process.exit(0)
+  }
+  process.on('SIGINT', close)
+  process.on('SIGTERM', close)
+}
+
+main().catch((error: NodeJS.ErrnoException) => {
+  console.error(error.code === 'EADDRINUSE' ? 'Cổng của backend đang được dùng. Tắt bản đang chạy hoặc đổi PORT trong .env.' : `Không chạy được backend: ${error.message}`)
+  process.exit(1)
+})

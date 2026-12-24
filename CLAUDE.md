@@ -38,7 +38,10 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 ## Kỹ thuật
 
 - Vite, React, TypeScript, React Three Fiber.
-- Giai đoạn này dùng dữ liệu giả, chưa có backend. Không gọi dịch vụ thật.
+- Backend Node.js (Fastify) và SQLite trong `server/`, kiểu dữ liệu dùng chung trong `shared/types.ts`. Giao diện nhận dữ liệu qua `src/lib/live.ts`, không tự giữ bản riêng.
+- Mọi lần gọi model đi qua `server/llm/gateway.ts`: giữ tiền trước, ghi token và chi phí, dừng khi có thể vượt hạn mức ngày. Không gọi SDK ở chỗ khác.
+- Không có `ANTHROPIC_API_KEY` trong `.env` thì chạy giả lập. Ngoài Claude, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định và cho agent soạn tiếp.
+- Backend chưa có đăng nhập nên chỉ nghe ở máy này. Không mở ra mạng khi chưa làm đăng nhập.
 - Màu trạng thái khai báo ở một nơi và dùng chung cho mọi trang, kể cả văn phòng 3D. Trạng thái luôn có chữ hoặc biểu tượng đi kèm, không chỉ dựa vào màu.
 - Trang nào cũng có đủ trạng thái trống, đang tải và lỗi, dùng tốt trên laptop và điện thoại.
 - Văn phòng 3D chỉ tải khi mở trang đó, hạn chế đổ bóng.
