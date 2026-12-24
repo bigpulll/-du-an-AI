@@ -6,13 +6,19 @@ import { type ModelProvider, type ModelReply, type ModelRequest, ProviderError }
 
 /** Không chờ lâu hơn mức này, dù nhà cung cấp dặn lâu hơn. */
 const MAX_WAIT_MS = 65_000
+const RETRY_DELAYS = [2000, 8000]
+/** Gói miễn phí giới hạn số lượt mỗi phút, mà nhiều agent chạy cùng lúc. Đợi qua phút sau vẫn hơn là báo lỗi. */
+const RATE_LIMIT_DELAYS = [2000, 8000, 20_000, 40_000, 60_000]
+
+export const missingKeyMessage = (key: string) => `Chưa có ${key} trong tệp .env nên agent chưa làm việc được. Điền key rồi tắt và chạy lại web.`
 
 export class BudgetError extends Error {}
 
 export interface GatewayOptions {
   price: Price
   dailyLimitUsd: number
-  enforceBudget: boolean
+  /** Tên biến API key còn thiếu trong .env. Còn thiếu thì không gọi model. */
+  missingKey?: string | null
   /** Thời gian chờ trước mỗi lần thử lại, mili giây. */
   retryDelays?: number[]
   /** Ẩn thông tin cá nhân. Mặc định chỉ lọc theo khuôn mẫu, không biết tên người chơi. */
@@ -42,14 +48,15 @@ export class Gateway {
   }
 
   async call(original: ModelRequest): Promise<ModelReply> {
+    if (this.options.missingKey) throw new ProviderError(missingKeyMessage(this.options.missingKey), { maybeBilled: false, retryable: false })
     const request = this.hidden(original)
-    const delays = this.options.retryDelays ?? [2000, 8000]
     for (let attempt = 0; ; attempt++) {
       try {
         return await this.once(request)
       } catch (error) {
-        const delay = delays[attempt]
-        if (!(error instanceof ProviderError) || !error.options.retryable || delay === undefined) throw error
+        if (!(error instanceof ProviderError) || !error.options.retryable) throw error
+        const delay = (this.options.retryDelays ?? (error.options.rateLimited ? RATE_LIMIT_DELAYS : RETRY_DELAYS))[attempt]
+        if (delay === undefined) throw error
         await new Promise((resolve) => setTimeout(resolve, Math.max(delay, Math.min(error.options.retryAfterMs ?? 0, MAX_WAIT_MS))))
       }
     }
@@ -111,7 +118,7 @@ export class Gateway {
     const { store, provider, options } = this
     return store.transaction(() => {
       const { spent, reserved } = store.spentOn(vnDay(store.now()))
-      if (options.enforceBudget && spent + reserved + worstCase > options.dailyLimitUsd) {
+      if (spent + reserved + worstCase > options.dailyLimitUsd) {
         if (this.inFlight > 0 && spent + worstCase <= options.dailyLimitUsd) return null
         throw new BudgetError('Lần gọi này có thể vượt ngân sách hôm nay nên đã dừng.')
       }

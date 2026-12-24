@@ -3,17 +3,15 @@ import { parseEnv } from 'node:util'
 import { type Price, PRICES, type RealProvider } from './llm/pricing'
 
 export interface Config {
-  provider: 'mock' | RealProvider
+  provider: RealProvider
+  /** null khi .env chưa có key. Web vẫn mở để hướng dẫn cách đặt. */
   apiKey: string | null
-  /** Nhà cung cấp đã có key trong khi web đang giả lập, để nhắc lúc khởi động. */
-  unusedKeys: RealProvider[]
+  keyName: string
   model: string
   effort: Effort
   price: Price
   maxOutputTokens: number
   dailyLimitUsd: number
-  enforceBudget: boolean
-  demoActivity: boolean
   /** Support tự tóm tắt phản hồi mỗi khi có dữ liệu của ngày mới. */
   dailyDigest: boolean
   port: number
@@ -22,6 +20,8 @@ export interface Config {
 const KEY_NAME: Record<RealProvider, string> = { anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY' }
 /** Flash-Lite có số lượt miễn phí mỗi ngày cao hơn hẳn Flash, mà một mục tiêu qua PM cần nhiều lượt. */
 const DEFAULT_MODEL: Record<RealProvider, string> = { anthropic: 'claude-opus-5-6', gemini: 'gemini-3.5-flash-lite' }
+/** Giá trị của các bản .env cũ, khi web còn chế độ giả lập. */
+const RETIRED = ['mock', 'auto']
 const REAL = Object.keys(KEY_NAME) as RealProvider[]
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
@@ -40,19 +40,13 @@ function positive(env: NodeJS.Dict<string>, name: string, fallback: number): num
  * có sẵn trên máy cho việc khác sẽ không vô tình bị dùng và tính tiền ở đây.
  */
 export function readConfig(env: NodeJS.Dict<string>): Config {
-  const keyOf = (name: RealProvider) => env[KEY_NAME[name]]?.trim() || null
-  const wanted = env.AI_PROVIDER?.trim() || 'mock'
-  // auto là giá trị của bản .env.example cũ. Nay có key thôi thì chưa đủ để gọi model thật, phải chọn rõ.
-  const provider = wanted === 'auto' ? 'mock' : (wanted as Config['provider'])
-  if (provider !== 'mock' && !REAL.includes(provider)) {
-    throw new Error(`AI_PROVIDER trong .env phải là mock, anthropic hoặc gemini, đang là "${wanted}".`)
-  }
-  const apiKey = provider === 'mock' ? null : keyOf(provider)
-  if (provider !== 'mock' && !apiKey) throw new Error(`AI_PROVIDER là ${provider} nhưng .env chưa có ${KEY_NAME[provider]}.`)
+  const wanted = env.AI_PROVIDER?.trim() || 'gemini'
+  const provider = (RETIRED.includes(wanted) ? 'gemini' : wanted) as RealProvider
+  if (!REAL.includes(provider)) throw new Error(`AI_PROVIDER trong .env phải là gemini hoặc anthropic, đang là "${wanted}".`)
 
-  const model = env.AI_MODEL?.trim() || DEFAULT_MODEL[provider === 'mock' ? 'anthropic' : provider]
+  const model = env.AI_MODEL?.trim() || DEFAULT_MODEL[provider]
   const owner = REAL.find((name) => model in PRICES[name])
-  if (provider !== 'mock' && owner && owner !== provider) {
+  if (owner && owner !== provider) {
     throw new Error(`AI_MODEL là ${model} nhưng AI_PROVIDER là ${provider}. Hãy để trống AI_MODEL để dùng ${DEFAULT_MODEL[provider]}.`)
   }
   const effort = (env.AI_EFFORT?.trim() || 'medium') as Effort
@@ -67,15 +61,13 @@ export function readConfig(env: NodeJS.Dict<string>): Config {
 
   return {
     provider,
-    apiKey,
-    unusedKeys: provider === 'mock' ? REAL.filter(keyOf) : [],
+    apiKey: env[KEY_NAME[provider]]?.trim() || null,
+    keyName: KEY_NAME[provider],
     model,
     effort,
     price: { input, output },
     maxOutputTokens: Math.floor(positive(env, 'AI_MAX_OUTPUT_TOKENS', 6000)),
     dailyLimitUsd: positive(env, 'DAILY_LIMIT_USD', 1),
-    enforceBudget: provider !== 'mock' || env.MOCK_ENFORCE_LIMIT === 'true',
-    demoActivity: provider === 'mock' && env.MOCK_ACTIVITY !== 'false',
     dailyDigest: env.SUPPORT_DAILY_SUMMARY?.trim() !== 'false',
     port: Math.floor(positive(env, 'PORT', 8787)),
   }

@@ -4,7 +4,7 @@ import { type Briefing, briefingFor } from './insight/desk'
 import type { Dataset } from './insight/dataset'
 import { unmatchedNumbers } from './insight/numbers'
 import { AgentFiles, AGENTS, profileOf } from './agents'
-import { BudgetError, type Gateway } from './llm/gateway'
+import { BudgetError, type Gateway, missingKeyMessage } from './llm/gateway'
 import { type AgentOutput, type OutputKind, OUTPUTS, type PlanOutput, ProviderError, type Turn } from './llm/types'
 import { classify } from './policy'
 import type { FullTask, Store, StoredData } from './store'
@@ -54,11 +54,23 @@ export class Runner {
   private readonly active = new Set<Promise<void>>()
   private stopped = false
   private meeting: NodeJS.Timeout | undefined
+  private quotaUntil = 0
 
   constructor(private readonly store: Store, private readonly gateway: Gateway, private readonly maxOutputTokens: number, private readonly files = new AgentFiles(), private readonly fileTools: FileTools | null = null, private readonly dataset: Dataset | null = null) {}
 
   get workspaceDir() {
     return this.fileTools?.dir ?? null
+  }
+
+  /** Hết lượt gọi trong ngày thì tới lúc này mới gọi lại, epoch ms. null khi còn lượt. */
+  get quotaResetAt(): number | null {
+    return this.quotaUntil > this.store.now() ? this.quotaUntil : null
+  }
+
+  /** Chưa có API key thì báo ngay, thay vì nhận việc rồi để đó. */
+  private needKey() {
+    const { missingKey } = this.gateway.options
+    if (missingKey) throw new ActionError(missingKeyMessage(missingKey), 409)
   }
 
   /** Gọi một lần khi khởi động, trước khi nhận việc mới. */
@@ -72,10 +84,11 @@ export class Runner {
     for (const task of store.tasksWith('delegating')) this.wakeParent(task.id)
   }
 
-  assign(input: { agentId: AgentId; title: string; detail: string; group: Group | null; demo?: boolean }): number {
+  assign(input: { agentId: AgentId; title: string; detail: string; group: Group | null }): number {
+    this.needKey()
     const id = this.store.transaction(() => {
       const taskId = this.store.createTask(input)
-      this.store.log('task', input.demo ? `Nhận việc giả lập: ${input.title}` : `Tổng giám đốc giao việc: ${input.title}`, input.agentId, taskId)
+      this.store.log('task', `Tổng giám đốc giao việc: ${input.title}`, input.agentId, taskId)
       return taskId
     })
     this.pump()
@@ -85,6 +98,7 @@ export class Runner {
   retry(taskId: number) {
     const task = this.store.task(taskId)
     if (!task) throw new ActionError('Không tìm thấy công việc này.', 404)
+    this.needKey()
     // Việc tạm dừng thì làm tiếp chỗ dở, việc lỗi thì làm lại từ đầu.
     const resumed = this.store.moveTask(taskId, ['paused'], { status: 'queued', error: null })
     if (!resumed && !this.store.moveTask(taskId, ['failed'], { status: 'queued', error: null, steps: 0, session: null })) {
@@ -103,10 +117,11 @@ export class Runner {
     const { store } = this
     const approval = store.approval(approvalId)
     if (!approval) throw new ActionError('Không tìm thấy yêu cầu này.', 404)
+    const again = decision === 'revised' || (decision === 'approved' && approval.group !== 'none')
+    if (again) this.needKey()
     store.transaction(() => {
       if (!store.decideApproval(approvalId, decision, note)) throw new ActionError('Yêu cầu này đã được xử lý trước đó.', 409)
       if (decision === 'revised' && approval.revisions >= MAX_REVISIONS) throw new ActionError(`Việc này đã được sửa đủ ${MAX_REVISIONS} lần. Hãy đồng ý hoặc từ chối.`, 409)
-      const again = decision === 'revised' || (decision === 'approved' && approval.group !== 'none')
       store.moveTask(approval.taskId, ['awaiting'], again
         ? { status: 'queued', steps: 0, session: null }
         : { status: decision === 'approved' ? 'done' : 'rejected', finishedAt: store.now() })
@@ -135,6 +150,7 @@ export class Runner {
 
   /** Sang ngày mới thì các việc dừng vì hết ngân sách được xếp hàng lại. */
   resumePaused() {
+    if (this.gateway.options.missingKey) return
     const today = vnDay(this.store.now())
     const resumed = this.store.tasksWith('paused').filter((task) => vnDay(task.updatedAt) < today)
     for (const task of resumed) this.store.moveTask(task.id, ['paused'], { status: 'queued', error: null })
@@ -146,7 +162,8 @@ export class Runner {
 
   /** Mỗi agent làm một việc một lúc, các agent khác nhau chạy song song. */
   pump() {
-    if (this.stopped) return
+    // Các việc vẫn nằm chờ, và chạy tiếp khi có key hoặc khi có lượt gọi mới.
+    if (this.stopped || this.gateway.options.missingKey || this.quotaResetAt !== null) return
     for (const task of this.store.nextTasks()) {
       if (!this.store.moveTask(task.id, ['queued'], { status: 'running', error: null })) continue
       this.store.setMood(task.agentId, 'idle')
@@ -251,7 +268,7 @@ export class Runner {
   /** Mỗi ngày có dữ liệu mới thì giao Support tóm tắt một lần. */
   digest() {
     const { store, dataset } = this
-    if (!dataset) return
+    if (!dataset || this.gateway.options.missingKey) return
     let day: string
     try {
       day = dataset.tickets().reduce((last, { ngay }) => (ngay > last ? ngay : last), '')
@@ -294,7 +311,6 @@ export class Runner {
       const reply = await this.gateway.call({
         agentId: task.agentId,
         taskId: task.id,
-        demo: task.demo === 1,
         maxOutputTokens: this.maxOutputTokens,
         output: planning ? 'plan' : 'result',
         system: session.system,
@@ -334,7 +350,7 @@ export class Runner {
     store.transaction(() => {
       for (const { agentId, title, detail } of chosen) {
         // Nhóm mà Tổng giám đốc đã chọn cho mục tiêu áp dụng cho mọi việc con.
-        const id = store.createTask({ agentId, title, detail, group: task.declaredGroup, demo: task.demo === 1, parentId: task.id })
+        const id = store.createTask({ agentId, title, detail, group: task.declaredGroup, parentId: task.id })
         store.log('task', `PM giao việc: ${title}`, agentId, id)
       }
       const dropped = plan.tasks.length - chosen.length
@@ -396,6 +412,13 @@ export class Runner {
     if (error instanceof BudgetError) {
       store.moveTask(task.id, ['running'], { status: 'paused', error: error.message })
       store.log('budget', `Tạm dừng vì hết ngân sách hôm nay: ${task.title}`, task.agentId, task.id)
+      return
+    }
+    if (error instanceof ProviderError && error.options.quotaResetAt) {
+      // Xếp hàng lại, giữ nguyên các lượt đã làm.
+      this.quotaUntil = error.options.quotaResetAt
+      store.moveTask(task.id, ['running'], { status: 'queued', error: error.message })
+      store.log('budget', `Tạm chờ vì hết lượt gọi ${this.gateway.provider.name} hôm nay: ${task.title}`, task.agentId, task.id)
       return
     }
     // Lỗi lạ chỉ in ở máy chủ, không đưa nội dung thô ra giao diện hay nhật ký.

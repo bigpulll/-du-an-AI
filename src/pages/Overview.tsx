@@ -19,7 +19,7 @@ export function Overview({ data, now }: PageProps) {
         <div><dt>Agent đang làm</dt><dd>{working} / {data.agents.length}</dd></div>
         <div><dt>Kết quả chờ duyệt</dt><dd>{count(pending.length)}</dd></div>
         <div><dt>Việc xong hôm nay</dt><dd>{count(data.doneToday)}</dd></div>
-        <div><dt>Chi phí hôm nay{data.mode.simulated && ' (giả lập)'}</dt><dd>{usd(data.costs.spentUsd)}</dd></div>
+        <div><dt>Chi phí hôm nay</dt><dd>{usd(data.costs.spentUsd)}</dd></div>
       </dl>
       <div className="split">
         <section>

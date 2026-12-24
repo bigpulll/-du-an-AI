@@ -6,7 +6,7 @@ import type { AgentId } from '../../shared/types'
 import { AgentFiles } from '../agents'
 import { openDb } from '../db'
 import { Gateway } from '../llm/gateway'
-import { MockProvider } from '../llm/mock'
+import { MockProvider } from '../testing/mock'
 import type { AgentOutput, ModelProvider, ModelReply, ModelRequest, ToolCall } from '../llm/types'
 import { Runner } from '../runner'
 import { Store } from '../store'
@@ -167,9 +167,9 @@ const reply = (value: object, toolCalls: ToolCall[] = []): ModelReply => ({ mode
 function office(answer: (request: ModelRequest, index: number) => ModelReply = () => reply(done), given?: ModelProvider) {
   const { workspace, dataset, edit } = sample()
   const requests: ModelRequest[] = []
-  const provider = given ?? { name: 'Thử', model: 'm', simulated: false, maxInputTokens: () => 1, call: async (request: ModelRequest) => answer(request, requests.push({ ...request, turns: structuredClone(request.turns) }) - 1) }
+  const provider = given ?? { name: 'Thử', model: 'm', maxInputTokens: () => 1, call: async (request: ModelRequest) => answer(request, requests.push({ ...request, turns: structuredClone(request.turns) }) - 1) }
   const store = new Store(openDb(':memory:'))
-  const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 0 }, dailyLimitUsd: 1, enforceBudget: false, mask: dataset.mask }), 5000, new AgentFiles(), null, dataset)
+  const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 0 }, dailyLimitUsd: 100, mask: dataset.mask }), 5000, new AgentFiles(), null, dataset)
   const assign = async (agentId: AgentId, title: string, detail = '') => {
     const id = runner.assign({ agentId, title, detail, group: null })
     await runner.settled()
@@ -263,14 +263,14 @@ describe('ba agent trong luồng làm việc', () => {
     expect(store.tasksWith('awaiting')).toHaveLength(2)
   })
 
-  it('giả lập: tên file trong ticket không bị hiểu là file được giao', async () => {
-    const { store, assign, edit } = office(undefined, new MockProvider(() => 0, () => false))
+  it('model giả: tên file trong ticket không bị hiểu là file được giao', async () => {
+    const { store, assign, edit } = office(undefined, new MockProvider())
     edit('ticket.json', (text) => text.replace('Nhạc nền', 'Xem file loi.txt, nhạc nền'))
     expect(store.taskDetail(await assign('support', 'Trả lời ticket', 'Ngắn gọn'))?.result).not.toContain('CHƯA tạo')
   })
 
-  it('chế độ giả lập chạy trọn cho cả ba, không có số lạ', async () => {
-    const { store, assign } = office(undefined, new MockProvider(() => 0, () => false))
+  it('chế độ model giả chạy trọn cho cả ba, không có số lạ', async () => {
+    const { store, assign } = office(undefined, new MockProvider())
     for (const agentId of ['support', 'liveops', 'ua'] as const) {
       const detail = store.taskDetail(await assign(agentId, 'Báo cáo tuần'))!
       expect(detail, agentId).toMatchObject({ status: 'awaiting', data: { unmatched: [] } })

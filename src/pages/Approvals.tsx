@@ -101,7 +101,7 @@ function Rates({ data }: Pick<PageProps, 'data'>) {
   }
   return (
     <section>
-      <h2>Tỷ lệ theo agent{data.mode.simulated && ' (giả lập)'}</h2>
+      <h2>Tỷ lệ theo agent</h2>
       <p className="hint-text">Mỗi quyết định của bạn tính một lượt. Việc sửa một lần rồi được đồng ý là một lượt sửa và một lượt đồng ý.</p>
       <div className="table">
         <table>

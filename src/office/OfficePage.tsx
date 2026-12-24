@@ -11,7 +11,7 @@ import { Lights } from './Lights'
 import './office.css'
 import { People } from './People'
 import { Quality } from './Quality'
-import { DEMO, useOffice } from './source'
+import { useOffice } from './source'
 
 /** paused: có hộp thoại che phía trên, không cần vẽ liên tục. */
 export default function OfficePage({ paused }: { paused: boolean }) {
@@ -57,7 +57,6 @@ export default function OfficePage({ paused }: { paused: boolean }) {
           {link === 'connecting' ? 'Đang tải trạng thái agent…' : link === 'lost' ? 'Chưa nối được với backend nên văn phòng đang trống. Chạy npm run dev, nhân vật sẽ tự hiện ra.' : 'Chưa có agent nào.'}
         </p>
       )}
-      {DEMO && <p data-keep-clear className="office-status demo">Bản xem thử, dữ liệu mẫu</p>}
       <div data-keep-clear className={agent ? 'camera-controls beside-panel' : 'camera-controls'}>
         <button type="button" className="button icon" aria-label="Phóng to" onClick={() => camera.current?.zoom(0.75)}>+</button>
         <button type="button" className="button icon" aria-label="Thu nhỏ" onClick={() => camera.current?.zoom(1.33)}>−</button>

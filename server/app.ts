@@ -42,7 +42,7 @@ export function createApp(deps: { store: Store; runner: Runner; gateway: Gateway
   const viewers = new Set<(data: string) => void>()
 
   const snapshot = (): Snapshot =>
-    store.snapshot({ simulated: provider.simulated, provider: provider.name, model: provider.model }, options.dailyLimitUsd, options.enforceBudget, runner.workspaceDir)
+    store.snapshot({ provider: provider.name, model: provider.model, missingKey: options.missingKey ?? null, quotaResetAt: runner.quotaResetAt }, options.dailyLimitUsd, runner.workspaceDir)
 
   // Gộp các thay đổi sát nhau thành một lần gửi.
   let pending: NodeJS.Timeout | undefined
@@ -124,5 +124,5 @@ export function createApp(deps: { store: Store; runner: Runner; gateway: Gateway
 
   if (deps.webRoot && existsSync(deps.webRoot)) app.register(fastifyStatic, { root: deps.webRoot })
 
-  return { app, watching: () => viewers.size > 0 }
+  return { app }
 }

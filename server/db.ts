@@ -29,6 +29,7 @@ const tasksTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   title TEXT NOT NULL,
   detail TEXT NOT NULL,
   declared_group TEXT,
+  -- Không còn dùng, giữ lại để khỏi phải dựng lại bảng.
   demo INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'delegating', 'awaiting', 'done', 'failed', 'paused', 'rejected')),
   summary TEXT,

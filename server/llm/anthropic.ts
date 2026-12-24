@@ -32,7 +32,6 @@ const messagesOf = (request: ModelRequest): Anthropic.MessageParam[] => [
 
 export class AnthropicProvider implements ModelProvider {
   readonly name = 'Claude'
-  readonly simulated = false
   private readonly client: Anthropic
 
   constructor(apiKey: string, readonly model: string, private readonly effort: Effort, client?: Anthropic) {
@@ -99,7 +98,7 @@ function toProviderError(error: unknown): ProviderError {
   if (error instanceof Anthropic.AuthenticationError) return new ProviderError('API key không hợp lệ. Kiểm tra ANTHROPIC_API_KEY trong .env rồi khởi động lại backend.', no)
   if (error instanceof Anthropic.PermissionDeniedError) return new ProviderError('API key này không có quyền dùng model đã chọn.', no)
   if (error instanceof Anthropic.NotFoundError) return new ProviderError('Không tìm thấy model đã chọn. Kiểm tra AI_MODEL trong .env.', no)
-  if (error instanceof Anthropic.RateLimitError) return new ProviderError('Đang gọi Claude quá nhanh. Thử lại sau ít phút.', { maybeBilled: false, retryable: true })
+  if (error instanceof Anthropic.RateLimitError) return new ProviderError('Đang gọi Claude quá nhanh. Thử lại sau ít phút.', { maybeBilled: false, retryable: true, rateLimited: true })
   // APIConnectionError là lớp con của APIError nên phải xét trước.
   if (error instanceof Anthropic.APIConnectionError) return new ProviderError('Mất kết nối tới Claude. Kiểm tra mạng rồi thử lại.', { maybeBilled: true, retryable: false })
   if (error instanceof Anthropic.APIError) {

@@ -16,7 +16,6 @@ const CALL_COLUMNS = 'id, at, agent_id AS agentId, task_id AS taskId, provider, 
 export interface FullTask extends Task {
   detail: string
   declaredGroup: Group | null
-  demo: 0 | 1
   result: string | null
   steps: number
   /** Cuộc trao đổi dở dang với model, dạng JSON. */
@@ -26,7 +25,7 @@ export interface FullTask extends Task {
 }
 /** Bản gửi model được giữ lại để lần sửa và bản hoàn chỉnh dùng đúng số đã duyệt. */
 export interface StoredData { prompt: string; view: TaskData }
-const FULL_TASK_COLUMNS = `${TASK_COLUMNS}, detail, declared_group AS declaredGroup, demo, result, steps, session, data`
+const FULL_TASK_COLUMNS = `${TASK_COLUMNS}, detail, declared_group AS declaredGroup, result, steps, session, data`
 
 type TaskPatch = Partial<Pick<FullTask, 'status' | 'summary' | 'result' | 'error' | 'finishedAt' | 'steps' | 'session' | 'data'>>
 const PATCH_COLUMN: Record<keyof TaskPatch, string> = {
@@ -111,11 +110,11 @@ export class Store extends EventEmitter {
 
   // --- Công việc
 
-  createTask(input: { agentId: AgentId; title: string; detail: string; group: Group | null; demo?: boolean; parentId?: number }): number {
+  createTask(input: { agentId: AgentId; title: string; detail: string; group: Group | null; parentId?: number }): number {
     const now = this.now()
     const { lastInsertRowid } = this.db.prepare(`
-      INSERT INTO tasks (parent_id, agent_id, title, detail, declared_group, demo, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?)
-    `).run(input.parentId ?? null, input.agentId, input.title, input.detail, input.group, input.demo ? 1 : 0, now, now)
+      INSERT INTO tasks (parent_id, agent_id, title, detail, declared_group, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)
+    `).run(input.parentId ?? null, input.agentId, input.title, input.detail, input.group, now, now)
     this.changed()
     return Number(lastInsertRowid)
   }
@@ -127,7 +126,7 @@ export class Store extends EventEmitter {
   taskDetail(id: number): TaskDetail | undefined {
     const task = this.task(id)
     if (!task) return undefined
-    const { declaredGroup: _group, demo: _demo, session: _session, data, ...rest } = task
+    const { declaredGroup: _group, session: _session, data, ...rest } = task
     const parent = task.parentId === null ? undefined : this.task(task.parentId)
     return {
       ...rest,
@@ -313,7 +312,7 @@ export class Store extends EventEmitter {
     return this.db.prepare("UPDATE costs SET status = 'unknown' WHERE status = 'reserved'").run().changes as number
   }
 
-  costs(limitUsd: number, enforced: boolean): Costs {
+  costs(limitUsd: number): Costs {
     const now = this.now()
     const day = vnDay(now)
     const { spent, reserved } = this.spentOn(day)
@@ -324,7 +323,6 @@ export class Store extends EventEmitter {
       limitUsd,
       spentUsd: spent,
       reservedUsd: reserved,
-      enforced,
       week: Array.from({ length: 7 }, (_, index) => vnDay(now - (6 - index) * 86_400_000)).map((d) => ({ day: d, costUsd: byDay.get(d) ?? 0 })),
       byAgent: this.db.prepare(`
         SELECT a.id AS agentId, COUNT(c.id) AS calls, COALESCE(SUM(c.input_tokens), 0) AS inputTokens,
@@ -338,7 +336,7 @@ export class Store extends EventEmitter {
 
   // --- Ảnh chụp toàn bộ, gửi cho giao diện
 
-  snapshot(mode: Snapshot['mode'], limitUsd: number, enforced: boolean, workspace: string | null = null): Snapshot {
+  snapshot(mode: Snapshot['mode'], limitUsd: number, workspace: string | null = null): Snapshot {
     return {
       mode,
       workspace,
@@ -356,7 +354,7 @@ export class Store extends EventEmitter {
       reviews: this.reviews(),
       handoffs: this.handoffs(),
       recentLogs: this.logs({ limit: 40 }),
-      costs: this.costs(limitUsd, enforced),
+      costs: this.costs(limitUsd),
       doneToday: (this.db.prepare("SELECT COUNT(*) AS total FROM tasks WHERE status = 'done' AND finished_at >= ?").get(vnDayStart(this.now())) as { total: number }).total,
     }
   }
