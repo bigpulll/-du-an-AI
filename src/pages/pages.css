@@ -130,6 +130,8 @@ dialog > p { padding: 0 20px 20px; }
 dialog label { display: grid; gap: 6px; font-size: 15px; }
 dialog footer { display: flex; justify-content: flex-end; gap: 10px; }
 .task-detail section { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
+.task-detail .rows { margin: 0; padding: 0; border-top: 0; list-style: none; }
+.task-detail .rows li:last-child { border-bottom: 0; }
 .pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media (max-width: 1000px) {
