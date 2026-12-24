@@ -309,6 +309,23 @@ it('khởi động lại: việc dở dang thành lỗi, tiền đã giữ vẫn
   expect(store.task(id)?.status).toBe('awaiting')
 })
 
+it('tiền chỉ đang được giữ trước thì chờ lần gọi khác xong rồi gọi tiếp, không tạm dừng việc', async () => {
+  // Mỗi lần giữ 0,2 và thật tốn 0,04: hạn mức 0,3 chỉ cho gọi từng việc một, nhưng đủ tiền cho cả ba.
+  const { store, runner, provider } = setup({ dailyLimitUsd: 0.3 })
+  let most = 0
+  provider.answer = async () => {
+    const { spent, reserved } = store.spentOn(vnDay(NOON))
+    most = Math.max(most, spent + reserved)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    return reply()
+  }
+  const ids = (['sales', 'it', 'dev'] as const).map((agentId) => runner.assign(task('Viết báo cáo tuần', agentId)))
+  await runner.settled()
+  expect(ids.map((id) => store.task(id)?.status)).toEqual(['awaiting', 'awaiting', 'awaiting'])
+  expect(most).toBeLessThanOrEqual(0.3)
+  expect(store.costs(1, true).spentUsd).toBeCloseTo(0.12)
+})
+
 describe('cấu hình', () => {
   it('không có key thì giả lập và không áp hạn mức', () => {
     expect(readConfig({})).toMatchObject({ provider: 'mock', enforceBudget: false, dailyLimitUsd: 1 })
