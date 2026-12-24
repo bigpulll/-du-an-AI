@@ -183,12 +183,12 @@ describe('tài liệu của agent', () => {
     for (const id of ['marketing', 'dev', 'art'] as const) expect(toolsFor(id, files).map((tool) => tool.name)).toEqual(['read_document'])
   })
 
-  it('gọi sai công cụ thì báo lỗi cho model, không làm hỏng việc', () => {
+  it('gọi sai công cụ thì báo lỗi cho model, không làm hỏng việc', async () => {
     const files = new AgentFiles()
-    const run = (agentId: AgentId, name: string, input: unknown) => runTool(agentId, toolsFor(agentId, files), { id: '1', name, input }, files).result
-    expect(run('qa', 'simulate_economy', {})).toMatchObject({ failed: true, text: expect.stringContaining('không có công cụ') })
-    expect(run('design', 'simulate_economy', { days: 9999, startingGold: 0, players: [], items: [] })).toMatchObject({ failed: true, text: expect.stringContaining('days') })
-    expect(run('qa', 'read_document', { document: 'design/gdd-mau.md' })).toMatchObject({ failed: false, text: expect.stringContaining('Làng Đèn Lồng') })
+    const run = async (agentId: AgentId, name: string, input: unknown) => (await runTool(agentId, toolsFor(agentId, files), { id: '1', name, input }, files)).result
+    expect(await run('qa', 'simulate_economy', {})).toMatchObject({ failed: true, text: expect.stringContaining('không có công cụ') })
+    expect(await run('design', 'simulate_economy', { days: 9999, startingGold: 0, players: [], items: [] })).toMatchObject({ failed: true, text: expect.stringContaining('days') })
+    expect(await run('qa', 'read_document', { document: 'design/gdd-mau.md' })).toMatchObject({ failed: false, text: expect.stringContaining('Làng Đèn Lồng') })
   })
 })
 

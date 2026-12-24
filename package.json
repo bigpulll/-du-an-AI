@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n web,backend -c cyan,yellow vite \"tsx watch server/index.ts\"",
+    "dev": "concurrently -k -n web,backend -c cyan,yellow vite \"node --watch --import tsx server/index.ts\"",
     "build": "tsc --noEmit && vite build",
     "start": "npm run build && tsx server/index.ts",
     "test": "vitest run"
@@ -13,6 +13,8 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@fastify/static": "^11.0.0",
     "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "fastify": "^5.12.10",

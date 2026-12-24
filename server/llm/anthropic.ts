@@ -1,7 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema'
-import { z } from 'zod'
 import type { Effort } from '../config'
 import { type ModelProvider, type ModelReply, type ModelRequest, OUTPUTS, ProviderError, type ToolSpec } from './types'
 
@@ -14,7 +13,7 @@ const toTool = (tool: ToolSpec): Anthropic.Tool => ({
   name: tool.name,
   description: tool.description,
   strict: true,
-  input_schema: transformJSONSchema(z.toJSONSchema(tool.input)) as Anthropic.Tool.InputSchema,
+  input_schema: transformJSONSchema(tool.input) as Anthropic.Tool.InputSchema,
 })
 
 const messagesOf = (request: ModelRequest): Anthropic.MessageParam[] => [

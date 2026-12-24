@@ -30,11 +30,12 @@ export type PlanOutput = z.infer<typeof PlanOutput>
 export const OUTPUTS = { result: AgentOutput, plan: PlanOutput }
 export type OutputKind = keyof typeof OUTPUTS
 
-/** Công cụ chỉ đọc hoặc chỉ tính toán. Không công cụ nào được thay đổi dữ liệu hay gửi ra ngoài. */
+/** Mô tả công cụ gửi cho model, giống nhau với mọi nhà cung cấp. */
 export interface ToolSpec {
   name: string
   description: string
-  input: z.ZodType
+  /** Khuôn tham số dạng JSON Schema. */
+  input: Record<string, unknown>
 }
 
 export interface ToolCall { id: string; name: string; input: unknown }

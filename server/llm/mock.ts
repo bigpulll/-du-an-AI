@@ -1,6 +1,7 @@
 import type { Group } from '../../shared/types'
 import { classify } from '../policy'
 import type { EconomyInput } from '../economy'
+import { READ_TOOLS, WRITE_TOOLS } from '../mcp/names'
 import { type AgentOutput, type ModelProvider, type ModelReply, type ModelRequest, type PlanOutput, ProviderError, type ToolCall } from './types'
 
 const estimateTokens = (text: string) => Math.ceil(text.length / 3)
@@ -32,7 +33,7 @@ export class MockProvider implements ModelProvider {
     if (request.demo && this.fails()) {
       throw new ProviderError('Lỗi giả lập: không đọc được nguồn dữ liệu.', { maybeBilled: false, retryable: false })
     }
-    const text = calls.length ? '' : JSON.stringify(request.output === 'plan' ? planFor(titleOf(request)) : resultFor(request))
+    const text = calls.length ? '' : JSON.stringify(request.output === 'plan' ? planFor(request.prompt) : resultFor(request))
     return {
       model: this.model,
       inputTokens: estimateTokens(contentOf(request)),
@@ -48,8 +49,11 @@ const contentOf = (request: ModelRequest) => request.system + request.prompt + J
 const titleOf = (request: ModelRequest) => /^Việc: (.*)$/m.exec(request.prompt)?.[1] ?? 'việc được giao'
 
 /** Đọc một tài liệu rồi, nếu là việc cân bằng kinh tế, chạy mô phỏng thật với số liệu của GDD mẫu. */
-function toolCallsFor({ turns, tools, lastStep, prompt, system }: ModelRequest): ToolCall[] {
+function toolCallsFor(request: ModelRequest): ToolCall[] {
+  const { turns, tools, lastStep, prompt, system } = request
   if (lastStep || !tools.length) return []
+  // Duyệt xong rồi thì chỉ soạn bản cuối, không đụng tới file lần nữa.
+  if (wantsFile(prompt) && !prompt.includes('ĐÃ ĐƯỢC DUYỆT') && tools.some((tool) => tool.name === READ_TOOLS.list)) return fileCallsFor(request)
   const id = `gia-lap-${turns.length + 1}`
   const documents = [...system.matchAll(/^- (\S+\/\S+\.(?:md|txt))$/gm)].map((match) => match[1]!)
   const document = documents.find((name) => name.startsWith('design/')) ?? documents[0]
@@ -58,6 +62,65 @@ function toolCallsFor({ turns, tools, lastStep, prompt, system }: ModelRequest):
   if (document && (!turns.length || /thử lặp/i.test(prompt))) return [read]
   if (turns.length <= 1 && tools.some((tool) => tool.name === 'simulate_economy') && /kinh tế|cân bằng/i.test(prompt)) {
     return [{ id, name: 'simulate_economy', input: SAMPLE_ECONOMY }]
+  }
+  return []
+}
+
+const FILE_NAME = /[\p{L}\p{N}_.\\/-]+\.(?:md|txt|json|csv|ya?ml|xml|html|cs|js|ts|lua|py|shader|hlsl)(?![\p{L}\p{N}])/iu
+/** Tên việc và mô tả, không gồm ghi chú cũ hay kết quả của agent khác. */
+const assignment = (prompt: string) => {
+  const title = /^Việc: (.*)$/m.exec(prompt)?.[1] ?? ''
+  const detail = /^Việc: .*\n\nMô tả:\n([\s\S]*?)(?=\n\n(?:Ghi chú cũ của|Bản trước của|Bạn đã chia|Đề xuất trước của)|$)/.exec(prompt)?.[1] ?? ''
+  return `${title}\n${detail}`.normalize('NFC')
+}
+const fileNameIn = (text: string) => FILE_NAME.exec(text)?.[0].replace(/^(?:\.[\\/])?workspace[\\/]/i, '')
+const wantsFile = (prompt: string) => /file|tệp/i.test(assignment(prompt).split('\n')[0]!) || fileNameIn(assignment(prompt)) !== undefined
+
+const QUESTS = [
+  ['Chiếc đèn bị rách', 'Chú Bảy nhờ tìm 3 tờ giấy dó để vá đèn'], ['Tre già măng mọc', 'Chặt 5 cây tre cho xưởng đèn'],
+  ['Lá thư chưa gửi', 'Mang thư tới người gác đền'], ['Ánh sáng cuối làng', 'Thắp lại 4 cây đèn trên đường về'], ['Khách phương xa', 'Dẫn một vị khách đi thăm làng'],
+] as const
+
+/** Nội dung mẫu, có ghi rõ là mẫu. Số nhiệm vụ lấy theo tên việc. */
+function sampleFile(path: string, title: string): string {
+  const total = Math.min(20, Number(/(\d+)\s+nhiệm vụ/i.exec(title)?.[1] ?? QUESTS.length))
+  const items = /nhiệm vụ|quest/i.test(title)
+    ? Array.from({ length: total }, (_, index) => {
+      const [name, goal] = QUESTS[index % QUESTS.length]!
+      return { name: index < QUESTS.length ? name : `${name} (${Math.floor(index / QUESTS.length) + 1})`, goal }
+    })
+    : [{ name: 'Ý đầu tiên', goal: 'Nội dung mẫu' }, { name: 'Ý thứ hai', goal: 'Nội dung mẫu' }]
+  const note = 'Nội dung mẫu của chế độ giả lập, không phải do model viết.'
+  if (/\.json$/i.test(path)) return `${JSON.stringify({ note, task: title, status: 'bản nháp', items }, null, 2)}\n`
+  return `# ${title}\n\n${note}\nTrạng thái: bản nháp\n\n${items.map(({ name, goal }, index) => `${index + 1}. ${name}: ${goal}`).join('\n')}\n`
+}
+
+/**
+ * Việc có chữ "file" hoặc có tên file thì thao tác trên file thật trong workspace/, đúng tên được giao.
+ * File chưa có thì tạo với nội dung mẫu, đã có thì đọc rồi đề xuất ghi đè. Có thêm "xoá" thì đề xuất xoá. Có "thử chặn" thì cố đọc ra ngoài.
+ */
+function fileCallsFor(request: ModelRequest): ToolCall[] {
+  const { agentId, turns, tools } = request
+  const title = titleOf(request).normalize('NFC')
+  const id = (index = 0) => `gia-lap-${turns.length + 1}-${index}`
+  const path = (fileNameIn(assignment(request.prompt)) ?? `gia-lap/ghi-chu-${agentId}.md`).replaceAll('\\', '/').replace(/^\.\//, '')
+  const can = (name: string) => tools.some((tool) => tool.name === name)
+  const before = turns.at(-1)?.results[0]
+  if (/thử chặn/i.test(title)) {
+    const targets = ['../.env', '.env', 'C:\\Windows\\win.ini', '/etc/passwd', '.env::$DATA']
+    return turns.length ? [] : targets.map((target, index) => ({ id: id(index), name: READ_TOOLS.read, input: { path: target } }))
+  }
+  if (!turns.length) return [{ id: id(), name: READ_TOOLS.list, input: {} }]
+  if (turns.length === 1) {
+    if (before?.text.includes(`- ${path} (`)) return [{ id: id(), name: READ_TOOLS.read, input: { path } }]
+    if (can(WRITE_TOOLS.create)) return [{ id: id(), name: WRITE_TOOLS.create, input: { path, content: sampleFile(path, title) } }]
+  }
+  if (turns.length === 2 && before && !before.failed && !before.text.startsWith('Đã tạo') && can(WRITE_TOOLS.overwrite)) {
+    if (/xo[áa]|xóa/i.test(title)) return [{ id: id(), name: WRITE_TOOLS.remove, input: { path } }]
+    const reviewed = before.text.replace('bản nháp', 'đã xem lại').trimEnd()
+    // Thêm dòng vào JSON sẽ làm hỏng file.
+    const content = /\.json$/i.test(path) ? `${reviewed}\n\n` : `${reviewed}\n\nBổ sung từ việc: ${title}\n`
+    return [{ id: id(), name: WRITE_TOOLS.overwrite, input: { path, content } }]
   }
   return []
 }
@@ -75,7 +138,17 @@ const SAMPLE_ECONOMY: EconomyInput = {
   ],
 }
 
-const planFor = (title: string): PlanOutput => ({
+/** Mục tiêu là một file cụ thể thì giao cho đúng một agent, để năm agent không cùng ghi vào file đó. */
+function planFor(prompt: string): PlanOutput {
+  const text = assignment(prompt)
+  const title = text.split('\n')[0]!
+  const file = fileNameIn(text)
+  if (!file) return samplePlan(title)
+  const agentId = /test|bug|kiểm thử/i.test(text) ? 'qa' : /quảng cáo/i.test(text) ? 'marketing' : /prompt|texture|icon/i.test(text) ? 'art' : /\.(?:cs|js|ts|lua|py|shader|hlsl)$/i.test(file) ? 'dev' : 'design'
+  return { summary: `Giao một agent tạo file ${file}.`, tasks: [{ agentId, title, detail: `Việc mẫu của chế độ giả lập. Lưu kết quả vào file ${file}.` }] }
+}
+
+const samplePlan = (title: string): PlanOutput => ({
   summary: 'Chia mục tiêu thành 5 việc mẫu cho Game Design, QA, Marketing, Lập trình và Art.',
   tasks: [
     { agentId: 'design', title: `Soát GDD và cân bằng kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Đọc GDD, tìm chỗ mâu thuẫn và mô phỏng 30 ngày.' },
@@ -96,6 +169,8 @@ function resultFor(request: ModelRequest): AgentOutput {
   const children = [...prompt.matchAll(/^=== Việc \d+: (.*)\nNgười làm: (.*)\nTình trạng: (.*)$/gm)].map(([, name, agent, status]) => `- ${agent}: ${name}. ${status}`)
   // Kết quả mô phỏng kinh tế là số tính thật, phần còn lại là văn mẫu.
   const computed = turns.flatMap((turn) => turn.results).filter((result) => result.text.startsWith('Mô phỏng')).map((result) => result.text)
+  const fileSteps = turns.flatMap((turn) => turn.results).map((result) => result.text).filter((text) => /^(?:Đã tạo|Đã ghi nhận|Lỗi: )/.test(text))
+  const readOnly = wantsFile(prompt) && !children.length && !approved && !request.tools.some((tool) => tool.name === WRITE_TOOLS.create)
   return {
     summary: approved
       ? 'Đã hoàn thiện nội dung theo đúng phần được duyệt.'
@@ -104,11 +179,13 @@ function resultFor(request: ModelRequest): AgentOutput {
       : children.length ? `Đã tổng hợp ${children.length} việc từ các agent.` : 'Đã phân tích và soạn xong bản nháp.',
     result: [
       'Đây là câu trả lời mẫu của chế độ giả lập, không phải kết quả thật.',
+      ...(readOnly ? ['CHƯA tạo hay sửa file nào: agent này chỉ có quyền đọc. Hãy giao việc cho Lập trình, Marketing, Game Design, QA hoặc Art.'] : []),
       `Việc: ${title}`,
       ...(revision ? [`Đã sửa lần ${revision[1]} theo ghi chú:\n${revision[2]}`] : []),
       ...(oldNotes ? [`Đã tham khảo ${oldNotes} ghi chú cũ của Tổng giám đốc.`] : []),
       ...(children.length ? [`Các việc đã giao:\n${children.join('\n')}`] : []),
       ...computed,
+      ...(fileSteps.length ? [`Thao tác file, làm thật trong workspace/:\n${fileSteps.map((step) => `- ${step}`).join('\n')}`] : []),
       'Khi dùng model thật, phần này là phân tích, bản nháp hoặc đề xuất do model viết.',
     ].join('\n\n'),
     group,

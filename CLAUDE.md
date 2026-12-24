@@ -12,6 +12,16 @@ Web điều hành các AI agent của một công ty game. Người dùng web l�
 
 Mặc định agent **chỉ được đọc**: xem dữ liệu, phân tích, soạn nháp, đề xuất. Muốn ghi, sửa, xoá hoặc gửi ra ngoài thì phải được Tổng giám đốc giao rõ.
 
+Quyền ghi đã được giao, chỉ trong thư mục `workspace/`:
+
+| Việc | Ai | Điều kiện |
+| --- | --- | --- |
+| Liệt kê, đọc file | cả 9 agent | làm ngay |
+| Tạo file mới | Lập trình, Marketing, Game Design, QA, Art | làm ngay, ghi Nhật ký |
+| Ghi đè, xoá file | 5 agent trên được đề xuất | phải được đồng ý, thẻ duyệt hiện nội dung thay đổi |
+
+Không agent nào được chạy lệnh hệ thống, đọc `.env` hoặc đụng tới file ngoài `workspace/`.
+
 Những việc sau **luôn phải chờ duyệt**, kể cả khi agent đã được cấp quyền ghi:
 
 | Nhóm | Ví dụ |
@@ -42,10 +52,13 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 - Vite, React, TypeScript, React Three Fiber.
 - Backend Node.js (Fastify) và SQLite trong `server/`, kiểu dữ liệu dùng chung trong `shared/types.ts`. Giao diện nhận dữ liệu qua `src/lib/live.ts`, không tự giữ bản riêng.
 - SQLite dùng `node:sqlite` có sẵn trong Node.js. Không thêm thư viện cần biên dịch native: máy của Tổng giám đốc chạy Windows, không có Visual Studio.
+- `npm run dev` dùng `node --watch --import tsx`, không dùng `tsx watch`: trên Windows, `tsx watch` chạy dưới `concurrently` bị treo im lặng khi có thư viện import `node:process`, như MCP SDK (lỗi tsx #623).
 - Mọi lần gọi model đi qua `server/llm/gateway.ts`: giữ tiền trước, ghi token và chi phí, dừng khi có thể vượt hạn mức ngày. Không gọi SDK ở chỗ khác.
-- Vai trò và tài liệu của agent nằm trong `agents/<mã>/`. Marketing chỉ dùng tính năng có trong GDD, Lập trình chỉ đề xuất và không đọc hay sửa mã nguồn, Art chỉ viết mô tả và prompt. Công cụ của agent ở `server/tools.ts` chỉ được đọc hoặc tính toán.
+- Vai trò và tài liệu của agent nằm trong `agents/<mã>/`. Marketing chỉ dùng tính năng có trong GDD, Lập trình không đọc hay sửa mã nguồn của web này và không chạy code, Art chỉ viết mô tả và prompt.
+- Công cụ của agent khai báo ở `server/tools.ts`. Công cụ file đi qua MCP server `server/mcp/workspace-server.ts`, mọi đường dẫn đi qua `server/workspace.ts`. MCP server không được có công cụ ghi đè, xoá hay chạy lệnh: nó chỉ trả về đề xuất, backend áp dụng trong `Runner.decide` khi Tổng giám đốc đồng ý. Sửa phần chặn đường dẫn thì thêm trường hợp vào `server/workspace.test.ts`, tính cả kiểu đường dẫn Windows.
+- File trong `workspace/` là dữ liệu do agent viết: không import, không chạy, không phục vụ ra trình duyệt, không commit.
 - Mỗi việc tối đa `MAX_STEPS` lượt gọi model, mỗi lần làm lại được đếm lại từ đầu. Ghi chú duyệt cũ được gửi kèm việc mới của agent, nhưng không bao giờ được coi là sự cho phép. Chỉ PM giao được việc cho agent khác, tối đa `MAX_CHILDREN` việc.
-- `AI_PROVIDER` trong `.env` chọn nhà cung cấp: `mock` (mặc định), `gemini` hoặc `anthropic`. Có API key mà chưa chọn thì vẫn giả lập. Ngoài model, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định và cho agent soạn tiếp.
+- `AI_PROVIDER` trong `.env` chọn nhà cung cấp: `mock` (mặc định), `gemini` hoặc `anthropic`. Có API key mà chưa chọn thì vẫn giả lập. Ngoài model, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định, áp dụng thay đổi file nếu có, và cho agent soạn tiếp.
 - Backend chưa có đăng nhập nên chỉ nghe ở máy này. Không mở ra mạng khi chưa làm đăng nhập.
 - Màu trạng thái khai báo ở một nơi và dùng chung cho mọi trang, kể cả văn phòng 3D. Trạng thái luôn có chữ hoặc biểu tượng đi kèm, không chỉ dựa vào màu.
 - Trang nào cũng có đủ trạng thái trống, đang tải và lỗi, dùng tốt trên laptop và điện thoại.
