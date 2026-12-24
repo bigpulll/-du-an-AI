@@ -7,6 +7,7 @@ import { Gateway } from './llm/gateway'
 import { GeminiProvider } from './llm/gemini'
 import { MockProvider } from './llm/mock'
 import type { ModelProvider } from './llm/types'
+import { Dataset } from './insight/dataset'
 import { FileTools } from './mcp/client'
 import { AgentFiles } from './agents'
 import { Runner } from './runner'
@@ -27,13 +28,17 @@ async function main() {
 
   // Hai tệp riêng để dữ liệu và chi phí giả lập không lẫn với thật.
   const store = new Store(openDb(root(provider.simulated ? 'data/gia-lap.db' : 'data/cong-ty-ai.db')))
+  // Trước khi bật MCP server, để thư mục workspace/ luôn có sẵn.
+  const dataset = new Dataset(root('workspace/data'))
+  const copied = dataset.seed()
   const gateway = new Gateway(store, provider, {
     price: config.price,
     dailyLimitUsd: config.dailyLimitUsd,
     enforceBudget: config.enforceBudget,
+    mask: dataset.mask,
   })
   const fileTools = new FileTools(root('workspace'))
-  const runner = new Runner(store, gateway, config.maxOutputTokens, new AgentFiles(), fileTools)
+  const runner = new Runner(store, gateway, config.maxOutputTokens, new AgentFiles(), fileTools, dataset)
   const { app, watching } = createApp({ store, runner, gateway, webRoot: root('dist') })
 
   // Mở cổng trước: nếu một backend khác đang chạy thì dừng ở đây, không đụng vào việc của nó.
@@ -43,16 +48,19 @@ async function main() {
   void fileTools.tools().catch(() => {})
   if (config.demoActivity) seedDemo(store, runner)
   runner.resumePaused()
+  if (config.dailyDigest) runner.digest()
   runner.pump()
 
   const stopSimulator = config.demoActivity ? startSimulator(store, runner, watching) : () => {}
   const daily = setInterval(() => {
     runner.resumePaused()
+    if (config.dailyDigest) runner.digest()
     store.emit('change')
   }, 60_000)
 
   console.log(`Backend Công ty AI: http://localhost:${config.port}`)
   console.log(provider.simulated ? 'Chế độ giả lập, không gọi model thật.' : `Dùng ${provider.name} (${provider.model}), tối đa ${config.dailyLimitUsd} USD/ngày.`)
+  if (copied.length) console.log(`Đã chép ${copied.length} file dữ liệu giả vào workspace/data.`)
   console.log(`File của agent nằm ở: ${fileTools.dir}`)
   if (config.unusedKeys.length) console.log(`.env đã có API key. Muốn dùng model thật thì đặt AI_PROVIDER=${config.unusedKeys.join(' hoặc AI_PROVIDER=')}.`)
 

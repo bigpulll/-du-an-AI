@@ -62,6 +62,14 @@ export const CAST = {
     desk: { x: -11.3, z: -1.85, turn: 2 },
     look: { shirt: '#3fa7b5', skin: '#f2c8a8', hair: '#9a4f63', trousers: '#5a4636', style: 'cap' },
   },
+  liveops: {
+    desk: { x: -6.9, z: 3.1, turn: 1 },
+    look: { shirt: '#c25fa8', skin: '#e3ab82', hair: '#2a1d18', trousers: '#37424a', style: 'swept', accessory: 'headset' },
+  },
+  ua: {
+    desk: { x: -2.8, z: -6.4, turn: 0 },
+    look: { shirt: '#4f9f5b', skin: '#f0c4a2', hair: '#4a2c20', trousers: '#454055', style: 'short', accessory: 'glasses' },
+  },
 } satisfies Record<string, Cast>
 
 export type CastId = keyof typeof CAST
@@ -82,21 +90,24 @@ export const deskSeat = (id: CastId) => seatOf(CAST[id].desk, 0.7)
 
 /** Mỗi agent có một ghế họp riêng, nên bao nhiêu người họp cùng lúc cũng không trùng chỗ. */
 const MEETING: Placement[] = [
-  { x: 3.7, z: 3.25, turn: 2 },
-  { x: 2.5, z: 3.25, turn: 2 },
-  { x: 4.9, z: 3.25, turn: 2 },
-  { x: 1.4, z: 4.3, turn: 3 },
-  { x: 6, z: 4.3, turn: 1 },
-  { x: 3.12, z: 5.35, turn: 0 },
-  { x: 1.95, z: 5.35, turn: 0 },
-  { x: 5.45, z: 5.35, turn: 0 },
-  { x: 4.28, z: 5.35, turn: 0 },
+  { x: 3.12, z: 3.25, turn: 2 },
+  { x: 1.95, z: 3.25, turn: 2 },
+  { x: 4.28, z: 3.25, turn: 2 },
+  { x: 0.95, z: 4.3, turn: 3 },
+  { x: 6.45, z: 4.3, turn: 1 },
+  { x: 3.7, z: 5.35, turn: 0 },
+  { x: 1.36, z: 5.35, turn: 0 },
+  { x: 6.04, z: 5.35, turn: 0 },
+  { x: 4.87, z: 5.35, turn: 0 },
+  { x: 5.45, z: 3.25, turn: 2 },
+  { x: 2.53, z: 5.35, turn: 0 },
 ]
 export const meetingSeat = (id: CastId) => seatOf(MEETING[CAST_IDS.indexOf(id)], -0.06)
 
 /** Chỗ chờ trước bàn Tổng giám đốc, ai cũng quay mặt về bàn. */
 const VISITORS: [number, number][] = [
   [9.5, -4.6], [10.2, -3.6], [11.3, -3.6], [12.3, -3.6], [9.2, -3.4], [10.7, -2.5], [11.8, -2.5], [9.7, -2.4], [12.4, -1.75],
+  [8.3, -4.3], [8.5, -2.5],
 ]
 export function visitorSpot(id: CastId): Spot {
   const [x, z] = VISITORS[CAST_IDS.indexOf(id)]
@@ -115,4 +126,6 @@ export const CAFE_SPOTS: Spot[] = [
   { x: 8.75, z: 4.15, heading: Math.PI / 2 },
   { x: 10.6, z: 6.2, heading: -Math.PI / 2 },
   { x: 9.6, z: 3.4, heading: -Math.PI / 2 },
+  { x: 11.3, z: 2.3, heading: Math.PI },
+  { x: 13.5, z: 6.5, heading: Math.PI / 4 },
 ]

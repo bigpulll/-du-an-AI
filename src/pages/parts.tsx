@@ -1,5 +1,5 @@
 import { createContext, type ReactNode, useContext, useId, useRef, useState } from 'react'
-import { type AgentId, type Approval, AGENT_STATUS, type AgentStatus, DECISION, GROUP_LABEL, MAX_REVISIONS, type Snapshot, TASK_STATUS, type TaskStatus } from '../../shared/types'
+import { type AgentId, type Approval, AGENT_STATUS, type AgentStatus, FAKE_DATA_AGENTS, FAKE_DATA_LABEL, DECISION, GROUP_LABEL, MAX_REVISIONS, type Snapshot, TASK_STATUS, type TaskStatus } from '../../shared/types'
 import { api } from '../lib/api'
 import { elapsed } from '../lib/format'
 
@@ -14,6 +14,9 @@ export const AgentBadge = ({ status }: { status: AgentStatus }) => <Status of={A
 export const TaskBadge = ({ status }: { status: TaskStatus }) => <Status of={TASK_STATUS[status]} />
 
 export const agentName = (data: Snapshot, id: AgentId | null) => data.agents.find((agent) => agent.id === id)?.name ?? 'Hệ thống'
+
+/** Hiện ở mọi chỗ có số liệu hoặc kết quả dựa trên dữ liệu mẫu. */
+export const FakeTag = ({ agentId }: { agentId: AgentId }) => (FAKE_DATA_AGENTS.includes(agentId) ? <span className="fake">{FAKE_DATA_LABEL}</span> : null)
 
 export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>
 

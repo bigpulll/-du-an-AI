@@ -37,6 +37,8 @@ const tasksTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   steps INTEGER NOT NULL DEFAULT 0,
   -- Cuộc trao đổi dở dang với model, dạng JSON, để việc tạm dừng vì hết ngân sách chạy tiếp được.
   session TEXT,
+  -- Số liệu đã tính cho việc này, dạng JSON.
+  data TEXT,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   finished_at INTEGER
@@ -112,7 +114,20 @@ CREATE TABLE IF NOT EXISTS created_files (
   PRIMARY KEY (task_id, path)
 );
 CREATE INDEX IF NOT EXISTS file_changes_by_task ON file_changes(task_id, approval_id);
-PRAGMA user_version = 3;
+-- Mỗi ticket chỉ được chuyển cho người thật một lần. handled_at trống khi còn chờ.
+CREATE TABLE IF NOT EXISTS handoffs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id TEXT NOT NULL UNIQUE,
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  reason TEXT NOT NULL,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  handled_at INTEGER
+);
+-- Ngày dữ liệu đã có bản tóm tắt phản hồi.
+CREATE TABLE IF NOT EXISTS digests (day TEXT PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id));
+PRAGMA user_version = 4;
 `
 
 export function openDb(path: string): Db {
@@ -126,6 +141,8 @@ export function openDb(path: string): Db {
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
   if (version === 1) transaction(db, () => migrateTasks(db))
   if (version === 1 || version === 2) transaction(db, () => migrateApprovals(db))
+  // Bản 1 vừa được dựng lại bảng nên đã có cột này.
+  if (version === 2 || version === 3) transaction(db, () => db.exec('ALTER TABLE tasks ADD COLUMN data TEXT; PRAGMA user_version = 4;'))
   db.exec(SCHEMA)
   db.exec('PRAGMA foreign_keys = ON')
   return db

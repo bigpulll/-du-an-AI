@@ -195,9 +195,9 @@ describe('qua MCP server thật', () => {
     expect((await tools.tools()).map((tool) => tool.name)).toEqual([...READ, ...WRITE])
   })
 
-  it('5 agent được tạo file, 4 agent còn lại chỉ đọc', async () => {
+  it('5 agent được tạo file, 6 agent còn lại chỉ đọc', async () => {
     for (const id of ['dev', 'marketing', 'design', 'qa', 'art'] as const) expect(await names(id), id).toEqual([...READ, ...WRITE])
-    for (const id of ['pm', 'sales', 'support', 'it'] as const) expect(await names(id), id).toEqual(READ)
+    for (const id of ['pm', 'sales', 'support', 'it', 'liveops', 'ua'] as const) expect(await names(id), id).toEqual(READ)
     expect((await run('sales', 'workspace_create_file', { path: 'x.md', content: 'x' })).result).toMatchObject({ failed: true, text: expect.stringContaining('không có công cụ') })
     expect(existsSync(path('x.md'))).toBe(false)
   })

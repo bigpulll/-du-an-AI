@@ -255,7 +255,7 @@ it('dữ liệu bản cũ được giữ nguyên khi nâng cấp', () => {
   expect(store.taskDetail(7)).toMatchObject({ title: 'Việc cũ', status: 'awaiting', steps: 0, parent: null, approvals: [{ id: 3 }] })
   expect(store.decideApproval(3, 'revised', 'Viết lại')).toBe(true)
   expect(store.db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
-  expect(store.agents()).toHaveLength(9)
+  expect(store.agents()).toHaveLength(11)
   expect(store.agents().find((agent) => agent.id === 'it')?.role).toContain('nhật ký hệ thống')
   const parentId = store.createTask({ agentId: 'pm', title: 'Mới', detail: '', group: null })
   expect(parentId).toBe(8)

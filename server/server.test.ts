@@ -227,7 +227,7 @@ describe('phê duyệt', () => {
     runner.decide(store.approvalsOf(id).at(-1)!.id, 'approved', null)
     expect(store.task(id)?.status).toBe('done')
     expect(store.reviews().find((row) => row.agentId === 'sales')).toEqual({ agentId: 'sales', approved: 1, revised: 2, rejected: 0 })
-    expect(store.reviews()).toHaveLength(9)
+    expect(store.reviews()).toHaveLength(11)
   })
 
   it('sửa việc nhạy cảm thì vẫn phải xin duyệt lại đúng nhóm', async () => {

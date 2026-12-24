@@ -70,7 +70,7 @@ const FILE_NAME = /[\p{L}\p{N}_.\\/-]+\.(?:md|txt|json|csv|ya?ml|xml|html|cs|js|
 /** Tên việc và mô tả, không gồm ghi chú cũ hay kết quả của agent khác. */
 const assignment = (prompt: string) => {
   const title = /^Việc: (.*)$/m.exec(prompt)?.[1] ?? ''
-  const detail = /^Việc: .*\n\nMô tả:\n([\s\S]*?)(?=\n\n(?:Ghi chú cũ của|Bản trước của|Bạn đã chia|Đề xuất trước của)|$)/.exec(prompt)?.[1] ?? ''
+  const detail = /^Việc: .*\n\nMô tả:\n([\s\S]*?)(?=\n\n(?:Ghi chú cũ của|Bản trước của|Bạn đã chia|Đề xuất trước của|=== SỐ LIỆU)|$)/.exec(prompt)?.[1] ?? ''
   return `${title}\n${detail}`.normalize('NFC')
 }
 const fileNameIn = (text: string) => FILE_NAME.exec(text)?.[0].replace(/^(?:\.[\\/])?workspace[\\/]/i, '')
@@ -148,7 +148,15 @@ function planFor(prompt: string): PlanOutput {
   return { summary: `Giao một agent tạo file ${file}.`, tasks: [{ agentId, title, detail: `Việc mẫu của chế độ giả lập. Lưu kết quả vào file ${file}.` }] }
 }
 
-const samplePlan = (title: string): PlanOutput => ({
+/** Mục tiêu nhắc tới người chơi hoặc số liệu thì giao cho ba agent làm việc trên dữ liệu giả. */
+const samplePlan = (title: string): PlanOutput => (/ticket|phản hồi|retention|gian lận|roas|cpi|chiến dịch|người chơi/i.test(title) ? {
+  summary: 'Chia mục tiêu thành 3 việc mẫu cho Support, Live Ops và UA.',
+  tasks: [
+    { agentId: 'support', title: `Tóm tắt phản hồi của người chơi cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập.' },
+    { agentId: 'liveops', title: `Kiểm tra retention, gian lận và kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập.' },
+    { agentId: 'ua', title: `Phân tích ROAS và CPI cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Chỉ đề xuất bật, tắt chiến dịch.' },
+  ],
+} : {
   summary: 'Chia mục tiêu thành 5 việc mẫu cho Game Design, QA, Marketing, Lập trình và Art.',
   tasks: [
     { agentId: 'design', title: `Soát GDD và cân bằng kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Đọc GDD, tìm chỗ mâu thuẫn và mô phỏng 30 ngày.' },
@@ -159,11 +167,31 @@ const samplePlan = (title: string): PlanOutput => ({
   ],
 })
 
+/** Phần văn mẫu dựa trên số liệu thật sự do mã tính, để thử được cả luồng mà không gọi model. */
+function insightFor({ agentId, prompt }: ModelRequest): string[] {
+  const findings = /^Nhận định của mã:\n((?:- .*\n?)+)/m.exec(prompt)?.[1]?.trim()
+  if (!findings) return []
+  const parts = [`Diễn giải số liệu do mã tính (dữ liệu giả):\n${findings}`]
+  if (agentId === 'support') {
+    const tickets = [...prompt.matchAll(/^\{"ma":.*\}$/gm)].map(([line]) => JSON.parse(line) as { ma: string; tieu_de?: string; nguoi_that: string[] })
+    const handed = tickets.filter((ticket) => ticket.nguoi_that.length)
+    parts.push(
+      `Bản nháp trả lời:\n${tickets.filter((ticket) => !ticket.nguoi_that.length).map(({ ma, tieu_de }) => `- ${ma}, ${tieu_de}: Chào bạn, cảm ơn bạn đã nhắn. (Câu trả lời mẫu.)`).join('\n')}`,
+      `Đã chuyển người thật, không tự trả lời: ${handed.map(({ ma }) => ma).join(', ')}.`,
+    )
+  }
+  if (agentId === 'liveops') parts.push('Gợi ý cấu hình sự kiện (mẫu): giảm vàng phát ra của mục "Sự kiện", thêm món tiêu vàng trong sự kiện, xem lại phần mở đầu của bản mới.')
+  if (agentId === 'ua') parts.push('Các đề xuất bật, tắt ở trên cần người phụ trách tự thực hiện sau khi được duyệt.')
+  // Tên việc có "thử số lạ" thì tự bịa một số, để xem web đánh dấu.
+  if (/thử số lạ/i.test(prompt)) parts.push('Dự báo tháng sau đạt 87,65%.')
+  return parts
+}
+
 function resultFor(request: ModelRequest): AgentOutput {
   const { agentId, prompt, turns } = request
   const title = titleOf(request)
   const approved = prompt.includes('ĐÃ ĐƯỢC DUYỆT')
-  const group = approved ? 'none' : classify(title, agentId)
+  const group = approved ? 'none' : agentId === 'ua' ? 'ads' : classify(title, agentId)
   const revision = /^TỔNG GIÁM ĐỐC YÊU CẦU SỬA, lần (\d+):\n([\s\S]*?)\n\n/m.exec(prompt)
   const oldNotes = prompt.match(/^- (?:Đồng ý|Yêu cầu sửa|Từ chối), việc "/gm)?.length ?? 0
   const children = [...prompt.matchAll(/^=== Việc \d+: (.*)\nNgười làm: (.*)\nTình trạng: (.*)$/gm)].map(([, name, agent, status]) => `- ${agent}: ${name}. ${status}`)
@@ -185,6 +213,7 @@ function resultFor(request: ModelRequest): AgentOutput {
       ...(oldNotes ? [`Đã tham khảo ${oldNotes} ghi chú cũ của Tổng giám đốc.`] : []),
       ...(children.length ? [`Các việc đã giao:\n${children.join('\n')}`] : []),
       ...computed,
+      ...insightFor(request),
       ...(fileSteps.length ? [`Thao tác file, làm thật trong workspace/:\n${fileSteps.map((step) => `- ${step}`).join('\n')}`] : []),
       'Khi dùng model thật, phần này là phân tích, bản nháp hoặc đề xuất do model viết.',
     ].join('\n\n'),

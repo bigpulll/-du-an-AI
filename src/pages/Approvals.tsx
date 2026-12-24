@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { type Approval, DECISION, type Decision, type ReviewStats, type TaskDetail } from '../../shared/types'
+import { type Approval, DECISION, type Decision, type Handoff, type ReviewStats, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { count, time } from '../lib/format'
 import { CreatedFiles, FileChanges } from './FileChanges'
-import { agentName, approvalMeta, Empty, type PageProps, ReviewForm, TaskLink } from './parts'
+import { agentName, approvalMeta, Empty, FakeTag, type PageProps, ReviewForm, TaskLink, useAction } from './parts'
+import { TaskNumbers } from './TaskNumbers'
 
 export function ApprovalFacts({ approval }: { approval: Approval }) {
   return (
@@ -40,6 +41,7 @@ function Result({ taskId, approvalId, workspace }: { taskId: number; approvalId:
     <div>
       <p className={long && !open ? 'pre draft closed' : 'pre draft'}>{text}</p>
       {long && <button type="button" className="link more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem toàn bộ kết quả'}</button>}
+      <TaskNumbers data={task.data} />
       <CreatedFiles files={task.createdFiles} workspace={workspace} />
       <FileChanges changes={task.fileChanges.filter((change) => change.approvalId === approvalId)} />
     </div>
@@ -50,11 +52,37 @@ function Request({ approval, data, now }: PageProps & { approval: Approval }) {
   return (
     <li className="request">
       <h2><TaskLink id={approval.taskId}>{approval.action}</TaskLink></h2>
-      <small>{approvalMeta(data, approval, now)}</small>
+      <small>{approvalMeta(data, approval, now)} <FakeTag agentId={approval.agentId} /></small>
       {approval.group !== 'none' && <ApprovalFacts approval={approval} />}
       <Result taskId={approval.taskId} approvalId={approval.id} workspace={data.workspace} />
       <ReviewForm approval={approval} />
     </li>
+  )
+}
+
+function HandoffItem({ handoff, now }: { handoff: Handoff; now: number }) {
+  const { busy, error, run } = useAction()
+  return (
+    <li>
+      <div className="grow">
+        <h3>{handoff.ticketId}: {handoff.title}</h3>
+        <small>{handoff.reason}, <TaskLink id={handoff.taskId}>chuyển lúc {time(handoff.createdAt, now)}</TaskLink></small>
+        <p className="pre">{handoff.body}</p>
+        {error && <p className="form-error" role="alert">{error}</p>}
+      </div>
+      <button type="button" className="button" disabled={busy} aria-label={`Đã xử lý ${handoff.ticketId}`} onClick={() => void run(() => api.handled(handoff.id))}>Đã xử lý</button>
+    </li>
+  )
+}
+
+function Handoffs({ data, now }: PageProps) {
+  if (!data.handoffs.length) return null
+  return (
+    <details className="handoffs">
+      <summary><b>Cần người xử lý: {data.handoffs.length} ticket</b> <FakeTag agentId="support" /></summary>
+      <p className="hint-text">Ticket có lỗi nghiêm trọng, liên quan hoàn tiền hoặc có dấu hiệu ra lệnh cho AI. Support không tự giải quyết. Tra mã ticket trong workspace/data/ticket.json để xem thông tin đã ẩn. "Đã xử lý" chỉ đánh dấu trên web này.</p>
+      <ul className="rows">{data.handoffs.map((handoff) => <HandoffItem key={handoff.id} handoff={handoff} now={now} />)}</ul>
+    </details>
   )
 }
 
@@ -95,6 +123,7 @@ export function Approvals({ data, now }: PageProps) {
     <>
       <h1>Chờ duyệt</h1>
       <p className="lead">Mọi kết quả của agent đều chờ bạn ở đây. Việc về tiền, quảng cáo, tài khoản hoặc phát hành được đồng ý thì agent soạn tiếp bản hoàn chỉnh. Kết quả có kèm thay đổi file thì file chỉ bị ghi đè hoặc xoá sau khi bạn đồng ý. Web chưa nối với dịch vụ nào bên ngoài.</p>
+      <Handoffs data={data} now={now} />
       {!pending.length && <Empty>Không có kết quả nào đang chờ bạn.</Empty>}
       <ul className="requests">{pending.map((approval) => <Request key={approval.id} approval={approval} data={data} now={now} />)}</ul>
       <Rates data={data} />

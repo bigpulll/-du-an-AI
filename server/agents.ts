@@ -24,14 +24,16 @@ export interface AgentProfile {
 
 export const AGENTS: AgentProfile[] = [
   { id: 'dev', name: 'Lập trình', writes: true, role: 'Viết code mẫu, gợi ý tối ưu shader, phân tích lỗi, đề xuất tính năng. Chưa chạy được code', files: { reads: ['dev', 'design'], words: 1200, format: 'Riêng code viết theo ngôn ngữ lập trình, giữ thụt dòng, đặt giữa hai dòng "--- code" và "--- hết code".' } },
-  { id: 'marketing', name: 'Marketing', writes: true, role: 'Viết biến thể quảng cáo Việt, Anh, Trung theo GDD, phân tích chiến dịch và đề xuất ngân sách', files: { reads: ['marketing', 'design'], words: 1200, format: 'Riêng các bản quảng cáo viết bằng đúng ngôn ngữ của bản đó.' } },
+  { id: 'marketing', name: 'Marketing', writes: true, role: 'Viết biến thể quảng cáo Việt, Anh, Trung theo GDD, soạn nội dung sự kiện', files: { reads: ['marketing', 'design'], words: 1200, format: 'Riêng các bản quảng cáo viết bằng đúng ngôn ngữ của bản đó.' } },
   { id: 'sales', name: 'Kinh doanh', role: 'Phân tích doanh thu, giá bán và cơ hội hợp tác' },
-  { id: 'support', name: 'CSKH', role: 'Tổng hợp góp ý, soạn câu trả lời cho người chơi' },
+  { id: 'support', name: 'Support', role: 'Soạn câu trả lời ticket theo tài liệu game, phân loại mức độ, chuyển lỗi nghiêm trọng và hoàn tiền cho người thật, tóm tắt phản hồi', files: { reads: ['support', 'design'], words: 1500 } },
   { id: 'it', name: 'IT', role: 'Đọc nhật ký hệ thống, tìm nguyên nhân sự cố, đề xuất cách xử lý' },
   { id: 'pm', name: 'PM', role: 'Chia mục tiêu thành việc nhỏ, giao đúng agent, tổng hợp báo cáo', files: { reads: ['pm', 'design'], words: 700 } },
   { id: 'design', name: 'Game Design', writes: true, role: 'Viết hội thoại NPC và nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game', files: { reads: ['design'], words: 1200 } },
   { id: 'qa', name: 'QA', writes: true, role: 'Viết test case từ GDD và báo cáo bug, chưa chạy game', files: { reads: ['qa', 'design'], words: 1200 } },
   { id: 'art', name: 'Art', writes: true, role: 'Viết mô tả phong cách và prompt tạo asset 2D, texture nháp. Chưa tạo ảnh', files: { reads: ['art', 'design'], words: 1200, format: 'Riêng prompt tạo ảnh viết bằng tiếng Anh.' } },
+  { id: 'liveops', name: 'Live Ops', role: 'Theo dõi retention, dấu hiệu gian lận, bất thường kinh tế game, gợi ý cấu hình sự kiện', files: { reads: ['liveops', 'design'], words: 900 } },
+  { id: 'ua', name: 'UA', role: 'Phân tích ROAS, CPI của chiến dịch quảng cáo. Chỉ đề xuất bật, tắt', files: { reads: ['ua'], words: 700 } },
 ]
 
 export const profileOf = (id: AgentId) => AGENTS.find((agent) => agent.id === id)!

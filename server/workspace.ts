@@ -47,6 +47,12 @@ export function splitPath(path: string): string[] {
   return parts
 }
 
+/**
+ * Dữ liệu người chơi. Agent chỉ được nhận bản đã ẩn thông tin và đã tính xong từ server/insight/,
+ * nên công cụ file không thấy thư mục này. Windows không phân biệt chữ hoa.
+ */
+const isPrivate = ([first]: string[]) => first?.toLowerCase() === 'data'
+
 const allowed = (name: string) => {
   try {
     return splitPath(name).length === 1
@@ -95,7 +101,7 @@ export class Workspace {
       for (const name of readdirSync(folder).sort()) {
         if (++seen > MAX_ENTRIES) return
         // Thứ không đọc được thì cũng không hiện ra.
-        if (!allowed(name)) continue
+        if (!allowed(name) || isPrivate([...prefix, name])) continue
         const entry = lstat(join(folder, name))
         if (entry?.isDirectory()) walk(join(folder, name), [...prefix, name])
         else if (entry?.isFile() && entry.nlink <= 1) found.push({ path: [...prefix, name].join('/'), bytes: entry.size })
@@ -185,6 +191,7 @@ export class Workspace {
 
   /** Đi từng cấp, gặp liên kết là dừng. Với Node.js, junction của Windows cũng là liên kết tượng trưng. */
   private locate(parts: string[]): { full: string; stat: Stats | undefined } {
+    if (isPrivate(parts)) throw new WorkspaceError('Đường dẫn bị chặn: data/ chứa dữ liệu người chơi, agent chỉ được nhận số liệu do web tính sẵn.')
     let full = this.root
     let stat: Stats | undefined = lstatSync(full)
     for (const part of parts) {

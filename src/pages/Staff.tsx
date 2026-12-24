@@ -1,5 +1,5 @@
 import { usd } from '../lib/format'
-import { AgentBadge, type PageProps, TaskLink } from './parts'
+import { AgentBadge, FakeTag, type PageProps, TaskLink } from './parts'
 
 export function Staff({ data }: PageProps) {
   return (
@@ -12,6 +12,7 @@ export function Staff({ data }: PageProps) {
           <li key={agent.id}>
             <div className="staff-name"><h2>{agent.name}</h2><AgentBadge status={agent.status} /></div>
             <p>{agent.role}</p>
+            <FakeTag agentId={agent.id} />
             <dl>
               <div><dt>Công việc</dt><dd>{agent.currentTaskId ? <TaskLink id={agent.currentTaskId}>{agent.currentTask}</TaskLink> : 'Chưa có việc'}</dd></div>
               <div><dt>Quyền</dt><dd>{agent.permission}</dd></div>

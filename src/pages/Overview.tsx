@@ -1,7 +1,7 @@
 import { useContext } from 'react'
 import { count, time, usd } from '../lib/format'
 import { href } from '../lib/route'
-import { agentName, approvalMeta, Empty, OpenTask, type PageProps, RetryButton, Status, TaskLink } from './parts'
+import { agentName, approvalMeta, Empty, FakeTag, OpenTask, type PageProps, RetryButton, Status, TaskLink } from './parts'
 import { TASK_STATUS } from '../../shared/types'
 
 export function Overview({ data, now }: PageProps) {
@@ -24,8 +24,14 @@ export function Overview({ data, now }: PageProps) {
       <div className="split">
         <section>
           <h2>Cần bạn xử lý</h2>
-          {!pending.length && !stuck.length && <Empty>Không có việc nào đang chờ bạn.</Empty>}
+          {!pending.length && !stuck.length && !data.handoffs.length && <Empty>Không có việc nào đang chờ bạn.</Empty>}
           <ul className="rows">
+            {data.handoffs.length > 0 && (
+              <li>
+                <div className="grow">{data.handoffs.length} ticket cần người thật xử lý <FakeTag agentId="support" /><small>Lỗi nghiêm trọng, hoàn tiền hoặc có dấu hiệu ra lệnh cho AI</small></div>
+                <div className="decide"><a className="button as-link" href={href('cho-duyet')}>Xem ticket</a></div>
+              </li>
+            )}
             {pending.map((approval) => (
               <li key={`a${approval.id}`}>
                 <div className="grow"><TaskLink id={approval.taskId}>{approval.action}</TaskLink><small>{approvalMeta(data, approval, now)}</small></div>

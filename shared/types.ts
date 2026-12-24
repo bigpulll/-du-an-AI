@@ -1,7 +1,10 @@
 /** Kiểu dữ liệu và nhãn dùng chung cho backend và giao diện. */
 
-export const AGENT_IDS = ['dev', 'marketing', 'sales', 'support', 'it', 'pm', 'design', 'qa', 'art'] as const
+export const AGENT_IDS = ['dev', 'marketing', 'sales', 'support', 'it', 'pm', 'design', 'qa', 'art', 'liveops', 'ua'] as const
 export type AgentId = (typeof AGENT_IDS)[number]
+/** Các agent làm việc trên số liệu trong workspace/data. Hiện toàn bộ là dữ liệu giả, giao diện phải ghi rõ. */
+export const FAKE_DATA_AGENTS: readonly AgentId[] = ['support', 'liveops', 'ua']
+export const FAKE_DATA_LABEL = 'Dữ liệu giả'
 export type AgentStatus = 'working' | 'idle' | 'meeting' | 'waiting' | 'error'
 export type TaskStatus = 'queued' | 'running' | 'delegating' | 'awaiting' | 'done' | 'failed' | 'paused' | 'rejected'
 
@@ -96,10 +99,33 @@ export interface TaskDetail extends Task {
   parent: Pick<Task, 'id' | 'title'> | null
   children: Task[]
   approvals: Approval[]
+  /** Số liệu do mã tính cho việc này, đã ẩn thông tin cá nhân. */
+  data: TaskData | null
   /** Đề xuất ghi đè, xoá file đi kèm từng lần xin duyệt. */
   fileChanges: FileChange[]
   /** File việc này đã tạo, đường dẫn trong workspace/. */
   createdFiles: string[]
+}
+
+export interface DataTable { title: string; columns: string[]; rows: string[][] }
+export interface TaskData {
+  /** Ngày mới nhất có trong dữ liệu, YYYY-MM-DD. */
+  asOf: string
+  findings: string[]
+  tables: DataTable[]
+  /** Các số model viết ra mà không có trong số liệu hay tài liệu nó được đọc. */
+  unmatched: string[]
+}
+
+/** Ticket phải do người thật xử lý. Tên, email, số điện thoại và mã giao dịch đã được ẩn. */
+export interface Handoff {
+  id: number
+  ticketId: string
+  taskId: number
+  reason: string
+  title: string
+  body: string
+  createdAt: number
 }
 
 /** Một thay đổi file trong workspace/. Chỉ được áp dụng khi lần xin duyệt đi kèm được đồng ý. */
@@ -192,6 +218,8 @@ export interface Snapshot {
   approvals: Approval[]
   /** Mọi quyết định từ trước tới nay, đủ cả agent chưa có quyết định nào. */
   reviews: ReviewStats[]
+  /** Ticket đang chờ người thật, cũ nhất trước. */
+  handoffs: Handoff[]
   recentLogs: LogEntry[]
   costs: Costs
   doneToday: number
