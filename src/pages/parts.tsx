@@ -90,11 +90,11 @@ export function ReviewForm({ approval }: { approval: Approval }) {
 export const approvalMeta = (data: Snapshot, approval: Approval, now: number) =>
   `${agentName(data, approval.agentId)}, ${approval.group === 'none' ? '' : `nhóm ${GROUP_LABEL[approval.group].toLowerCase()}, `}${approval.revisions ? `bản sửa lần ${approval.revisions}, ` : ''}chờ ${elapsed(approval.createdAt, now)}`
 
-export function BudgetMeter({ costs, simulated }: { costs: Snapshot['costs']; simulated: boolean }) {
+export function BudgetMeter({ costs }: { costs: Snapshot['costs'] }) {
   const share = Math.min(1, costs.spentUsd / costs.limitUsd)
   const held = Math.min(1 - share, costs.reservedUsd / costs.limitUsd)
   return (
-    <div className={share >= 0.8 ? 'meter high' : 'meter'} role="img" aria-label={`Đã dùng ${Math.round(share * 100)}% hạn mức${simulated ? ', tiền giả lập' : ''}`}>
+    <div className={share >= 0.8 ? 'meter high' : 'meter'} role="img" aria-label={`Đã dùng ${Math.round(share * 100)}% hạn mức`}>
       <i style={{ width: `${share * 100}%` }} />
       <i className="held" style={{ width: `${held * 100}%` }} />
     </div>

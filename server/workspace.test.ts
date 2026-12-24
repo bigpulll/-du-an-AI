@@ -7,7 +7,7 @@ import type { AgentId } from '../shared/types'
 import { AgentFiles } from './agents'
 import { openDb } from './db'
 import { Gateway } from './llm/gateway'
-import { MockProvider } from './llm/mock'
+import { MockProvider } from './testing/mock'
 import type { ModelProvider, ModelReply, ModelRequest, ToolCall } from './llm/types'
 import { FileTools } from './mcp/client'
 import { Runner } from './runner'
@@ -245,9 +245,9 @@ describe('chờ duyệt thay đổi file', () => {
   function setup(answers: ModelReply[]) {
     writeFileSync(path('ghi-chu/a.md'), 'cũ')
     const requests: ModelRequest[] = []
-    const provider: ModelProvider = { name: 'Thử', model: 'm', simulated: false, maxInputTokens: () => 1, call: async (request) => { requests.push(request); return answers.shift()! } }
+    const provider: ModelProvider = { name: 'Thử', model: 'm', maxInputTokens: () => 1, call: async (request) => { requests.push(request); return answers.shift()! } }
     const store = new Store(openDb(':memory:'))
-    const runner = new Runner(store, new Gateway(store, provider, { price: { input: 1, output: 1 }, dailyLimitUsd: 100, enforceBudget: true }), 100, undefined, tools)
+    const runner = new Runner(store, new Gateway(store, provider, { price: { input: 1, output: 1 }, dailyLimitUsd: 100 }), 100, undefined, tools)
     const latest = (id: number) => store.approvalsOf(id).at(-1)!
     return { store, runner, requests, latest, current: () => readFileSync(path('ghi-chu/a.md'), 'utf8') }
   }
@@ -319,13 +319,13 @@ describe('chờ duyệt thay đổi file', () => {
     expect(latest(id).fileChanges).toBe(0)
   })
 
-  describe('giả lập với tên file được giao', () => {
+  describe('model giả với tên file được giao', () => {
     const TITLE = 'Lưu 5 nhiệm vụ phụ vào file quests.md'
     async function give(agentId: AgentId, title: string, detail = '') {
       const own = project()
       const ownTools = new FileTools(own.dir)
       const store = new Store(openDb(':memory:'))
-      const runner = new Runner(store, new Gateway(store, new MockProvider(() => 0), { price: { input: 1, output: 1 }, dailyLimitUsd: 1, enforceBudget: false }), 6000, undefined, ownTools)
+      const runner = new Runner(store, new Gateway(store, new MockProvider(), { price: { input: 1, output: 1 }, dailyLimitUsd: 100 }), 6000, undefined, ownTools)
       const id = runner.assign({ agentId, title, detail, group: null })
       await runner.settled()
       await ownTools.close()
@@ -366,10 +366,10 @@ describe('chờ duyệt thay đổi file', () => {
     })
   })
 
-  it('giả lập: tạo file, lần sau đề xuất ghi đè, rồi đề xuất xoá', async () => {
+  it('model giả: tạo file, lần sau đề xuất ghi đè, rồi đề xuất xoá', async () => {
     const store = new Store(openDb(':memory:'))
-    const runner = new Runner(store, new Gateway(store, new MockProvider(() => 0), { price: { input: 1, output: 1 }, dailyLimitUsd: 1, enforceBudget: false }), 6000, undefined, tools)
-    const target = path('gia-lap/ghi-chu-qa.md')
+    const runner = new Runner(store, new Gateway(store, new MockProvider(), { price: { input: 1, output: 1 }, dailyLimitUsd: 100 }), 6000, undefined, tools)
+    const target = path('model-gia/ghi-chu-qa.md')
     const run = async (title: string) => {
       const id = runner.assign({ agentId: 'qa', title, detail: '', group: null })
       await runner.settled()

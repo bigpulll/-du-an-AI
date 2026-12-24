@@ -205,14 +205,20 @@ export interface Costs {
   spentUsd: number
   /** Đang giữ trước cho các lần gọi chưa xong. */
   reservedUsd: number
-  enforced: boolean
   week: { day: string; costUsd: number }[]
   byAgent: { agentId: AgentId; calls: number; inputTokens: number; outputTokens: number; costUsd: number }[]
   recentCalls: ModelCall[]
 }
 
 export interface Snapshot {
-  mode: { simulated: boolean; provider: string; model: string }
+  mode: {
+    provider: string
+    model: string
+    /** Tên biến API key còn thiếu trong .env. Còn thiếu thì không giao việc được. */
+    missingKey: string | null
+    /** Đã hết lượt gọi hôm nay, tới lúc này các việc tự chạy tiếp. null khi còn lượt. */
+    quotaResetAt: number | null
+  }
   agents: Agent[]
   tasks: Task[]
   approvals: Approval[]

@@ -2,7 +2,6 @@ import { useContext, useEffect } from 'react'
 import { usd } from '../lib/format'
 import { AgentBadge, FakeTag, OpenTask } from '../pages/parts'
 import type { OfficeAgent } from './agents'
-import { DEMO } from './source'
 
 const NOTHING_TO_DO: Partial<Record<OfficeAgent['status'], string>> = {
   idle: 'Đang nghỉ ở khu cà phê, chưa có việc.',
@@ -48,14 +47,12 @@ export function AgentPanel({ agent, onClose }: { agent: OfficeAgent; onClose: ()
         <dt>Chi phí hôm nay</dt>
         <dd>{usd(agent.costToday)}</dd>
       </dl>
-      {!DEMO && (
-        <div className="panel-actions">
-          {review !== undefined && <button type="button" className="button primary" onClick={() => openTask(review)}>Xem và duyệt</button>}
-          {agent.currentTaskId !== null && agent.status !== 'waiting' && (
-            <button type="button" className="button" onClick={() => openTask(agent.currentTaskId!)}>Xem việc đang làm</button>
-          )}
-        </div>
-      )}
+      <div className="panel-actions">
+        {review !== undefined && <button type="button" className="button primary" onClick={() => openTask(review)}>Xem và duyệt</button>}
+        {agent.currentTaskId !== null && agent.status !== 'waiting' && (
+          <button type="button" className="button" onClick={() => openTask(agent.currentTaskId!)}>Xem việc đang làm</button>
+        )}
+      </div>
     </section>
   )
 }

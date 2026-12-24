@@ -62,8 +62,6 @@ export interface ModelRequest {
   lastStep: boolean
   output: OutputKind
   maxOutputTokens: number
-  /** Việc do chế độ giả lập tự tạo. */
-  demo: boolean
 }
 
 export interface ModelReply {
@@ -82,7 +80,6 @@ export interface ModelReply {
 export interface ModelProvider {
   readonly name: string
   readonly model: string
-  readonly simulated: boolean
   /** Số token vào tối đa có thể bị tính. Phải là chặn trên, không phải ước lượng. */
   maxInputTokens(request: ModelRequest): number
   /** Gọi đúng một lần, không tự thử lại: mỗi lần thử phải được giữ tiền riêng. */
@@ -98,6 +95,10 @@ export class ProviderError extends Error {
       retryable: boolean
       /** Nhà cung cấp dặn chờ bao lâu rồi mới gọi lại, mili giây. */
       retryAfterMs?: number
+      /** Gọi quá nhanh: đợi là được, nên thử lại nhiều lần hơn lỗi thường. */
+      rateLimited?: boolean
+      /** Đã hết lượt gọi trong ngày. Thời điểm nhà cung cấp tính lại, epoch ms. */
+      quotaResetAt?: number
     },
   ) {
     super(message)

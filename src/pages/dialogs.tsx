@@ -23,6 +23,34 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
   )
 }
 
+const KEY_SOURCE: Record<string, { url: string; note: string }> = {
+  GEMINI_API_KEY: { url: 'https://aistudio.google.com/apikey', note: 'Gói miễn phí không tốn tiền, nhưng giới hạn số lượt mỗi ngày và Google được dùng nội dung gửi lên. Đừng giao việc có thông tin bí mật.' },
+  ANTHROPIC_API_KEY: { url: 'https://platform.claude.com', note: 'Claude tính tiền theo lượng dùng. Web dừng khi chạm hạn mức ngày.' },
+}
+
+/** Hiện thay cho hộp Giao việc khi .env chưa có key. Không có ô nhập key: key chỉ nằm trong .env. */
+export function KeyDialog({ missingKey, workspace, onClose }: { missingKey: string; workspace: string | null; onClose: () => void }) {
+  const source = KEY_SOURCE[missingKey]
+  const folder = workspace?.replace(/[\\/]workspace$/, '')
+  return (
+    <Dialog title="Đặt API key để bắt đầu" onClose={onClose}>
+      <div className="task-detail">
+        <p>Agent làm việc bằng model thật nên cần API key. Chưa có key thì chưa giao việc được.</p>
+        <ol className="steps">
+          {source && <li>Lấy key ở <a href={source.url} target="_blank" rel="noreferrer">{source.url.replace('https://', '')}</a>.</li>}
+          <li>Mở cửa sổ cmd mới, dán ba dòng này để mở tệp <code>.env</code>:
+            <pre>{`cd /d "${folder ?? 'thư mục dự án'}"\nif not exist .env copy .env.example .env\nnotepad .env`}</pre>
+          </li>
+          <li>Dán key vào ngay sau dòng <code>{missingKey}=</code> (chưa có dòng này thì thêm vào cuối tệp) rồi lưu.</li>
+          <li>Ở cửa sổ đang chạy web, bấm Ctrl+C rồi chạy lại <code>npm run dev</code>.</li>
+        </ol>
+        {source && <p className="hint-text">{source.note}</p>}
+        <p className="hint-text">Key chỉ để trong <code>.env</code>. Đừng dán vào việc giao cho agent, tin nhắn hay ảnh chụp.{missingKey === 'GEMINI_API_KEY' && ' Muốn dùng Claude thì đặt AI_PROVIDER=anthropic và điền ANTHROPIC_API_KEY.'}</p>
+      </div>
+    </Dialog>
+  )
+}
+
 export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onClose: () => void; onCreated: (id: number) => void }) {
   const [agentId, setAgentId] = useState<AgentId>('dev')
   const [title, setTitle] = useState('')
@@ -54,6 +82,7 @@ export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onC
             {GROUPS.filter((id) => id !== 'none').map((id) => <option key={id} value={id}>{GROUP_LABEL[id]}</option>)}
           </select>
         </label>
+        {data.mode.quotaResetAt && <p className="hint-text">Hôm nay đã hết lượt gọi {data.mode.provider}. Việc này sẽ nằm chờ và tự chạy khoảng {time(data.mode.quotaResetAt)}.</p>}
         <p className="hint-text">Làm xong, kết quả sẽ vào Chờ duyệt để bạn xem.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <footer><button type="button" className="button" onClick={onClose}>Huỷ</button><button type="submit" className="button primary" disabled={busy}>Giao việc</button></footer>

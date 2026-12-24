@@ -3,7 +3,7 @@ import { AgentFiles } from './agents'
 import { readConfig } from './config'
 import { openDb } from './db'
 import { Gateway } from './llm/gateway'
-import { GeminiProvider } from './llm/gemini'
+import { GeminiProvider, quotaReset } from './llm/gemini'
 import { type ModelProvider, type ModelReply, type ModelRequest, ProviderError } from './llm/types'
 import { Runner } from './runner'
 import { Store } from './store'
@@ -14,7 +14,7 @@ const output = {
   request: { action: 'Báo cáo', reason: 'r', cost: 'c', impact: 'i', reversible: 'v' },
 }
 const request: ModelRequest = {
-  agentId: 'design', taskId: 1, system: 'hệ thống', prompt: 'việc', maxOutputTokens: 6000, demo: false,
+  agentId: 'design', taskId: 1, system: 'hệ thống', prompt: 'việc', maxOutputTokens: 6000,
   turns: [], tools: [], lastStep: false, output: 'result',
 }
 
@@ -131,7 +131,7 @@ describe('Gemini', () => {
     await expect(failing(429, { details: [{ retryDelay: '17.5s' }] })).rejects.toMatchObject({ options: { retryable: true, retryAfterMs: 17_500 } })
     await expect(failing(429)).rejects.toMatchObject({ options: { retryable: true } })
     await expect(failing(429, { details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }, { retryDelay: '17s' }] }))
-      .rejects.toMatchObject({ message: expect.stringContaining('hôm nay'), options: { retryable: false } })
+      .rejects.toMatchObject({ message: expect.stringContaining('hôm nay'), options: { retryable: false, quotaResetAt: expect.any(Number) } })
   })
 
   it('trả lời không đọc được số token thì tính mức tối đa', async () => {
@@ -140,20 +140,30 @@ describe('Gemini', () => {
   })
 })
 
+describe('giờ Google tính lại lượt trong ngày', () => {
+  it('0 giờ Thái Bình Dương: 15 giờ Việt Nam mùa đông, 14 giờ mùa hè', () => {
+    expect(quotaReset(Date.parse('2026-12-24T05:00:00Z'), Number.NaN)).toBe(Date.parse('2026-12-24T08:00:00Z'))
+    expect(quotaReset(Date.parse('2026-12-24T08:00:00Z'), 17)).toBe(Date.parse('2026-12-25T08:00:00Z'))
+    expect(quotaReset(Date.parse('2026-07-01T12:00:00Z'), Number.NaN)).toBe(Date.parse('2026-07-02T07:00:00Z'))
+  })
+  it('Google dặn chờ lâu thì theo đúng lời dặn', () => {
+    expect(quotaReset(1000, 9663)).toBe(1000 + 9_663_000)
+  })
+})
+
 describe('chọn nhà cung cấp trong .env', () => {
-  it('mặc định là giả lập, kể cả khi đã có key', () => {
-    for (const AI_PROVIDER of [undefined, '', 'auto', 'mock']) {
-      expect(readConfig({ AI_PROVIDER, ANTHROPIC_API_KEY: 'a', GEMINI_API_KEY: 'g' })).toMatchObject({ provider: 'mock', apiKey: null, enforceBudget: false, unusedKeys: ['anthropic', 'gemini'] })
+  it('mặc định là Gemini, kể cả khi .env cũ còn ghi mock hoặc auto', () => {
+    for (const AI_PROVIDER of [undefined, '', 'auto', 'mock', 'gemini']) {
+      expect(readConfig({ AI_PROVIDER, MOCK_ACTIVITY: 'true', ANTHROPIC_API_KEY: 'a', GEMINI_API_KEY: ' g ' }))
+        .toMatchObject({ provider: 'gemini', apiKey: 'g', model: 'gemini-3.5-flash-lite', price: { input: 0.3, output: 2.5 }, dailyLimitUsd: 1 })
     }
-    expect(readConfig({}).unusedKeys).toEqual([])
   })
-  it('gemini: đúng key, model có gói miễn phí, luôn áp hạn mức', () => {
-    expect(readConfig({ AI_PROVIDER: 'gemini', ANTHROPIC_API_KEY: 'a', GEMINI_API_KEY: ' g ' }))
-      .toMatchObject({ provider: 'gemini', apiKey: 'g', model: 'gemini-3.5-flash-lite', price: { input: 0.3, output: 2.5 }, enforceBudget: true, demoActivity: false, unusedKeys: [] })
+  it('thiếu key thì vẫn mở được web và biết thiếu key nào', () => {
+    expect(readConfig({ ANTHROPIC_API_KEY: 'a' })).toMatchObject({ provider: 'gemini', apiKey: null, keyName: 'GEMINI_API_KEY' })
+    expect(readConfig({ AI_PROVIDER: 'anthropic', GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: ' ' })).toMatchObject({ provider: 'anthropic', apiKey: null, keyName: 'ANTHROPIC_API_KEY' })
   })
-  it('báo rõ khi thiếu key, sai tên hoặc model của bên khác', () => {
-    expect(() => readConfig({ AI_PROVIDER: 'gemini', ANTHROPIC_API_KEY: 'a' })).toThrow('GEMINI_API_KEY')
-    expect(() => readConfig({ AI_PROVIDER: 'openai' })).toThrow('mock, anthropic hoặc gemini')
+  it('báo rõ khi sai tên hoặc model của bên khác', () => {
+    expect(() => readConfig({ AI_PROVIDER: 'openai' })).toThrow('gemini hoặc anthropic')
     expect(() => readConfig({ AI_PROVIDER: 'gemini', GEMINI_API_KEY: 'g', AI_MODEL: 'claude-opus-5-6' })).toThrow('để trống AI_MODEL')
     expect(() => readConfig({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'a', AI_MODEL: 'gemini-3.5-flash-lite' })).toThrow('để trống AI_MODEL')
   })
@@ -162,8 +172,8 @@ describe('chọn nhà cung cấp trong .env', () => {
 describe('gateway và runner', () => {
   afterEach(() => void vi.useRealTimers())
   const reply = (patch: Partial<ModelReply> = {}): ModelReply => ({ model: 'm', inputTokens: 1, outputTokens: 1, text: JSON.stringify(output), toolCalls: [], raw: [], ...patch })
-  const provider = (name: string, call: ModelProvider['call']): ModelProvider => ({ name, model: 'm', simulated: false, maxInputTokens: () => 1000, call })
-  const options = { price: { input: 0, output: 40 }, dailyLimitUsd: 1, enforceBudget: true }
+  const provider = (name: string, call: ModelProvider['call']): ModelProvider => ({ name, model: 'm', maxInputTokens: () => 1000, call })
+  const options = { price: { input: 0, output: 40 }, dailyLimitUsd: 1 }
 
   it('chờ theo thời gian nhà cung cấp báo khi nó dài hơn mức mặc định', async () => {
     vi.useFakeTimers()
@@ -201,5 +211,51 @@ describe('gateway và runner', () => {
     await after.settled()
     expect(seen.map((sent) => sent.turns)).toEqual([[]])
     expect(store.task(id)).toMatchObject({ status: 'awaiting', steps: 1 })
+  })
+
+  it('gọi quá nhanh thì đợi nhiều lần hơn lỗi thường', async () => {
+    vi.useFakeTimers()
+    let calls = 0
+    const limited = provider('Thử', async () => {
+      if (++calls <= 4) throw new ProviderError('quá nhanh', { maybeBilled: false, retryable: true, rateLimited: true })
+      return reply()
+    })
+    const store = new Store(openDb(':memory:'))
+    const taskId = store.createTask({ agentId: 'design', title: 't', detail: '', group: null })
+    const done = new Gateway(store, limited, options).call({ ...request, taskId })
+    await vi.advanceTimersByTimeAsync(70_000)
+    await done
+    expect(calls).toBe(5)
+  })
+
+  it('hết lượt trong ngày: việc nằm chờ, không gọi thêm, tới giờ thì làm tiếp chỗ dở', async () => {
+    const now = { value: Date.parse('2026-12-24T05:00:00Z') }
+    const store = new Store(openDb(':memory:'), () => now.value)
+    const resetAt = Date.parse('2026-12-24T08:00:00Z')
+    const turns: number[] = []
+    const gemini = provider('Gemini', async (sent) => {
+      turns.push(sent.turns.length)
+      if (turns.length === 1) return reply({ toolCalls: [{ id: 't', name: 'read_document', input: { document: 'design/gdd-mau.md' } }] })
+      if (now.value < resetAt) throw new ProviderError('Đã hết lượt gọi Gemini hôm nay.', { maybeBilled: false, retryable: false, quotaResetAt: resetAt })
+      return reply()
+    })
+    const runner = new Runner(store, new Gateway(store, gemini, options), 5000)
+    const id = runner.assign({ agentId: 'design', title: 'Soát GDD', detail: '', group: null })
+    await runner.settled()
+    expect(store.task(id)).toMatchObject({ status: 'queued', steps: 1, error: expect.stringContaining('hết lượt') })
+    expect(store.agents().find((agent) => agent.id === 'design')?.status).toBe('idle')
+    expect(runner.quotaResetAt).toBe(resetAt)
+    const other = runner.assign({ agentId: 'qa', title: 'Viết test case', detail: '', group: null })
+    await runner.settled()
+    expect(turns).toEqual([0, 1])
+    expect(store.task(other)?.status).toBe('queued')
+
+    now.value = resetAt
+    expect(runner.quotaResetAt).toBeNull()
+    runner.pump()
+    await runner.settled()
+    expect(turns.slice(0, 3)).toEqual([0, 1, 1])
+    expect(store.task(id)).toMatchObject({ status: 'awaiting', steps: 2, error: null })
+    expect(store.task(other)?.status).toBe('awaiting')
   })
 })

@@ -41,7 +41,6 @@ const toFunction = (tool: ToolSpec) => ({ name: tool.name, description: tool.des
  */
 export class GeminiProvider implements ModelProvider {
   readonly name = 'Gemini'
-  readonly simulated = false
 
   constructor(private readonly apiKey: string, readonly model: string, private readonly effort: Effort, private readonly fetcher: typeof fetch = fetch) {}
 
@@ -111,6 +110,19 @@ function problemOf(finish: string | undefined): string | undefined {
   return 'Gemini không trả lời đúng khuôn. Hãy thử lại.'
 }
 
+const pacific = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' })
+
+/**
+ * Google tính lại lượt trong ngày lúc 0 giờ giờ Thái Bình Dương (https://ai.google.dev/gemini-api/docs/rate-limits).
+ * Google thường dặn đúng khoảng chờ này, nhưng có khi chỉ dặn vài giây dù đã hết lượt cả ngày: khi đó tự tính.
+ */
+export function quotaReset(now: number, delaySeconds: number): number {
+  if (delaySeconds > 300) return now + Math.min(delaySeconds, 90_000) * 1000
+  const part = Object.fromEntries(pacific.formatToParts(now).map(({ type, value }) => [type, Number(value)]))
+  // Hai ngày đổi giờ mỗi năm lệch một tiếng. Gọi sớm thì Google báo hết lượt lần nữa và lại đợi tiếp.
+  return now + (86_400 - (part.hour! * 3600 + part.minute! * 60 + part.second!)) * 1000
+}
+
 function toProviderError(status: number, body: ErrorBody | null): ProviderError {
   const no = { maybeBilled: false, retryable: false }
   const details = body?.error?.details ?? []
@@ -122,9 +134,9 @@ function toProviderError(status: number, body: ErrorBody | null): ProviderError 
   if (body?.error?.status === 'FAILED_PRECONDITION') return new ProviderError('Google không cho dùng gói miễn phí ở quốc gia này. Cần bật thanh toán trong Google AI Studio.', no)
   if (status === 429) {
     const daily = details.some((detail) => detail.violations?.some((violation) => violation.quotaId?.includes('PerDay')))
-    if (daily) return new ProviderError('Đã hết lượt gọi Gemini hôm nay. Google tính lại lúc 0 giờ bên Mỹ, tức 14 hoặc 15 giờ Việt Nam. Sau đó bấm "Chạy lại".', no)
     const seconds = Number.parseFloat(details.find((detail) => detail.retryDelay)?.retryDelay ?? '')
-    return new ProviderError('Đang gọi Gemini quá nhanh hoặc đã hết lượt. Thử lại sau ít phút.', { maybeBilled: false, retryable: true, ...(seconds > 0 && { retryAfterMs: seconds * 1000 }) })
+    if (daily) return new ProviderError('Đã hết lượt gọi Gemini hôm nay. Việc này tự chạy tiếp khi Google tính lại lượt.', { ...no, quotaResetAt: quotaReset(Date.now(), seconds) })
+    return new ProviderError('Đang gọi Gemini quá nhanh hoặc đã hết lượt. Thử lại sau ít phút.', { maybeBilled: false, retryable: true, rateLimited: true, ...(seconds > 0 && { retryAfterMs: seconds * 1000 }) })
   }
   if (status === 503) return new ProviderError('Gemini đang quá tải. Thử lại sau ít phút.', { maybeBilled: false, retryable: true })
   if (status >= 500) return new ProviderError('Gemini gặp sự cố. Thử lại sau ít phút.', { maybeBilled: true, retryable: false })

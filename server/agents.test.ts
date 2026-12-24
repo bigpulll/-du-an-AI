@@ -10,7 +10,7 @@ import { openDb } from './db'
 import { economyReport, simulateEconomy } from './economy'
 import { AnthropicProvider } from './llm/anthropic'
 import { Gateway } from './llm/gateway'
-import { MockProvider } from './llm/mock'
+import { MockProvider } from './testing/mock'
 import type { AgentOutput, ModelProvider, ModelReply, ModelRequest, PlanOutput, ToolCall } from './llm/types'
 import { classify } from './policy'
 import { Runner } from './runner'
@@ -27,12 +27,12 @@ function setup(answer: Answer, dailyLimitUsd = 100) {
   const clock = { now: Date.parse('2026-12-24T05:00:00Z') }
   const requests: ModelRequest[] = []
   const provider: ModelProvider = {
-    name: 'Thử', model: 'm', simulated: false, maxInputTokens: () => 1000,
+    name: 'Thử', model: 'm', maxInputTokens: () => 1000,
     call: async (request) => answer(structuredClone({ ...request, tools: [] }), requests.push({ ...request, turns: [...request.turns] }) - 1),
   }
   const store = new Store(openDb(':memory:'), () => clock.now)
   // Mỗi lần gọi giữ 0,2 USD, thật tốn 0,04 USD.
-  const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 40 }, dailyLimitUsd, enforceBudget: true }), 5000)
+  const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 40 }, dailyLimitUsd }), 5000)
   const assign = (agentId: AgentId, title: string, group: 'ads' | null = null) => runner.assign({ agentId, title, detail: '', group })
   /** Đồng ý mọi kết quả cho tới khi không còn gì chờ. */
   const approveAll = async () => {
@@ -274,7 +274,7 @@ describe('Claude với công cụ', () => {
       },
     })
     const claude = new AnthropicProvider('k', 'claude-opus-5-6', 'medium', client)
-    const request: ModelRequest = { agentId: 'design', taskId: 1, system: 's', prompt: 'p', maxOutputTokens: 100, demo: false, turns: [], tools: toolsFor('design', new AgentFiles()), lastStep: false, output: 'result' }
+    const request: ModelRequest = { agentId: 'design', taskId: 1, system: 's', prompt: 'p', maxOutputTokens: 100, turns: [], tools: toolsFor('design', new AgentFiles()), lastStep: false, output: 'result' }
     const first = await claude.call(request)
     expect(first).toMatchObject({ problem: undefined, toolCalls: [{ id: 't1', name: 'read_document' }] })
     expect(bodies[0].tool_choice).toEqual({ type: 'auto' })
@@ -295,9 +295,9 @@ describe('Claude với công cụ', () => {
   })
 })
 
-it('giả lập chạy trọn một mục tiêu của PM', async () => {
+it('model giả chạy trọn một mục tiêu của PM', async () => {
   const store = new Store(openDb(':memory:'))
-  const runner = new Runner(store, new Gateway(store, new MockProvider(() => 0), { price: { input: 4, output: 20 }, dailyLimitUsd: 1, enforceBudget: false }), 6000)
+  const runner = new Runner(store, new Gateway(store, new MockProvider(), { price: { input: 4, output: 20 }, dailyLimitUsd: 100 }), 6000)
   const id = runner.assign({ agentId: 'pm', title: 'Hoàn thiện GDD chương 1', detail: '', group: null })
   await runner.settled()
   expect(store.childrenOf(id).map((child) => [child.agentId, child.status, store.approvalsOf(child.id)[0]?.group])).toEqual([
@@ -318,8 +318,8 @@ describe('họp giao việc', () => {
   const open = (now: () => number) => {
     const store = new Store(openDb(':memory:'), now, BRIEFING)
     let calls = 0
-    const provider: ModelProvider = { name: 'Thử', model: 'm', simulated: false, maxInputTokens: () => 1000, call: async () => reply(calls++ ? done : plan) }
-    const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 0 }, dailyLimitUsd: 1, enforceBudget: false }), 5000)
+    const provider: ModelProvider = { name: 'Thử', model: 'm', maxInputTokens: () => 1000, call: async () => reply(calls++ ? done : plan) }
+    const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 0 }, dailyLimitUsd: 100 }), 5000)
     const statusOf = (id: AgentId) => store.agents().find((agent) => agent.id === id)!
     return { store, runner, statusOf }
   }

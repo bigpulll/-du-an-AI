@@ -63,7 +63,10 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 - UA chỉ đề xuất bật, tắt chiến dịch. Mọi kết quả của UA thuộc nhóm Quảng cáo.
 - File trong `workspace/` là dữ liệu do agent viết: không import, không chạy, không phục vụ ra trình duyệt, không commit.
 - Mỗi việc tối đa `MAX_STEPS` lượt gọi model, mỗi lần làm lại được đếm lại từ đầu. Ghi chú duyệt cũ được gửi kèm việc mới của agent, nhưng không bao giờ được coi là sự cho phép. Chỉ PM giao được việc cho agent khác, tối đa `MAX_CHILDREN` việc.
-- `AI_PROVIDER` trong `.env` chọn nhà cung cấp: `mock` (mặc định), `gemini` hoặc `anthropic`. Có API key mà chưa chọn thì vẫn giả lập. Ngoài model, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định, áp dụng thay đổi file nếu có, và cho agent soạn tiếp.
+- `AI_PROVIDER` trong `.env` chọn nhà cung cấp: `gemini` (mặc định) hoặc `anthropic`. Không có chế độ giả lập. Chưa có API key thì web vẫn mở, hướng dẫn cách đặt key và không nhận việc.
+- Model giả ở `server/testing/` chỉ dùng trong `*.test.ts`. Không import nó từ mã chạy thật, không thêm lựa chọn nào trong `.env` hay trên web để bật nó. Kiểm tra tự động không được gọi mạng.
+- Hết lượt gọi trong ngày (gói Gemini miễn phí) thì việc quay về hàng chờ và tự chạy tiếp khi có lượt mới, không báo lỗi từng việc. Hết ngân sách ngày thì việc tạm dừng.
+- Ngoài model, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định, áp dụng thay đổi file nếu có, và cho agent soạn tiếp.
 - Backend chưa có đăng nhập nên chỉ nghe ở máy này. Không mở ra mạng khi chưa làm đăng nhập.
 - Màu trạng thái khai báo ở một nơi và dùng chung cho mọi trang, kể cả văn phòng 3D. Trạng thái luôn có chữ hoặc biểu tượng đi kèm, không chỉ dựa vào màu.
 - Trang nào cũng có đủ trạng thái trống, đang tải và lỗi, dùng tốt trên laptop và điện thoại.

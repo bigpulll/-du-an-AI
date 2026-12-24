@@ -1,10 +1,10 @@
 import { Component, lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
-import { useNow, usd } from './lib/format'
+import { time, useNow, usd } from './lib/format'
 import { useLive } from './lib/live'
 import { href, type PageId, PAGES, usePage } from './lib/route'
 import { Approvals } from './pages/Approvals'
 import { Costs } from './pages/Costs'
-import { AssignDialog, TaskDialog } from './pages/dialogs'
+import { AssignDialog, KeyDialog, TaskDialog } from './pages/dialogs'
 import { Logs } from './pages/Logs'
 import { Overview } from './pages/Overview'
 import { BudgetMeter, OpenTask, type PageProps } from './pages/parts'
@@ -82,19 +82,24 @@ export function App() {
           <nav aria-label="Menu chính">{PAGE_IDS.map((id) => <NavLink key={id} id={id} page={page} pending={pending} />)}</nav>
           {data && (
             <a className="aside-budget" href={href('chi-phi')}>
-              <span>Hôm nay{data.mode.simulated && ', giả lập'}</span>
-              <span>{usd(data.costs.spentUsd)}{data.costs.enforced && ` / ${usd(data.costs.limitUsd)}`}</span>
-              {data.costs.enforced && <BudgetMeter costs={data.costs} simulated={data.mode.simulated} />}
+              <span>Hôm nay</span>
+              <span>{usd(data.costs.spentUsd)} / {usd(data.costs.limitUsd)}</span>
+              <BudgetMeter costs={data.costs} />
             </a>
           )}
         </aside>
         <header className="bar">
           <p className="brand">Công ty AI</p>
           <Search data={data} />
-          {data?.mode.simulated && <a className="simulated" href={href('chi-phi')} title="Agent đang trả lời mẫu. Chọn model thật bằng AI_PROVIDER trong .env">Giả lập</a>}
           <button type="button" className="button primary" disabled={!data} onClick={() => setAssigning(true)}>Giao việc</button>
         </header>
-        {link === 'lost' && data && <p className="lost" role="status">Mất kết nối với backend, đang tự nối lại. Số liệu dưới đây là bản gần nhất.</p>}
+        {link === 'lost' && data ? (
+          <p className="banner" role="status">Mất kết nối với backend, đang tự nối lại. Số liệu dưới đây là bản gần nhất.</p>
+        ) : data?.mode.missingKey ? (
+          <p className="banner" role="status">Chưa có API key nên agent chưa làm việc được. <button type="button" className="link" onClick={() => setAssigning(true)}>Xem cách đặt key</button></p>
+        ) : data?.mode.quotaResetAt ? (
+          <p className="banner" role="status">Đã hết lượt gọi {data.mode.provider} hôm nay. Các việc đang chờ tự chạy tiếp khoảng {time(data.mode.quotaResetAt, now)} nếu web vẫn mở.</p>
+        ) : null}
         {DataPage ? (
           <main className="page" ref={main} key={page}>
             {data ? <DataPage data={data} now={now} /> : link === 'connecting' ? (
@@ -123,7 +128,8 @@ export function App() {
           </details>
         </nav>
       </div>
-      {assigning && data && <AssignDialog data={data} onClose={() => setAssigning(false)} onCreated={(id) => { setAssigning(false); setTaskId(id) }} />}
+      {assigning && data?.mode.missingKey && <KeyDialog missingKey={data.mode.missingKey} workspace={data.workspace} onClose={() => setAssigning(false)} />}
+      {assigning && data && !data.mode.missingKey && <AssignDialog data={data} onClose={() => setAssigning(false)} onCreated={(id) => { setAssigning(false); setTaskId(id) }} />}
       {taskId !== null && data && <TaskDialog key={taskId} id={taskId} data={data} now={now} onClose={() => setTaskId(null)} />}
     </OpenTask.Provider>
   )

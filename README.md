@@ -33,7 +33,7 @@ Mở http://localhost:5173. Muốn tắt thì bấm `Ctrl+C` trong cửa sổ cm
 | `npm test` | Kiểm tra backend và mặt bằng văn phòng |
 | `npm run build` | Kiểm tra kiểu và đóng gói |
 
-- Mặc định web chạy **giả lập**, kể cả khi `.env` đã có API key: agent trả lời mẫu, tự nhận việc mẫu mỗi 8 đến 15 giây khi có người đang xem, không gọi mạng và không tốn tiền. Không muốn có việc mẫu thì đặt `MOCK_ACTIVITY=false` trong `.env`.
+- Cần có API key thì agent mới làm việc, xem mục dưới. Chưa có key thì web vẫn mở, có dải nhắc ở đầu trang, và không nhận việc.
 - Web chỉ mở được trên chính máy đang chạy, vì chưa có đăng nhập. Máy khác trong cùng mạng không vào được.
 - Tắt rồi bật lại thì công việc, phê duyệt, nhật ký và chi phí vẫn còn. Việc đang chạy dở lúc tắt sẽ báo lỗi, bấm "Chạy lại" để làm tiếp.
 - Báo "Cổng của backend đang được dùng": một cửa sổ khác đang chạy web. Tắt cửa sổ đó, hoặc đổi `PORT` trong `.env`.
@@ -41,7 +41,7 @@ Mở http://localhost:5173. Muốn tắt thì bấm `Ctrl+C` trong cửa sổ cm
 
 ## Đặt API key
 
-Chỉ cần khi muốn dùng model thật.
+Agent luôn dùng model thật. Mặc định là Google Gemini, có gói miễn phí.
 
 1. Tạo `.env` từ tệp mẫu, nếu chưa có, rồi mở ra sửa:
 
@@ -51,8 +51,8 @@ Chỉ cần khi muốn dùng model thật.
    notepad .env
    ```
 
-2. Dán key vào sau dấu `=`, ví dụ dòng `GEMINI_API_KEY=`.
-3. Chọn nhà cung cấp theo mục dưới, lưu lại, tắt web bằng `Ctrl+C` rồi chạy lại.
+2. Lấy key ở https://aistudio.google.com/apikey rồi dán vào ngay sau `GEMINI_API_KEY=`. Muốn dùng Claude thì xem mục dưới.
+3. Lưu lại, tắt web bằng `Ctrl+C` rồi chạy lại.
 
 Key chỉ nằm trong `.env`, chỉ backend đọc. Git bỏ qua tệp này. Đừng dán key vào mã nguồn, vào việc giao cho agent, vào `workspace/` hay ảnh chụp. Lỡ để lộ thì vào trang của nhà cung cấp thu hồi key ngay, xoá khỏi tệp là chưa đủ.
 
@@ -62,20 +62,26 @@ Sửa dòng `AI_PROVIDER` trong `.env`, rồi tắt và chạy lại web:
 
 | `AI_PROVIDER` | Key cần có | Model mặc định |
 | --- | --- | --- |
-| `mock` | Không cần | Giả lập |
-| `gemini` | `GEMINI_API_KEY`, lấy ở https://aistudio.google.com/apikey | `gemini-3.5-flash-lite` |
+| `gemini` (mặc định) | `GEMINI_API_KEY`, lấy ở https://aistudio.google.com/apikey | `gemini-3.5-flash-lite` |
 | `anthropic` | `ANTHROPIC_API_KEY`, lấy ở https://platform.claude.com | `claude-opus-5-6`, Anthropic lưu dữ liệu 30 ngày |
 
 - Để trống `AI_MODEL` khi đổi nhà cung cấp, trừ khi muốn một model cụ thể. Các model dùng được ghi trong `.env.example`.
-- Lúc khởi động, cửa sổ cmd ghi rõ đang giả lập hay đang dùng model nào.
-- Việc đang tạm dừng lúc đổi nhà cung cấp sẽ làm lại từ đầu. `.env` cũ ghi `AI_PROVIDER=auto` thì nay chạy giả lập.
-- Dữ liệu thật nằm ở `data/cong-ty-ai.db`, dữ liệu giả lập ở `data/gia-lap.db`. Vì vậy chuyển từ giả lập sang model thật sẽ thấy danh sách việc khác, dữ liệu cũ không mất.
+- Lúc khởi động, cửa sổ cmd ghi rõ đang dùng model nào, hoặc đang thiếu key nào.
+- Việc đang tạm dừng lúc đổi nhà cung cấp sẽ làm lại từ đầu.
+
+### Nếu trước đây bạn đã chạy bản giả lập
+
+- Chế độ giả lập đã bỏ. `.env` cũ còn ghi `AI_PROVIDER=mock` hoặc `auto` thì nay dùng Gemini. Các dòng `MOCK_...` không còn tác dụng, xoá hay để lại đều được.
+- Dữ liệu thật nằm ở `data/cong-ty-ai.db`, nên lần đầu mở sẽ thấy danh sách việc trống. Việc, phê duyệt và nhật ký giả lập cũ vẫn còn nguyên trong `data/gia-lap.db` nhưng web không đọc nữa. Không cần thì tự xoá `gia-lap.db` và hai tệp `gia-lap.db-wal`, `gia-lap.db-shm` nếu có, khi web đang tắt.
+- File mẫu do bản giả lập tạo vẫn nằm trong `workspace/`, ví dụ `workspace/gia-lap/` hoặc `quests.md`. Agent đọc được các file này, nên hãy xoá nếu không muốn chúng lẫn vào việc thật.
 
 ### Gói miễn phí của Gemini
 
 - Google dùng nội dung gửi lên và câu trả lời để cải tiến sản phẩm, và có thể có người đọc. [Điều khoản](https://ai.google.dev/gemini-api/terms) dặn không gửi thông tin nhạy cảm hay bí mật. Tài liệu trong `agents/` và nội dung việc bạn giao đều được gửi đi. Bật thanh toán cho dự án Google thì nội dung không còn bị dùng như vậy.
 - Google không công bố số lượt cố định, xem số của bạn ở https://aistudio.google.com/rate-limit. Các bài đo của bên thứ ba tháng 10/2026 ghi Flash-Lite khoảng 15 lượt mỗi phút và 500 lượt mỗi ngày, `gemini-3.8-flash` chỉ khoảng 20 lượt mỗi ngày. Vì vậy mặc định là Flash-Lite.
-- Hết lượt trong phút thì backend tự chờ rồi gọi lại, tối đa hai lần. Hết lượt trong ngày thì việc báo lỗi, bấm "Chạy lại" sau 14 hoặc 15 giờ Việt Nam.
+- Hết lượt trong phút thì backend tự chờ rồi gọi lại, tối đa năm lần, nên việc có thể chạy lâu hơn vài phút.
+- Hết lượt trong ngày thì đầu trang có dải báo kèm giờ chạy tiếp, thường là 15 giờ Việt Nam (14 giờ vào mùa hè bên Mỹ). Các việc nằm ở cột Chờ làm và tự chạy tiếp từ chỗ dở, miễn là web đang mở. Google có khi tính lại trễ, khi đó web tự đợi thêm. Vừa bật thanh toán hoặc đổi model thì khởi động lại web để chạy ngay.
+- Mỗi agent làm một việc thường tốn 1 đến 6 lượt, một mục tiêu qua PM có thể tốn vài chục lượt.
 - API không cho biết key thuộc gói nào, nên trang Chi phí và hạn mức luôn tính theo giá trả phí. Dùng gói miễn phí thì Google không thu khoản đó.
 
 ## Sao lưu dữ liệu
@@ -123,8 +129,6 @@ Vai trò và tài liệu bạn sửa trong `agents` cũng chỉ có trên máy c
 - Hạn mức dựa trên bảng giá trong `server/llm/pricing.ts`. Nhà cung cấp đổi giá thì phải sửa ở đó. Nên đặt thêm giới hạn chi tiêu trong Claude Console hoặc Google AI Studio.
 - Không bật `fallbacks` (tự chuyển model khi Claude từ chối), vì mỗi lần sẽ phải giữ trước nhiều tiền hơn. Bị từ chối thì việc báo lỗi rõ ràng.
 
-Thử tính năng tự dừng mà không tốn tiền: đặt `MOCK_ENFORCE_LIMIT=true` và `DAILY_LIMIT_USD=0.2`.
-
 ## Phê duyệt
 
 Mọi kết quả của agent đều vào trang Chờ duyệt, kể cả từng việc con PM giao và báo cáo của PM.
@@ -161,18 +165,18 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 | UA | ROAS, CPI, đề xuất bật, tắt chiến dịch | `agents/ua/tai-lieu/` |
 
 - Sửa vai trò ở `agents/<mã>/vai-tro.md`. Thêm tài liệu `.md` hoặc `.txt` vào `tai-lieu/`, tối đa 60 KB mỗi tệp. Có hiệu lực từ việc tiếp theo, không cần khởi động lại.
-- Khi dùng model thật, nội dung tài liệu agent đọc được gửi tới Anthropic hoặc Google. Đừng để bí mật trong đó.
+- Nội dung tài liệu agent đọc được gửi tới Anthropic hoặc Google. Đừng để bí mật trong đó.
 - `agents/design/tai-lieu/gdd-mau.md` là GDD mẫu, cố ý có vài chỗ mâu thuẫn để thử.
 - Engine trong `agents/dev/tai-lieu/quy-uoc-ky-thuat.md` đang tạm ghi là Unity. Hãy sửa theo dự án thật.
 - Việc quảng cáo thuộc nhóm nhạy cảm: đồng ý xong thì Marketing soạn thêm bản hoàn chỉnh, tốn thêm lượt gọi model.
-- Phần mô phỏng kinh tế do code tính (`server/economy.ts`), kể cả ở chế độ giả lập.
+- Phần mô phỏng kinh tế do code tính (`server/economy.ts`), không phải do model.
 - Mỗi việc có tối đa 6 lượt gọi model, tới lượt cuối phải trả kết quả. Duyệt, yêu cầu sửa hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì model quá tải không tính là một lượt.
 - Chỉ PM giao được việc, và không giao được cho chính mình.
 - Một mục tiêu qua PM tốn nhiều lần gọi model. Với Claude Opus, hạn mức 1 USD chỉ đủ khoảng một mục tiêu mỗi ngày (ước tính, chưa đo thật).
 
-Thử giới hạn số lượt ở chế độ giả lập: giao cho QA một việc có chữ "thử lặp" trong tên.
-
 ## Support, Live Ops và UA dùng dữ liệu giả
+
+Model là thật, nhưng ticket, số liệu live ops và quảng cáo vẫn là dữ liệu mẫu, vì web chưa nối với game hay tài khoản quảng cáo nào. Kết quả của ba agent này có nhãn "Dữ liệu giả". Muốn dùng số thật thì thay các file dưới đây, giữ nguyên tên file và tên cột. Nhãn vẫn hiện cho tới khi sửa `FAKE_DATA_AGENTS` trong `shared/types.ts`.
 
 Dữ liệu nằm trong `workspace/data/`. Khi khởi động, web chép file mẫu còn thiếu từ `server/sample-data/`, không ghi đè file bạn đã sửa. Xoá một file rồi khởi động lại thì có lại bản mẫu.
 
@@ -192,8 +196,6 @@ Dữ liệu nằm trong `workspace/data/`. Khi khởi động, web chép file m�
 - UA chỉ đề xuất. Bạn đồng ý thì web ghi quyết định, còn bật, tắt chiến dịch là do người làm.
 - GDD mẫu chưa có gói nạp, nên doanh thu và mã giao dịch là số tự đặt ra.
 
-Thử ở chế độ giả lập: giao cho UA việc có chữ "thử số lạ" để xem web đánh dấu số không có nguồn.
-
 ## Agent làm việc với file
 
 Agent dùng file trong thư mục `workspace/`, tự được tạo khi chạy web lần đầu. Chép file muốn agent đọc vào đó. Thư mục này không được đưa lên GitHub.
@@ -210,11 +212,11 @@ Agent dùng file trong thư mục `workspace/`, tự được tạo khi chạy w
 - Bị chặn: `..`, đường dẫn tuyệt đối, symlink, junction, hard link, mọi tên `.env`, tên bắt đầu bằng dấu chấm (như `.git`), luồng dữ liệu ẩn và tên đặc biệt của Windows. Lần thử bị chặn được ghi vào Nhật ký, chọn loại "File" để xem.
 - Chỉ nhận file văn bản UTF-8, tối đa 60 KB. Không tạo được loại file bấm đúp là chạy trên Windows, như `.bat`, `.cmd`, `.ps1`, `.exe`.
 - Không có công cụ chạy lệnh. File agent viết cũng không được web hay `npm test` chạy.
-- Khi dùng model thật, nội dung file agent đọc được gửi tới Anthropic hoặc Google. Với Gemini miễn phí, Google được dùng nội dung đó, nên đừng để bí mật trong `workspace/`.
+- Nội dung file agent đọc được gửi tới Anthropic hoặc Google. Với Gemini miễn phí, Google được dùng nội dung đó, nên đừng để bí mật trong `workspace/`.
 
 Đường dẫn đầy đủ của file đã tạo hiện trên thẻ duyệt và trong chi tiết việc. Vị trí của `workspace/` hiện ở trang Nhân sự AI và trong cửa sổ cmd lúc khởi động.
 
-Thử ở chế độ giả lập: giao cho Game Design việc "Lưu 5 nhiệm vụ phụ vào file quests.md", agent sẽ tạo `workspace/quests.md` với nội dung mẫu. Giao cho PM thì PM chuyển việc đó cho một agent tạo được file. Có thể giao tiếp cho Lập trình hoặc QA lần lượt các việc: "Viết file ghi chú", "Cập nhật file ghi chú", "Xoá file ghi chú", "Thử chặn đọc file bí mật". Các thao tác này làm thật trong `workspace/`. Việc không nêu tên file thì dùng `workspace/gia-lap/`.
+Ví dụ: giao cho Game Design việc "Lưu 5 nhiệm vụ phụ vào file quests.md", agent sẽ tạo `workspace/quests.md`.
 
 Công cụ nằm trong một MCP server riêng (`server/mcp/workspace-server.ts`), backend tự bật và không đưa API key sang. Server này không có khả năng ghi đè hay xoá, chỉ trả về đề xuất.
 
@@ -228,9 +230,9 @@ Hạn mức, ghi chi phí và phê duyệt không phải sửa.
 
 ## Mã nguồn
 
-- `server/`: API, SQLite, hàng đợi việc, lớp gọi model, giả lập. Phần chặn đường dẫn ở `workspace.ts`, MCP server file ở `mcp/`.
+- `server/`: API, SQLite, hàng đợi việc, lớp gọi model. `server/testing/` là model giả, chỉ dùng cho `npm test`. Phần chặn đường dẫn ở `workspace.ts`, MCP server file ở `mcp/`.
 - `server/insight/`: đọc dữ liệu, ẩn thông tin cá nhân, tính số liệu cho Support, Live Ops và UA. `server/sample-data/` là dữ liệu mẫu.
 - `agents/`: vai trò và tài liệu riêng của từng agent. Kinh doanh và IT chưa có.
 - `shared/types.ts`: kiểu dữ liệu, nhãn và màu trạng thái dùng chung.
 - `src/pages/`, `src/lib/`: các trang và phần nhận dữ liệu realtime. `useAgents()` trong `src/lib/live.ts` trả về trạng thái các agent.
-- `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. `VITE_DEMO=1 npm run build` tạo bản xem thử dùng dữ liệu mẫu, không cần backend. PM chia việc xong thì các agent được giao họp cùng PM 15 giây rồi mới bắt đầu làm (`BRIEFING_MS` ở `server/index.ts`). Nút Đo FPS trên trang đo trong 10 giây; máy vẽ dưới 45 FPS liền 3 giây thì trang tự giảm độ nét.
+- `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. PM chia việc xong thì các agent được giao họp cùng PM 15 giây rồi mới bắt đầu làm (`BRIEFING_MS` ở `server/index.ts`). Nút Đo FPS trên trang đo trong 10 giây; máy vẽ dưới 45 FPS liền 3 giây thì trang tự giảm độ nét.

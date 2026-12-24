@@ -2,7 +2,7 @@ import type { Group } from '../../shared/types'
 import { classify } from '../policy'
 import type { EconomyInput } from '../economy'
 import { READ_TOOLS, WRITE_TOOLS } from '../mcp/names'
-import { type AgentOutput, type ModelProvider, type ModelReply, type ModelRequest, type PlanOutput, ProviderError, type ToolCall } from './types'
+import { type AgentOutput, type ModelProvider, type ModelReply, type ModelRequest, type PlanOutput, type ToolCall } from '../llm/types'
 
 const estimateTokens = (text: string) => Math.ceil(text.length / 3)
 
@@ -11,16 +11,13 @@ const COST: Partial<Record<Group, string>> = {
   ads: 'Theo ngân sách ghi trong yêu cầu',
 }
 
-/** Trả lời mẫu, không gọi mạng. Số token là ước lượng theo độ dài văn bản. */
+/**
+ * Model giả, CHỈ dùng trong *.test.ts để chạy trọn các luồng mà không gọi mạng.
+ * Web không chọn được nó: không import từ server/index.ts hay server/config.ts.
+ */
 export class MockProvider implements ModelProvider {
-  readonly name = 'Giả lập'
-  readonly model = 'gia-lap'
-  readonly simulated = true
-
-  constructor(
-    private readonly delay: () => number = () => 8000 + Math.random() * 7000,
-    private readonly fails: () => boolean = () => Math.random() < 0.1,
-  ) {}
+  readonly name = 'Model giả'
+  readonly model = 'model-gia'
 
   maxInputTokens(request: ModelRequest) {
     return estimateTokens(contentOf(request))
@@ -28,11 +25,6 @@ export class MockProvider implements ModelProvider {
 
   async call(request: ModelRequest): Promise<ModelReply> {
     const calls = toolCallsFor(request)
-    await new Promise((resolve) => setTimeout(resolve, this.delay() / (calls.length ? 3 : 1)))
-    // Chỉ việc giả lập tự tạo mới gặp lỗi ngẫu nhiên, việc bạn giao thì không.
-    if (request.demo && this.fails()) {
-      throw new ProviderError('Lỗi giả lập: không đọc được nguồn dữ liệu.', { maybeBilled: false, retryable: false })
-    }
     const text = calls.length ? '' : JSON.stringify(request.output === 'plan' ? planFor(request.prompt) : resultFor(request))
     return {
       model: this.model,
@@ -54,7 +46,7 @@ function toolCallsFor(request: ModelRequest): ToolCall[] {
   if (lastStep || !tools.length) return []
   // Duyệt xong rồi thì chỉ soạn bản cuối, không đụng tới file lần nữa.
   if (wantsFile(prompt) && !prompt.includes('ĐÃ ĐƯỢC DUYỆT') && tools.some((tool) => tool.name === READ_TOOLS.list)) return fileCallsFor(request)
-  const id = `gia-lap-${turns.length + 1}`
+  const id = `model-gia-${turns.length + 1}`
   const documents = [...system.matchAll(/^- (\S+\/\S+\.(?:md|txt))$/gm)].map((match) => match[1]!)
   const document = documents.find((name) => name.startsWith('design/')) ?? documents[0]
   const read = { id, name: 'read_document', input: { document } }
@@ -90,7 +82,7 @@ function sampleFile(path: string, title: string): string {
       return { name: index < QUESTS.length ? name : `${name} (${Math.floor(index / QUESTS.length) + 1})`, goal }
     })
     : [{ name: 'Ý đầu tiên', goal: 'Nội dung mẫu' }, { name: 'Ý thứ hai', goal: 'Nội dung mẫu' }]
-  const note = 'Nội dung mẫu của chế độ giả lập, không phải do model viết.'
+  const note = 'Nội dung mẫu của model giả, không phải do model viết.'
   if (/\.json$/i.test(path)) return `${JSON.stringify({ note, task: title, status: 'bản nháp', items }, null, 2)}\n`
   return `# ${title}\n\n${note}\nTrạng thái: bản nháp\n\n${items.map(({ name, goal }, index) => `${index + 1}. ${name}: ${goal}`).join('\n')}\n`
 }
@@ -102,8 +94,8 @@ function sampleFile(path: string, title: string): string {
 function fileCallsFor(request: ModelRequest): ToolCall[] {
   const { agentId, turns, tools } = request
   const title = titleOf(request).normalize('NFC')
-  const id = (index = 0) => `gia-lap-${turns.length + 1}-${index}`
-  const path = (fileNameIn(assignment(request.prompt)) ?? `gia-lap/ghi-chu-${agentId}.md`).replaceAll('\\', '/').replace(/^\.\//, '')
+  const id = (index = 0) => `model-gia-${turns.length + 1}-${index}`
+  const path = (fileNameIn(assignment(request.prompt)) ?? `model-gia/ghi-chu-${agentId}.md`).replaceAll('\\', '/').replace(/^\.\//, '')
   const can = (name: string) => tools.some((tool) => tool.name === name)
   const before = turns.at(-1)?.results[0]
   if (/thử chặn/i.test(title)) {
@@ -145,25 +137,25 @@ function planFor(prompt: string): PlanOutput {
   const file = fileNameIn(text)
   if (!file) return samplePlan(title)
   const agentId = /test|bug|kiểm thử/i.test(text) ? 'qa' : /quảng cáo/i.test(text) ? 'marketing' : /prompt|texture|icon/i.test(text) ? 'art' : /\.(?:cs|js|ts|lua|py|shader|hlsl)$/i.test(file) ? 'dev' : 'design'
-  return { summary: `Giao một agent tạo file ${file}.`, tasks: [{ agentId, title, detail: `Việc mẫu của chế độ giả lập. Lưu kết quả vào file ${file}.` }] }
+  return { summary: `Giao một agent tạo file ${file}.`, tasks: [{ agentId, title, detail: `Việc mẫu của model giả. Lưu kết quả vào file ${file}.` }] }
 }
 
 /** Mục tiêu nhắc tới người chơi hoặc số liệu thì giao cho ba agent làm việc trên dữ liệu giả. */
 const samplePlan = (title: string): PlanOutput => (/ticket|phản hồi|retention|gian lận|roas|cpi|chiến dịch|người chơi/i.test(title) ? {
   summary: 'Chia mục tiêu thành 3 việc mẫu cho Support, Live Ops và UA.',
   tasks: [
-    { agentId: 'support', title: `Tóm tắt phản hồi của người chơi cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập.' },
-    { agentId: 'liveops', title: `Kiểm tra retention, gian lận và kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập.' },
-    { agentId: 'ua', title: `Phân tích ROAS và CPI cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Chỉ đề xuất bật, tắt chiến dịch.' },
+    { agentId: 'support', title: `Tóm tắt phản hồi của người chơi cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả.' },
+    { agentId: 'liveops', title: `Kiểm tra retention, gian lận và kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả.' },
+    { agentId: 'ua', title: `Phân tích ROAS và CPI cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Chỉ đề xuất bật, tắt chiến dịch.' },
   ],
 } : {
   summary: 'Chia mục tiêu thành 5 việc mẫu cho Game Design, QA, Marketing, Lập trình và Art.',
   tasks: [
-    { agentId: 'design', title: `Soát GDD và cân bằng kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Đọc GDD, tìm chỗ mâu thuẫn và mô phỏng 30 ngày.' },
-    { agentId: 'qa', title: `Viết test case từ GDD cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Bao gồm cả trường hợp biên.' },
-    { agentId: 'marketing', title: `Viết 3 biến thể quảng cáo Việt, Anh, Trung cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Chỉ dùng tính năng có trong GDD.' },
-    { agentId: 'dev', title: `Viết code mẫu cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Chỉ đề xuất, không sửa mã nguồn.' },
-    { agentId: 'art', title: `Viết prompt asset 2D cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Chưa tạo ảnh.' },
+    { agentId: 'design', title: `Soát GDD và cân bằng kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Đọc GDD, tìm chỗ mâu thuẫn và mô phỏng 30 ngày.' },
+    { agentId: 'qa', title: `Viết test case từ GDD cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Bao gồm cả trường hợp biên.' },
+    { agentId: 'marketing', title: `Viết 3 biến thể quảng cáo Việt, Anh, Trung cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Chỉ dùng tính năng có trong GDD.' },
+    { agentId: 'dev', title: `Viết code mẫu cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Chỉ đề xuất, không sửa mã nguồn.' },
+    { agentId: 'art', title: `Viết prompt asset 2D cho mục tiêu: ${title}`, detail: 'Việc mẫu của model giả. Chưa tạo ảnh.' },
   ],
 })
 
@@ -206,7 +198,7 @@ function resultFor(request: ModelRequest): AgentOutput {
       : group !== 'none' ? 'Đã soạn đề xuất, chờ Tổng giám đốc duyệt.'
       : children.length ? `Đã tổng hợp ${children.length} việc từ các agent.` : 'Đã phân tích và soạn xong bản nháp.',
     result: [
-      'Đây là câu trả lời mẫu của chế độ giả lập, không phải kết quả thật.',
+      'Đây là câu trả lời mẫu của model giả, không phải kết quả thật.',
       ...(readOnly ? ['CHƯA tạo hay sửa file nào: agent này chỉ có quyền đọc. Hãy giao việc cho Lập trình, Marketing, Game Design, QA hoặc Art.'] : []),
       `Việc: ${title}`,
       ...(revision ? [`Đã sửa lần ${revision[1]} theo ghi chú:\n${revision[2]}`] : []),
@@ -220,9 +212,9 @@ function resultFor(request: ModelRequest): AgentOutput {
     group,
     request: {
       action: title,
-      reason: 'Lý do mẫu của chế độ giả lập',
+      reason: 'Lý do mẫu của model giả',
       cost: COST[group] ?? 'Không tốn tiền',
-      impact: 'Ảnh hưởng mẫu của chế độ giả lập',
+      impact: 'Ảnh hưởng mẫu của model giả',
       reversible: group === 'release' || group === 'money' ? 'Khó hoàn tác' : 'Hoàn tác được',
     },
   }

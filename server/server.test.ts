@@ -6,11 +6,11 @@ import { readConfig } from './config'
 import { openDb } from './db'
 import { AnthropicProvider } from './llm/anthropic'
 import { Gateway, type GatewayOptions } from './llm/gateway'
-import { MockProvider } from './llm/mock'
+import { MockProvider } from './testing/mock'
 import { type AgentOutput, type ModelProvider, type ModelReply, type ModelRequest, ProviderError } from './llm/types'
 import { classify } from './policy'
 import { Runner } from './runner'
-import { NEEDS_APPROVAL, READ_ONLY } from './simulator'
+import { NEEDS_APPROVAL, READ_ONLY } from './testing/titles'
 import { Store } from './store'
 import { vnDay, vnDayStart } from './time'
 
@@ -23,7 +23,6 @@ const reply = (patch: Partial<ModelReply> = {}): ModelReply => ({ model: 'm', in
 class FakeProvider implements ModelProvider {
   readonly name = 'Thử'
   readonly model = 'm'
-  readonly simulated = false
   requests: ModelRequest[] = []
   answer: (request: ModelRequest) => Promise<ModelReply> = async () => reply()
   maxInputTokens() { return 1000 }
@@ -37,7 +36,7 @@ const NOON = Date.parse('2026-12-24T05:00:00Z')
 
 function setup(options: Partial<GatewayOptions> = {}, provider: ModelProvider = new FakeProvider(), store = new Store(openDb(':memory:'), () => clock.now)) {
   // 1000 token vào + tối đa 5000 token ra, 40 USD/triệu token ra: giữ 0,2 USD, thật tốn 0,04 USD.
-  const gateway = new Gateway(store, provider, { price: { input: 0, output: 40 }, dailyLimitUsd: 1, enforceBudget: true, retryDelays: [0, 0], ...options })
+  const gateway = new Gateway(store, provider, { price: { input: 0, output: 40 }, dailyLimitUsd: 1, retryDelays: [0, 0], ...options })
   const runner = new Runner(store, gateway, 5000)
   return { store, gateway, runner, provider: provider as FakeProvider }
 }
@@ -75,7 +74,7 @@ describe('hạn mức mỗi ngày', () => {
     const { store, runner } = setup()
     runner.assign(task())
     await runner.settled()
-    const costs = store.costs(1, true)
+    const costs = store.costs(1)
     expect(costs.recentCalls).toMatchObject([{ status: 'ok', inputTokens: 1000, outputTokens: 1000, costUsd: 0.04, agentId: 'sales' }])
     expect(costs.spentUsd).toBeCloseTo(0.04)
     expect(costs.reservedUsd).toBe(0)
@@ -88,7 +87,7 @@ describe('hạn mức mỗi ngày', () => {
     for (const id of ['dev', 'marketing', 'sales', 'support', 'it'] as const) runner.assign(task('Viết báo cáo tuần', id))
     await runner.settled()
     expect(provider.requests).toHaveLength(2)
-    expect(store.costs(0.5, true).spentUsd).toBeCloseTo(0.4)
+    expect(store.costs(0.5).spentUsd).toBeCloseTo(0.4)
     expect(store.tasksWith('paused')).toHaveLength(3)
   })
 
@@ -110,11 +109,11 @@ describe('hạn mức mỗi ngày', () => {
     provider.answer = async () => { throw new ProviderError('mất mạng', { maybeBilled: true, retryable: false }) }
     runner.assign(task())
     await runner.settled()
-    expect(store.costs(1, true).spentUsd).toBeCloseTo(0.2)
+    expect(store.costs(1).spentUsd).toBeCloseTo(0.2)
     provider.answer = async () => { throw new ProviderError('sai key', { maybeBilled: false, retryable: false }) }
     runner.assign(task())
     await runner.settled()
-    expect(store.costs(1, true).spentUsd).toBeCloseTo(0.2)
+    expect(store.costs(1).spentUsd).toBeCloseTo(0.2)
     expect(store.agents().find((agent) => agent.id === 'sales')?.status).toBe('error')
   })
 
@@ -127,7 +126,7 @@ describe('hạn mức mỗi ngày', () => {
     const id = runner.assign(task())
     await runner.settled()
     expect(store.task(id)?.status).toBe('awaiting')
-    expect(store.costs(1, true).recentCalls.map((call) => call.status)).toEqual(['ok', 'error', 'error'])
+    expect(store.costs(1).recentCalls.map((call) => call.status)).toEqual(['ok', 'error', 'error'])
   })
 
   it('câu trả lời hỏng vẫn được ghi chi phí', async () => {
@@ -136,7 +135,7 @@ describe('hạn mức mỗi ngày', () => {
     const id = runner.assign(task())
     await runner.settled()
     expect(store.task(id)?.status).toBe('failed')
-    expect(store.costs(1, true).spentUsd).toBeCloseTo(0.04)
+    expect(store.costs(1).spentUsd).toBeCloseTo(0.04)
   })
 })
 
@@ -303,7 +302,7 @@ it('khởi động lại: việc dở dang thành lỗi, tiền đã giữ vẫn
   const next = setup({}, new FakeProvider(), store)
   next.runner.recover()
   expect(store.task(id)?.status).toBe('failed')
-  expect(store.costs(1, true).spentUsd).toBeCloseTo(0.2)
+  expect(store.costs(1).spentUsd).toBeCloseTo(0.2)
   next.runner.retry(id)
   await next.runner.settled()
   expect(store.task(id)?.status).toBe('awaiting')
@@ -323,15 +322,12 @@ it('tiền chỉ đang được giữ trước thì chờ lần gọi khác xong
   await runner.settled()
   expect(ids.map((id) => store.task(id)?.status)).toEqual(['awaiting', 'awaiting', 'awaiting'])
   expect(most).toBeLessThanOrEqual(0.3)
-  expect(store.costs(1, true).spentUsd).toBeCloseTo(0.12)
+  expect(store.costs(1).spentUsd).toBeCloseTo(0.12)
 })
 
 describe('cấu hình', () => {
-  it('không có key thì giả lập và không áp hạn mức', () => {
-    expect(readConfig({})).toMatchObject({ provider: 'mock', enforceBudget: false, dailyLimitUsd: 1 })
-  })
-  it('chọn Claude thì luôn áp hạn mức', () => {
-    expect(readConfig({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k', MOCK_ENFORCE_LIMIT: 'false' })).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-6', price: { input: 4, output: 20 }, enforceBudget: true })
+  it('chọn Claude thì dùng model và giá của Claude', () => {
+    expect(readConfig({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' })).toMatchObject({ provider: 'anthropic', apiKey: 'k', model: 'claude-opus-5-6', price: { input: 4, output: 20 }, dailyLimitUsd: 1 })
   })
   it('từ chối model chưa có giá và hạn mức sai', () => {
     expect(() => readConfig({ AI_MODEL: 'la' })).toThrow('Chưa có giá')
@@ -340,7 +336,7 @@ describe('cấu hình', () => {
 })
 
 describe('Claude', () => {
-  const request: ModelRequest = { agentId: 'it', taskId: 1, system: 'hệ thống', prompt: 'việc', maxOutputTokens: 6000, demo: false, turns: [], tools: [], lastStep: false, output: 'result' }
+  const request: ModelRequest = { agentId: 'it', taskId: 1, system: 'hệ thống', prompt: 'việc', maxOutputTokens: 6000, turns: [], tools: [], lastStep: false, output: 'result' }
   const provider = (respond: () => Response) => {
     const bodies: Record<string, unknown>[] = []
     const client = new Anthropic({
@@ -385,7 +381,7 @@ describe('Claude', () => {
 describe('API', () => {
   const local = { host: 'localhost:8787' }
   const api = () => {
-    const parts = setup({ enforceBudget: false }, new MockProvider(() => 0))
+    const parts = setup({ dailyLimitUsd: 100 }, new MockProvider())
     return { ...parts, ...createApp(parts) }
   }
 
@@ -418,6 +414,27 @@ describe('API', () => {
     expect((await revise({ note: 'Ngắn lại' })).statusCode).toBe(200)
     await runner.settled()
     expect(store.task(id)?.result).toContain('Đã sửa lần 1 theo ghi chú:\n1. Ngắn lại')
+    await app.close()
+  })
+
+  it('chưa có key: báo rõ, không nhận việc, không gọi model, vẫn từ chối và đồng ý kết quả thường được', async () => {
+    const { store, runner } = setup()
+    const ids = [runner.assign(task()), runner.assign(task('Viết báo cáo tháng', 'it')), runner.assign(task('Hoàn tiền 3 người chơi', 'support'))]
+    await runner.settled()
+    const without = setup({ missingKey: 'GEMINI_API_KEY' }, new FakeProvider(), store)
+    const { app } = createApp(without)
+    const post = (url: string, payload: object = {}) => app.inject({ method: 'POST', url, headers: local, payload })
+    expect((await app.inject({ url: '/api/state', headers: local })).json<Snapshot>().mode).toMatchObject({ missingKey: 'GEMINI_API_KEY', quotaResetAt: null })
+    const [plain, other, money] = ids.map((id) => store.approvalsOf(id)[0]!.id)
+    for (const [url, payload] of [['/api/tasks', { agentId: 'it', title: 'Đọc nhật ký' }], [`/api/approvals/${plain}/revise`, { note: 'Ngắn lại' }], [`/api/approvals/${money}/approve`, {}]] as const) {
+      const refused = await post(url, payload)
+      expect(refused.statusCode, url).toBe(409)
+      expect(refused.json().error).toContain('GEMINI_API_KEY')
+    }
+    expect((await post(`/api/approvals/${plain}/approve`)).statusCode).toBe(200)
+    expect((await post(`/api/approvals/${other}/reject`)).statusCode).toBe(200)
+    expect(ids.map((id) => store.task(id)?.status)).toEqual(['done', 'rejected', 'awaiting'])
+    expect(without.provider.requests).toEqual([])
     await app.close()
   })
 
