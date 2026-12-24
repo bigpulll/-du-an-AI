@@ -1,6 +1,6 @@
 /** Kiểu dữ liệu và nhãn dùng chung cho backend và giao diện. */
 
-export const AGENT_IDS = ['dev', 'marketing', 'sales', 'support', 'it', 'pm', 'design', 'qa'] as const
+export const AGENT_IDS = ['dev', 'marketing', 'sales', 'support', 'it', 'pm', 'design', 'qa', 'art'] as const
 export type AgentId = (typeof AGENT_IDS)[number]
 export type AgentStatus = 'working' | 'idle' | 'meeting' | 'waiting' | 'error'
 export type TaskStatus = 'queued' | 'running' | 'delegating' | 'awaiting' | 'done' | 'failed' | 'paused' | 'rejected'

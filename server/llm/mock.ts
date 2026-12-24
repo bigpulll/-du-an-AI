@@ -76,11 +76,13 @@ const SAMPLE_ECONOMY: EconomyInput = {
 }
 
 const planFor = (title: string): PlanOutput => ({
-  summary: 'Chia mục tiêu thành 3 việc mẫu cho Game Design, QA và Marketing.',
+  summary: 'Chia mục tiêu thành 5 việc mẫu cho Game Design, QA, Marketing, Lập trình và Art.',
   tasks: [
     { agentId: 'design', title: `Soát GDD và cân bằng kinh tế game cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Đọc GDD, tìm chỗ mâu thuẫn và mô phỏng 30 ngày.' },
     { agentId: 'qa', title: `Viết test case từ GDD cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Bao gồm cả trường hợp biên.' },
-    { agentId: 'marketing', title: `Soạn ý tưởng giới thiệu cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Ba ý tưởng ngắn.' },
+    { agentId: 'marketing', title: `Viết 3 biến thể quảng cáo Việt, Anh, Trung cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Chỉ dùng tính năng có trong GDD.' },
+    { agentId: 'dev', title: `Viết code mẫu cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Chỉ đề xuất, không sửa mã nguồn.' },
+    { agentId: 'art', title: `Viết prompt asset 2D cho mục tiêu: ${title}`, detail: 'Việc mẫu của chế độ giả lập. Chưa tạo ảnh.' },
   ],
 })
 

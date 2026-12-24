@@ -43,7 +43,7 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 - Backend Node.js (Fastify) và SQLite trong `server/`, kiểu dữ liệu dùng chung trong `shared/types.ts`. Giao diện nhận dữ liệu qua `src/lib/live.ts`, không tự giữ bản riêng.
 - SQLite dùng `node:sqlite` có sẵn trong Node.js. Không thêm thư viện cần biên dịch native: máy của Tổng giám đốc chạy Windows, không có Visual Studio.
 - Mọi lần gọi model đi qua `server/llm/gateway.ts`: giữ tiền trước, ghi token và chi phí, dừng khi có thể vượt hạn mức ngày. Không gọi SDK ở chỗ khác.
-- Vai trò và tài liệu của agent nằm trong `agents/<mã>/`. Công cụ của agent ở `server/tools.ts` chỉ được đọc hoặc tính toán.
+- Vai trò và tài liệu của agent nằm trong `agents/<mã>/`. Marketing chỉ dùng tính năng có trong GDD, Lập trình chỉ đề xuất và không đọc hay sửa mã nguồn, Art chỉ viết mô tả và prompt. Công cụ của agent ở `server/tools.ts` chỉ được đọc hoặc tính toán.
 - Mỗi việc tối đa `MAX_STEPS` lượt gọi model, mỗi lần làm lại được đếm lại từ đầu. Ghi chú duyệt cũ được gửi kèm việc mới của agent, nhưng không bao giờ được coi là sự cho phép. Chỉ PM giao được việc cho agent khác, tối đa `MAX_CHILDREN` việc.
 - `AI_PROVIDER` trong `.env` chọn nhà cung cấp: `mock` (mặc định), `gemini` hoặc `anthropic`. Có API key mà chưa chọn thì vẫn giả lập. Ngoài model, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định và cho agent soạn tiếp.
 - Backend chưa có đăng nhập nên chỉ nghe ở máy này. Không mở ra mạng khi chưa làm đăng nhập.

@@ -39,7 +39,7 @@ export const ENTRANCE = { z: 0, width: 1.8 }
 
 export type ItemKind =
   | 'desk' | 'ceoDesk' | 'shelf' | 'whiteboard' | 'plant' | 'floorLamp' | 'sofa' | 'arcade'
-  | 'roundTable' | 'serverRack' | 'meetingTable' | 'chair' | 'screen' | 'counter' | 'fridge'
+  | 'roundTable' | 'serverRack' | 'meetingTable' | 'chair' | 'screen' | 'counter' | 'fridge' | 'easel'
 
 /** Hình chiếu xuống sàn khi chưa xoay: [x nhỏ, x lớn, z nhỏ, z lớn] quanh điểm đặt. */
 export const FOOTPRINT: Record<ItemKind, [number, number, number, number]> = {
@@ -53,11 +53,12 @@ export const FOOTPRINT: Record<ItemKind, [number, number, number, number]> = {
   arcade: [-0.36, 0.36, -0.42, 0.42],
   roundTable: [-0.45, 0.45, -0.45, 0.45],
   serverRack: [-0.4, 0.4, -0.42, 0.42],
-  meetingTable: [-1.7, 1.7, -0.65, 0.65],
+  meetingTable: [-1.9, 1.9, -0.65, 0.65],
   chair: [-0.27, 0.27, -0.27, 0.27],
   screen: [-1.1, 1.1, -0.06, 0.06],
   counter: [-1.6, 1.6, -0.35, 0.35],
   fridge: [-0.36, 0.36, -0.36, 0.36],
+  easel: [-0.42, 0.42, -0.3, 0.3],
 }
 
 export interface Item {
@@ -80,8 +81,11 @@ export const ITEMS: Item[] = [
   item('dev', 'shelf', -6.75, -6.72),
   item('dev', 'arcade', -13.45, -4.45, 1),
   item('dev', 'whiteboard', -13.8, -2.8, 1),
-  item('dev', 'floorLamp', -10.9, -1.65),
-  item('dev', 'plant', -9.6, -1.75),
+  item('dev', 'floorLamp', -13.6, -1.65),
+  // Góc Art, quay lưng về hành lang.
+  item('dev', 'desk', -11.3, -1.85, 2),
+  item('dev', 'easel', -9.7, -3.5, 1),
+  item('dev', 'plant', -8.6, -1.75),
 
   item('marketing', 'desk', -4.9, -6.4),
   item('marketing', 'desk', -2.8, -6.4),
@@ -127,11 +131,12 @@ export const ITEMS: Item[] = [
   item('meeting', 'chair', 2.5, 3.25, 2),
   item('meeting', 'chair', 3.7, 3.25, 2),
   item('meeting', 'chair', 4.9, 3.25, 2),
-  item('meeting', 'chair', 2.5, 5.35, 0),
-  item('meeting', 'chair', 3.7, 5.35, 0),
-  item('meeting', 'chair', 4.9, 5.35, 0),
-  item('meeting', 'chair', 1.6, 4.3, 3),
-  item('meeting', 'chair', 5.8, 4.3, 1),
+  item('meeting', 'chair', 1.95, 5.35, 0),
+  item('meeting', 'chair', 3.12, 5.35, 0),
+  item('meeting', 'chair', 4.28, 5.35, 0),
+  item('meeting', 'chair', 5.45, 5.35, 0),
+  item('meeting', 'chair', 1.4, 4.3, 3),
+  item('meeting', 'chair', 6, 4.3, 1),
   item('meeting', 'screen', 3.7, 1.5),
   item('meeting', 'whiteboard', -0.8, 4.8, 1),
   item('meeting', 'floorLamp', -0.6, 6.6),

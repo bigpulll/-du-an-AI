@@ -159,7 +159,10 @@ describe('tài liệu của agent', () => {
     expect(files.list('qa')).toEqual(['qa/mau-bao-cao.md', 'design/gdd-mau.md'])
     expect(files.list('pm')).toEqual(['pm/cach-chia-viec.md', 'design/gdd-mau.md'])
     expect(files.list('it')).toEqual([])
-    for (const id of ['pm', 'design', 'qa'] as const) expect(files.role(id)).toMatch(/^# /)
+    expect(files.list('marketing')).toEqual(['marketing/huong-dan-quang-cao.md', 'design/gdd-mau.md'])
+    expect(files.list('dev')).toEqual(['dev/quy-uoc-ky-thuat.md', 'design/gdd-mau.md'])
+    expect(files.list('art')).toEqual(['art/huong-dan-hinh-anh.md', 'design/gdd-mau.md'])
+    for (const id of ['pm', 'design', 'qa', 'marketing', 'dev', 'art'] as const) expect(files.role(id)).toMatch(/^# /)
   })
 
   it('không đọc được gì ngoài danh sách, kể cả qua liên kết', () => {
@@ -173,6 +176,11 @@ describe('tài liệu của agent', () => {
     for (const path of ['design/lien-ket.md', 'design/../../bi-mat.md', '../.env', '/etc/passwd', 'pm/cach-chia-viec.md']) {
       expect(() => files.document('design', path), path).toThrow('Không có tài liệu')
     }
+  })
+
+  it('Marketing, Lập trình và Art chỉ có công cụ đọc tài liệu', () => {
+    const files = new AgentFiles()
+    for (const id of ['marketing', 'dev', 'art'] as const) expect(toolsFor(id, files).map((tool) => tool.name)).toEqual(['read_document'])
   })
 
   it('gọi sai công cụ thì báo lỗi cho model, không làm hỏng việc', () => {
@@ -247,7 +255,8 @@ it('dữ liệu bản cũ được giữ nguyên khi nâng cấp', () => {
   expect(store.taskDetail(7)).toMatchObject({ title: 'Việc cũ', status: 'awaiting', steps: 0, parent: null, approvals: [{ id: 3 }] })
   expect(store.decideApproval(3, 'revised', 'Viết lại')).toBe(true)
   expect(store.db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
-  expect(store.agents()).toHaveLength(8)
+  expect(store.agents()).toHaveLength(9)
+  expect(store.agents().find((agent) => agent.id === 'it')?.role).toContain('nhật ký hệ thống')
   const parentId = store.createTask({ agentId: 'pm', title: 'Mới', detail: '', group: null })
   expect(parentId).toBe(8)
   expect(store.moveTask(parentId, ['queued'], { status: 'delegating' })).toBe(true)
@@ -291,11 +300,14 @@ it('giả lập chạy trọn một mục tiêu của PM', async () => {
   const runner = new Runner(store, new Gateway(store, new MockProvider(() => 0), { price: { input: 4, output: 20 }, dailyLimitUsd: 1, enforceBudget: false }), 6000)
   const id = runner.assign({ agentId: 'pm', title: 'Hoàn thiện GDD chương 1', detail: '', group: null })
   await runner.settled()
-  for (const child of store.childrenOf(id)) runner.decide(store.approvalsOf(child.id)[0]!.id, child.agentId === 'marketing' ? 'rejected' : 'approved', null)
+  expect(store.childrenOf(id).map((child) => [child.agentId, child.status, store.approvalsOf(child.id)[0]?.group])).toEqual([
+    ['design', 'awaiting', 'none'], ['qa', 'awaiting', 'none'], ['marketing', 'awaiting', 'ads'], ['dev', 'awaiting', 'none'], ['art', 'awaiting', 'none'],
+  ])
+  for (const child of store.childrenOf(id)) runner.decide(store.approvalsOf(child.id)[0]!.id, child.agentId === 'qa' ? 'rejected' : 'approved', null)
   await runner.settled()
   runner.decide(store.approvalsOf(id)[0]!.id, 'approved', null)
   const task = store.taskDetail(id)!
   expect(task.status).toBe('done')
-  expect(task.children.map((child) => child.status)).toEqual(['done', 'done', 'rejected'])
+  expect(task.children.map((child) => child.status)).toEqual(['done', 'rejected', 'done', 'done', 'done'])
   expect(store.task(task.children[0]!.id)?.result).toContain('Kéo tốt: mua lần đầu ngày 7')
 })

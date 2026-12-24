@@ -72,17 +72,22 @@ Agent không có công cụ nào để thực hiện hành động. Duyệt xong
 
 Riêng Game Design và QA, từ về tiền không tính khi việc đang nói về tiền trong game, ví dụ vàng hoặc NPC. Có dấu hiệu tiền thật thì vẫn tính.
 
-## PM, Game Design và QA
+## Agent có tệp vai trò và tài liệu riêng
 
 | Agent | Làm gì | Đọc được |
 | --- | --- | --- |
-| PM | Chia mục tiêu thành tối đa 6 việc, giao cho 7 agent còn lại, xong hết thì viết báo cáo | `agents/pm/tai-lieu/`, tài liệu của Game Design |
+| PM | Chia mục tiêu thành tối đa 6 việc, giao cho 8 agent còn lại, xong hết thì viết báo cáo | `agents/pm/tai-lieu/`, tài liệu của Game Design |
 | Game Design | Hội thoại NPC, nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game | `agents/design/tai-lieu/` |
 | QA | Test case từ GDD, báo cáo bug từ mô tả được giao. Chưa chạy game | `agents/qa/tai-lieu/`, tài liệu của Game Design |
+| Marketing | Biến thể quảng cáo tiếng Việt, Anh, Trung giản thể, chỉ dùng tính năng có trong GDD | `agents/marketing/tai-lieu/`, tài liệu của Game Design |
+| Lập trình (mã `dev`) | Code mẫu, gợi ý tối ưu shader, phân tích lỗi. Chỉ đề xuất, không đọc hay sửa mã nguồn | `agents/dev/tai-lieu/`, tài liệu của Game Design |
+| Art | Mô tả phong cách, prompt asset 2D và texture nháp. Chưa tạo ảnh | `agents/art/tai-lieu/`, tài liệu của Game Design |
 
 - Sửa vai trò ở `agents/<mã>/vai-tro.md`. Thêm tài liệu `.md` hoặc `.txt` vào `tai-lieu/`, tối đa 60 KB mỗi tệp. Có hiệu lực từ việc tiếp theo, không cần khởi động lại.
 - Khi dùng model thật, nội dung tài liệu agent đọc được gửi tới Anthropic hoặc Google. Đừng để bí mật trong đó.
 - `agents/design/tai-lieu/gdd-mau.md` là GDD mẫu, cố ý có vài chỗ mâu thuẫn để thử.
+- Engine trong `agents/dev/tai-lieu/quy-uoc-ky-thuat.md` đang tạm ghi là Unity. Hãy sửa theo dự án thật.
+- Việc quảng cáo thuộc nhóm nhạy cảm: đồng ý xong thì Marketing soạn thêm bản hoàn chỉnh, tốn thêm lượt gọi model.
 - Phần mô phỏng kinh tế do code tính (`server/economy.ts`), kể cả ở chế độ giả lập.
 - Mỗi việc có tối đa 6 lượt gọi model, tới lượt cuối phải trả kết quả. Duyệt, yêu cầu sửa hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì model quá tải không tính là một lượt.
 - Chỉ PM giao được việc, và không giao được cho chính mình.
@@ -101,7 +106,7 @@ Hạn mức, ghi chi phí và phê duyệt không phải sửa.
 ## Mã nguồn
 
 - `server/`: API, SQLite, hàng đợi việc, lớp gọi model, giả lập.
-- `agents/`: vai trò và tài liệu của PM, Game Design, QA.
+- `agents/`: vai trò và tài liệu riêng của từng agent. Kinh doanh, CSKH và IT chưa có.
 - `shared/types.ts`: kiểu dữ liệu, nhãn và màu trạng thái dùng chung.
 - `src/pages/`, `src/lib/`: các trang và phần nhận dữ liệu realtime. `useAgents()` trong `src/lib/live.ts` trả về trạng thái các agent.
 - `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. `VITE_DEMO=1 npm run build` tạo bản xem thử dùng dữ liệu mẫu, không cần backend.
