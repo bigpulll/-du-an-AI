@@ -26,6 +26,7 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 - Chưa được duyệt thì dừng ở bản nháp. Im lặng không phải là đồng ý.
 - Mỗi lần duyệt chỉ có hiệu lực cho đúng việc đó. Nội dung hoặc số tiền thay đổi thì xin duyệt lại.
 - Không chắc việc có thuộc bốn nhóm trên không thì coi như có.
+- Riêng Game Design và QA: tiền trong game (vàng, giá món đồ) không thuộc nhóm Tiền. Tiền thật thì vẫn thuộc.
 - Mọi lần xin duyệt, duyệt và từ chối đều ghi vào Nhật ký.
 
 ## API key và bí mật
@@ -39,7 +40,10 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 
 - Vite, React, TypeScript, React Three Fiber.
 - Backend Node.js (Fastify) và SQLite trong `server/`, kiểu dữ liệu dùng chung trong `shared/types.ts`. Giao diện nhận dữ liệu qua `src/lib/live.ts`, không tự giữ bản riêng.
+- SQLite dùng `node:sqlite` có sẵn trong Node.js. Không thêm thư viện cần biên dịch native: máy của Tổng giám đốc chạy Windows, không có Visual Studio.
 - Mọi lần gọi model đi qua `server/llm/gateway.ts`: giữ tiền trước, ghi token và chi phí, dừng khi có thể vượt hạn mức ngày. Không gọi SDK ở chỗ khác.
+- Vai trò và tài liệu của agent nằm trong `agents/<mã>/`. Công cụ của agent ở `server/tools.ts` chỉ được đọc hoặc tính toán.
+- Mỗi việc tối đa `MAX_STEPS` lượt gọi model. Chỉ PM giao được việc cho agent khác, tối đa `MAX_CHILDREN` việc.
 - Không có `ANTHROPIC_API_KEY` trong `.env` thì chạy giả lập. Ngoài Claude, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định và cho agent soạn tiếp.
 - Backend chưa có đăng nhập nên chỉ nghe ở máy này. Không mở ra mạng khi chưa làm đăng nhập.
 - Màu trạng thái khai báo ở một nơi và dùng chung cho mọi trang, kể cả văn phòng 3D. Trạng thái luôn có chữ hoặc biểu tượng đi kèm, không chỉ dựa vào màu.

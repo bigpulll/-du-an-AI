@@ -5,7 +5,7 @@ export function Staff({ data }: PageProps) {
   return (
     <>
       <h1>Nhân sự AI</h1>
-      <p className="lead">Mỗi phòng ban có một agent. Agent chỉ đọc, phân tích và soạn nháp. Việc về tiền, quảng cáo, tài khoản và phát hành luôn chờ bạn duyệt.</p>
+      <p className="lead">PM chia mục tiêu của bạn cho các agent khác rồi tổng hợp báo cáo. Mọi agent chỉ đọc, phân tích và soạn nháp. Việc về tiền, quảng cáo, tài khoản và phát hành luôn chờ bạn duyệt.</p>
       <ul className="staff">
         {data.agents.map((agent) => (
           <li key={agent.id}>

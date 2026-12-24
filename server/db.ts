@@ -1,8 +1,46 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import Database from 'better-sqlite3'
+import { DatabaseSync } from 'node:sqlite'
 
-export type Db = Database.Database
+export type Db = DatabaseSync
+
+/** Hoặc ghi xong hết, hoặc không ghi gì. work phải chạy đồng bộ, và không được lồng nhau. */
+export function transaction<T>(db: Db, work: () => T): T {
+  // IMMEDIATE: giữ quyền ghi ngay từ đầu, nên số liệu đọc để quyết định không bị đổi giữa chừng.
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = work()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK')
+    } catch {
+      // SQLite có thể đã tự huỷ giao dịch, ví dụ khi đầy ổ đĩa. Lỗi gốc mới là lỗi cần báo.
+    }
+    throw error
+  }
+}
+
+const tasksTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  agent_id TEXT NOT NULL REFERENCES agents(id),
+  parent_id INTEGER REFERENCES tasks(id),
+  title TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  declared_group TEXT,
+  demo INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'delegating', 'awaiting', 'done', 'failed', 'paused', 'rejected')),
+  summary TEXT,
+  result TEXT,
+  error TEXT,
+  steps INTEGER NOT NULL DEFAULT 0,
+  -- Cuộc trao đổi dở dang với model, dạng JSON, để việc tạm dừng vì hết ngân sách chạy tiếp được.
+  session TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  finished_at INTEGER
+);`
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS agents (
@@ -14,21 +52,7 @@ CREATE TABLE IF NOT EXISTS agents (
   mood TEXT NOT NULL DEFAULT 'idle' CHECK (mood IN ('idle', 'meeting', 'error')),
   position INTEGER NOT NULL
 );
-CREATE TABLE IF NOT EXISTS tasks (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  agent_id TEXT NOT NULL REFERENCES agents(id),
-  title TEXT NOT NULL,
-  detail TEXT NOT NULL,
-  declared_group TEXT,
-  demo INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'awaiting', 'done', 'failed', 'paused', 'rejected')),
-  summary TEXT,
-  result TEXT,
-  error TEXT,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  finished_at INTEGER
-);
+${tasksTable('tasks')}
 CREATE INDEX IF NOT EXISTS tasks_by_status ON tasks(status, agent_id);
 CREATE TABLE IF NOT EXISTS approvals (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,14 +93,33 @@ CREATE TABLE IF NOT EXISTS costs (
   cost_usd REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS costs_by_day ON costs(day);
-PRAGMA user_version = 1;
+CREATE INDEX IF NOT EXISTS tasks_by_parent ON tasks(parent_id);
+PRAGMA user_version = 2;
 `
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
-  const db = new Database(path)
-  db.pragma('journal_mode = WAL')
-  db.pragma('foreign_keys = ON')
+  const db = new DatabaseSync(path)
+  // Đợi tối đa 5 giây nếu bản backend cũ chưa tắt hẳn.
+  db.exec('PRAGMA busy_timeout = 5000')
+  db.exec('PRAGMA journal_mode = WAL')
+  // Đổi bảng phải làm khi chưa bật khoá ngoại, theo hướng dẫn của SQLite.
+  db.exec('PRAGMA foreign_keys = OFF')
+  const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
+  if (version === 1) transaction(db, () => migrateTasks(db))
   db.exec(SCHEMA)
+  db.exec('PRAGMA foreign_keys = ON')
   return db
+}
+
+/** Bản 1 chưa có việc con, đếm bước và trạng thái "delegating". SQLite không sửa được CHECK nên phải dựng lại bảng. */
+function migrateTasks(db: Db) {
+  const kept = 'id, agent_id, title, detail, declared_group, demo, status, summary, result, error, created_at, updated_at, finished_at'
+  db.exec(`
+    ${tasksTable('tasks_new')}
+    INSERT INTO tasks_new (${kept}) SELECT ${kept} FROM tasks;
+    DROP TABLE tasks;
+    ALTER TABLE tasks_new RENAME TO tasks;
+    PRAGMA user_version = 2;
+  `)
 }
