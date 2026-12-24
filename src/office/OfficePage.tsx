@@ -10,9 +10,11 @@ import { FpsMeter } from './FpsMeter'
 import { Lights } from './Lights'
 import './office.css'
 import { People } from './People'
+import { Quality } from './Quality'
 import { DEMO, useOffice } from './source'
 
-export default function OfficePage() {
+/** paused: có hộp thoại che phía trên, không cần vẽ liên tục. */
+export default function OfficePage({ paused }: { paused: boolean }) {
   const camera = useRef<CameraHandle>(null)
   const [explored, setExplored] = useState(false)
   const [fontReady, setFontReady] = useState(false)
@@ -35,7 +37,7 @@ export default function OfficePage() {
     <div className="office">
       <Canvas
         shadows="percentage"
-        dpr={[1, 1.75]}
+        frameloop={paused ? 'demand' : 'always'}
         camera={{ fov: FOV, near: 1, far: 220 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
         aria-label="Văn phòng nhìn chéo từ trên xuống, gồm tám khu: Phát triển game, Marketing, Kinh doanh, Tổng giám đốc, CSKH, IT, phòng họp và khu pha cà phê."
@@ -46,16 +48,17 @@ export default function OfficePage() {
         <Building />
         <People agents={agents} selected={selected} onSelect={setSelected} />
         {fps === 'measuring' && <FpsMeter onDone={setFps} />}
+        <Quality />
         <CameraRig ref={camera} follow={agent ? selected : null} onExplore={() => setExplored(true)} />
       </Canvas>
       <Bubbles agents={agents} selected={selected} onSelect={setSelected} />
       {!agents.length && (
-        <p className="office-status" role="status">
+        <p data-keep-clear className="office-status" role="status">
           {link === 'connecting' ? 'Đang tải trạng thái agent…' : link === 'lost' ? 'Chưa nối được với backend nên văn phòng đang trống. Chạy npm run dev, nhân vật sẽ tự hiện ra.' : 'Chưa có agent nào.'}
         </p>
       )}
-      {DEMO && <p className="office-status demo">Bản xem thử, dữ liệu mẫu</p>}
-      <div className={agent ? 'camera-controls beside-panel' : 'camera-controls'}>
+      {DEMO && <p data-keep-clear className="office-status demo">Bản xem thử, dữ liệu mẫu</p>}
+      <div data-keep-clear className={agent ? 'camera-controls beside-panel' : 'camera-controls'}>
         <button type="button" className="button icon" aria-label="Phóng to" onClick={() => camera.current?.zoom(0.75)}>+</button>
         <button type="button" className="button icon" aria-label="Thu nhỏ" onClick={() => camera.current?.zoom(1.33)}>−</button>
         <button type="button" className="button" onClick={() => { deselect(); camera.current?.home() }}>Về góc mặc định</button>

@@ -1,20 +1,27 @@
 /* isolation: giữ bong bóng nằm dưới menu và hộp thoại của trang. */
 .office { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
 .bubble-anchor { position: absolute; top: 0; left: 0; pointer-events: none; visibility: hidden; }
-.bubble-anchor:has(.selected, :hover) { z-index: 1500 !important; }
+.bubble-anchor:has(.selected, :hover, :focus-visible) { z-index: 1500 !important; }
 .bubble {
-  position: absolute; left: 0; bottom: 6px; translate: -50% calc(-1px * var(--lift, 0)); transition: translate .2s; width: max-content; max-width: 168px; padding: 4px 9px; border: 1px solid #2a4d5d; border-radius: 8px;
+  position: absolute; left: 0; bottom: 6px; translate: calc(-50% + 1px * var(--shift, 0)) calc(-1px * var(--lift, 0)); transition: translate .2s; width: max-content; max-width: 168px; padding: 4px 9px; border: 1px solid #2a4d5d; border-radius: 8px;
   background: rgba(7, 26, 36, .9); color: var(--text); font: inherit; font-size: 13px; line-height: 1.35; text-align: center; cursor: pointer; pointer-events: auto; user-select: none;
 }
 /* Cuống nối bong bóng với đầu nhân vật, dài ra khi bong bóng phải nhấc lên để tránh nhau. */
 .bubble::after {
-  content: ''; position: absolute; top: 100%; left: 50%; width: 2px; height: calc(6px + 1px * var(--lift, 0)); margin-left: -1px; background: #7fa3b1; transition: height .2s; pointer-events: none;
+  /* Gốc nằm đúng trên đầu nhân vật, thân hướng về đáy bong bóng. */
+  content: ''; position: absolute; bottom: calc(-6px - 1px * var(--lift, 0)); left: calc(50% - 1px * var(--shift, 0)); width: 2px; height: var(--stem, 6px); margin-left: -1px; rotate: var(--tilt, 0rad); transform-origin: bottom; background: #7fa3b1; transition: height .2s, bottom .2s, left .2s, rotate .2s; pointer-events: none;
 }
 .bubble:hover, .bubble.selected { border-color: var(--accent); }
 .bubble.selected::after { background: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .bubble, .bubble::after { transition: none; } }
 .bubble-name { display: block; font-weight: 600; white-space: nowrap; }
 .bubble-task { display: block; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+/* Khu đông người: chỉ hiện tên. Tên việc hiện thành ô riêng phía trên, không làm đổi cỡ bong bóng nên các bong bóng khác đứng yên. */
+.bubble.compact { padding: 2px 8px; }
+.bubble.compact .bubble-task { display: none; }
+.bubble.compact:is(:hover, :focus-visible, .selected) .bubble-task {
+  display: block; position: absolute; left: 50%; bottom: calc(100% + 4px); translate: -50% 0; width: max-content; max-width: 240px; padding: 4px 9px; border: 1px solid var(--accent); border-radius: 8px; background: var(--surface); white-space: normal; pointer-events: none;
+}
 .office-status { position: absolute; z-index: 2000; top: 16px; left: 24px; max-width: min(46ch, calc(100% - 340px)); padding: 9px 14px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 14px; }
 .office-status.demo { top: auto; left: auto; right: 16px; bottom: 16px; }
 .office .camera-controls, .office .hint { z-index: 2000; }
@@ -27,7 +34,7 @@
 .agent-panel dl { margin: 14px 0 18px; }
 .agent-panel dt { color: var(--muted); font-size: 14px; }
 .agent-panel dd { margin: 2px 0 12px; overflow-wrap: anywhere; }
-.agent-panel > .button { width: 100%; }
+.panel-actions { display: grid; gap: 8px; }
 .camera-controls.beside-panel { right: 372px; }
 /* Trên điện thoại có bảng chi tiết phía dưới nên chỉ đo trên máy tính. */
 .fps { position: absolute; z-index: 2000; right: 16px; bottom: 64px; max-width: min(360px, calc(100% - 32px)); padding: 14px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 14px; overflow-wrap: anywhere; user-select: text; }

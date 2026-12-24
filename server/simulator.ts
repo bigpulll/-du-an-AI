@@ -59,8 +59,8 @@ export function startSimulator(store: Store, runner: Runner, watching: () => boo
 }
 
 export function step(store: Store, runner: Runner) {
-  // Agent đang chờ duyệt và PM đang chờ các agent khác thì không nhận thêm việc mẫu.
-  const free = store.agents().filter((agent) => agent.status !== 'working' && agent.status !== 'waiting' && !(agent.id === 'pm' && agent.status === 'meeting' && agent.currentTaskId !== null))
+  // Agent đang chờ duyệt, đang họp nhận việc và PM đang chờ các agent khác thì không nhận thêm việc mẫu.
+  const free = store.agents().filter((agent) => agent.status !== 'working' && agent.status !== 'waiting' && !(agent.status === 'meeting' && agent.currentTaskId !== null))
   if (!free.length) return
   const agent = pick(free)
   // Việc mẫu bị lỗi thì tự chạy lại, để việc lỗi không dồn mãi.

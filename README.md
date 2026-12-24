@@ -159,4 +159,4 @@ Hạn mức, ghi chi phí và phê duyệt không phải sửa.
 - `agents/`: vai trò và tài liệu riêng của từng agent. Kinh doanh và IT chưa có.
 - `shared/types.ts`: kiểu dữ liệu, nhãn và màu trạng thái dùng chung.
 - `src/pages/`, `src/lib/`: các trang và phần nhận dữ liệu realtime. `useAgents()` trong `src/lib/live.ts` trả về trạng thái các agent.
-- `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. `VITE_DEMO=1 npm run build` tạo bản xem thử dùng dữ liệu mẫu, không cần backend.
+- `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. `VITE_DEMO=1 npm run build` tạo bản xem thử dùng dữ liệu mẫu, không cần backend. PM chia việc xong thì các agent được giao họp cùng PM 15 giây rồi mới bắt đầu làm (`BRIEFING_MS` ở `server/index.ts`). Nút Đo FPS trên trang đo trong 10 giây; máy vẽ dưới 45 FPS liền 3 giây thì trang tự giảm độ nét.

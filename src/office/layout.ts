@@ -35,6 +35,9 @@ export const ROOMS: Room[] = [
   { id: 'cafe', name: 'Pha cà phê', x0: 7.5, x1: 14, ...front, door: { x: 10.8, width: 4, leaf: false }, color: '#b98a5a' },
 ]
 
+/** Khu chứa điểm này; undefined là hành lang. */
+export const roomAt = (x: number, z: number) => ROOMS.find((room) => x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1)
+
 export const ENTRANCE = { z: 0, width: 1.8 }
 
 export type ItemKind =

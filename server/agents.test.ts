@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import Anthropic from '@anthropic-ai/sdk'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { type AgentId, MAX_STEPS } from '../shared/types'
 import { AgentFiles } from './agents'
 import { openDb } from './db'
@@ -310,4 +310,58 @@ it('giả lập chạy trọn một mục tiêu của PM', async () => {
   expect(task.status).toBe('done')
   expect(task.children.map((child) => child.status)).toEqual(['done', 'rejected', 'done', 'done', 'done'])
   expect(store.task(task.children[0]!.id)?.result).toContain('Kéo tốt: mua lần đầu ngày 7')
+})
+
+describe('họp giao việc', () => {
+  const BRIEFING = 15_000
+  const plan: PlanOutput = { summary: 'Chia việc', tasks: [{ agentId: 'design', title: 'Viết nhiệm vụ', detail: '' }, { agentId: 'qa', title: 'Viết test case', detail: '' }] }
+  const open = (now: () => number) => {
+    const store = new Store(openDb(':memory:'), now, BRIEFING)
+    let calls = 0
+    const provider: ModelProvider = { name: 'Thử', model: 'm', simulated: false, maxInputTokens: () => 1000, call: async () => reply(calls++ ? done : plan) }
+    const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 0 }, dailyLimitUsd: 1, enforceBudget: false }), 5000)
+    const statusOf = (id: AgentId) => store.agents().find((agent) => agent.id === id)!
+    return { store, runner, statusOf }
+  }
+
+  it('PM và các agent được giao cùng họp, tan họp thì tự bắt đầu làm', async () => {
+    vi.useFakeTimers()
+    try {
+      const { store, runner, statusOf } = open(Date.now)
+      const goal = runner.assign({ agentId: 'pm', title: 'Mục tiêu', detail: '', group: null })
+      await runner.settled()
+      expect(statusOf('pm')).toMatchObject({ status: 'meeting', currentTaskId: goal })
+      expect(statusOf('design')).toMatchObject({ status: 'meeting', currentTask: 'Viết nhiệm vụ' })
+      expect(statusOf('qa').status).toBe('meeting')
+      expect(statusOf('art').status).toBe('idle')
+
+      await vi.advanceTimersByTimeAsync(BRIEFING - 100)
+      expect(store.childrenOf(goal).map((task) => task.status)).toEqual(['queued', 'queued'])
+      await vi.advanceTimersByTimeAsync(200)
+      await runner.settled()
+      expect(statusOf('design').status).toBe('waiting')
+      expect(statusOf('pm').status).toBe('meeting')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('đang có kết quả chờ duyệt vẫn vào họp, và làm được việc khác được giao thẳng', async () => {
+    const clock = { now: 1_000_000 }
+    const { store, runner, statusOf } = open(() => clock.now)
+    for (const agentId of ['pm', 'qa'] as const) {
+      const old = store.createTask({ agentId, title: 'Việc cũ', detail: '', group: null })
+      store.moveTask(old, ['queued'], { status: 'awaiting' })
+    }
+    runner.assign({ agentId: 'pm', title: 'Mục tiêu', detail: '', group: null })
+    await runner.settled()
+    expect([statusOf('pm').status, statusOf('qa').status]).toEqual(['meeting', 'meeting'])
+    const direct = runner.assign({ agentId: 'qa', title: 'Việc gấp', detail: '', group: null })
+    expect(store.task(direct)?.status).toBe('running')
+    expect(statusOf('qa').status).toBe('working')
+    await runner.settled()
+    clock.now += BRIEFING
+    expect([statusOf('pm').status, statusOf('qa').status]).toEqual(['waiting', 'waiting'])
+    runner.stop()
+  })
 })

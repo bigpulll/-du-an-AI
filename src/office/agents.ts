@@ -1,4 +1,4 @@
-import type { Agent } from '../../shared/types'
+import type { Agent, Approval } from '../../shared/types'
 import type { Item } from './layout'
 
 export interface Spot {
@@ -76,9 +76,18 @@ export type CastId = keyof typeof CAST
 export const CAST_IDS = Object.keys(CAST) as CastId[]
 
 /** Phần dữ liệu của agent mà văn phòng cần. */
-export type OfficeAgent = Pick<Agent, 'name' | 'role' | 'permission' | 'status' | 'currentTask' | 'currentTaskId' | 'costToday'> & { id: CastId }
+export type OfficeAgent = Pick<Agent, 'name' | 'role' | 'permission' | 'status' | 'currentTask' | 'currentTaskId' | 'costToday'> & {
+  id: CastId
+  /** Các việc có kết quả chờ duyệt, cũ nhất trước. Agent vẫn có thể đang làm việc khác. */
+  pendingTasks: number[]
+}
 
-export const inOffice = (agents: Agent[]): OfficeAgent[] => agents.filter((agent): agent is Agent & OfficeAgent => agent.id in CAST)
+export function inOffice(agents: Agent[], approvals: Approval[]): OfficeAgent[] {
+  const pending = approvals.filter((approval) => approval.status === 'pending').sort((a, b) => a.id - b.id)
+  return agents.flatMap((agent) => (agent.id in CAST
+    ? [{ ...agent, id: agent.id as CastId, pendingTasks: pending.filter((approval) => approval.agentId === agent.id).map((approval) => approval.taskId) }]
+    : []))
+}
 
 /** Người ngồi hơi nhích về phía bàn so với tâm món đồ. */
 function seatOf({ x, z, turn }: Placement, offset: number): Spot {

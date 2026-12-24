@@ -1,10 +1,10 @@
-import { useFrame } from '@react-three/fiber'
+import { createPortal, useFrame } from '@react-three/fiber'
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Color, type Group, MathUtils, type Mesh, MeshBasicMaterial, MeshLambertMaterial, type SpriteMaterial } from 'three'
+import { Bone, Color, type Group, MathUtils, Matrix4, type Mesh, MeshBasicMaterial, MeshLambertMaterial, Skeleton, SkinnedMesh, type SpriteMaterial } from 'three'
 import { AGENT_STATUS, type AgentStatus } from '../../shared/types'
 import { CAST, type CastId, deskSeat, meetingSeat, type OfficeAgent, type Spot, visitorSpot } from './agents'
 import { claimCafeSpot, crowd, releaseCafeSpot } from './crowd'
-import { buildFigure } from './figure'
+import { buildFigure, type Joint, JOINTS } from './figure'
 import { LiveScreen } from './LiveScreen'
 import { reducedMotion } from './motion'
 import { findPath, isFree, type Point } from './nav'
@@ -25,66 +25,76 @@ const ALARM = '#ff4a3d'
 
 interface RigHandle { apply: (pose: Pose) => void }
 
-/** Bộ xương: các nhóm lồng nhau, mỗi nhóm xoay quanh một khớp. */
-function Rig({ id, holding, ref }: { id: CastId; holding: boolean; ref: Ref<RigHandle> }) {
-  const figure = useMemo(() => buildFigure(CAST[id].look), [id])
-  useEffect(() => () => Object.values(figure).forEach((geometry) => geometry.dispose()), [figure])
+type Bones = Record<Joint | 'hips', Bone>
 
-  const hips = useRef<Group>(null)
-  const torso = useRef<Group>(null)
-  const head = useRef<Group>(null)
-  const shoulders = useRef<(Group | null)[]>([])
-  const elbows = useRef<(Group | null)[]>([])
-  const thighs = useRef<(Group | null)[]>([])
-  const knees = useRef<(Group | null)[]>([])
+/** Các khớp lồng nhau, mỗi khớp là một điểm xoay. */
+function buildBones(): Bones {
+  const bone = (parent: Bone | null, x: number, y: number) => {
+    const node = new Bone()
+    node.position.set(x, y, 0)
+    parent?.add(node)
+    return node
+  }
+  const hips = bone(null, 0, 0)
+  const torso = bone(hips, 0, 0)
+  const upperArmL = bone(torso, -BODY.shoulderX, BODY.shoulderY)
+  const upperArmR = bone(torso, BODY.shoulderX, BODY.shoulderY)
+  const thighL = bone(hips, -BODY.hipX, 0)
+  const thighR = bone(hips, BODY.hipX, 0)
+  return {
+    hips, torso, upperArmL, upperArmR, thighL, thighR,
+    head: bone(torso, 0, BODY.neckY),
+    foreArmL: bone(upperArmL, 0, -BODY.upperArm),
+    foreArmR: bone(upperArmR, 0, -BODY.upperArm),
+    shinL: bone(thighL, 0, -BODY.thigh),
+    shinR: bone(thighR, 0, -BODY.thigh),
+  }
+}
+
+/** Cả người là một lưới gắn vào khung xương, nên mỗi nhân vật chỉ tốn một lệnh vẽ. */
+function Rig({ id, holding, ref }: { id: CastId; holding: boolean; ref: Ref<RigHandle> }) {
+  const { bones, body } = useMemo(() => {
+    const bones = buildBones()
+    const body = new SkinnedMesh(buildFigure(CAST[id].look), BODY_MATERIAL)
+    // Mỗi khối được dựng quanh chính khớp của nó, nên không cần tư thế gốc.
+    const skeleton = new Skeleton(JOINTS.map((joint) => bones[joint]), JOINTS.map(() => new Matrix4()))
+    body.bind(skeleton, new Matrix4())
+    body.frustumCulled = false
+    return { bones, body }
+  }, [id])
+  useEffect(() => () => {
+    body.geometry.dispose()
+    body.skeleton.dispose()
+  }, [body])
 
   useImperativeHandle(ref, () => ({
     apply(p) {
-      hips.current!.position.y = p.hipY
-      torso.current!.rotation.set(-p.lean, p.twist, p.sway)
-      head.current!.rotation.set(-p.nod, p.turn, p.tilt, 'YXZ')
-      for (let i = 0; i < 2; i++) {
-        const arm = i ? p.armR : p.armL
-        const leg = i ? p.legR : p.legL
-        shoulders.current[i]!.rotation.set(arm.swing, arm.yaw, arm.roll, 'YXZ')
-        elbows.current[i]!.rotation.x = arm.elbow
-        thighs.current[i]!.rotation.x = leg.hip
-        knees.current[i]!.rotation.x = leg.knee
+      bones.hips.position.y = p.hipY
+      bones.torso.rotation.set(-p.lean, p.twist, p.sway)
+      bones.head.rotation.set(-p.nod, p.turn, p.tilt, 'YXZ')
+      for (const side of ['L', 'R'] as const) {
+        const arm = p[`arm${side}`]
+        const leg = p[`leg${side}`]
+        bones[`upperArm${side}`].rotation.set(arm.swing, arm.yaw, arm.roll, 'YXZ')
+        bones[`foreArm${side}`].rotation.x = arm.elbow
+        bones[`thigh${side}`].rotation.x = leg.hip
+        bones[`shin${side}`].rotation.x = leg.knee
       }
     },
-  }), [])
+  }), [bones])
 
   return (
-    <group ref={hips}>
-      <group ref={torso}>
-        <mesh geometry={figure.torso} material={BODY_MATERIAL} />
-        <group ref={head} position-y={BODY.neckY}>
-          <mesh geometry={figure.head} material={BODY_MATERIAL} />
-        </group>
-        {[-1, 1].map((side, i) => (
-          <group key={side} ref={(node) => { shoulders.current[i] = node }} position={[side * BODY.shoulderX, BODY.shoulderY, 0]}>
-            <mesh geometry={figure.upperArm} material={BODY_MATERIAL} />
-            <group ref={(node) => { elbows.current[i] = node }} position-y={-BODY.upperArm}>
-              <mesh geometry={figure.foreArm} material={BODY_MATERIAL} />
-              {holding && side === 1 && (
-                <mesh position={[-0.06, -BODY.foreArm - 0.02, 0.02]} rotation-x={-0.5}>
-                  <boxGeometry args={[0.24, 0.32, 0.012]} />
-                  <meshLambertMaterial color="#fbf7ee" />
-                </mesh>
-              )}
-            </group>
-          </group>
-        ))}
-      </group>
-      {[-1, 1].map((side, i) => (
-        <group key={side} ref={(node) => { thighs.current[i] = node }} position-x={side * BODY.hipX}>
-          <mesh geometry={figure.thigh} material={BODY_MATERIAL} />
-          <group ref={(node) => { knees.current[i] = node }} position-y={-BODY.thigh}>
-            <mesh geometry={figure.shin} material={BODY_MATERIAL} />
-          </group>
-        </group>
-      ))}
-    </group>
+    <>
+      <primitive object={bones.hips} dispose={null} />
+      <primitive object={body} dispose={null} />
+      {holding && createPortal(
+        <mesh position={[-0.06, -BODY.foreArm - 0.02, 0.02]} rotation-x={-0.5}>
+          <boxGeometry args={[0.24, 0.32, 0.012]} />
+          <meshLambertMaterial color="#fbf7ee" />
+        </mesh>,
+        bones.foreArmR,
+      )}
+    </>
   )
 }
 

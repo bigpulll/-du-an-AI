@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, type BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry, TorusGeometry,
+  BoxGeometry, type BufferGeometry, CapsuleGeometry, Color, CylinderGeometry, Float32BufferAttribute, SphereGeometry, TorusGeometry, Uint16BufferAttribute,
 } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -76,21 +76,25 @@ function headParts({ shirt, skin, hair, style, accessory }: Look): BufferGeometr
   return parts
 }
 
-export interface Figure {
-  head: BufferGeometry
-  torso: BufferGeometry
-  upperArm: BufferGeometry
-  foreArm: BufferGeometry
-  thigh: BufferGeometry
-  shin: BufferGeometry
+/** Thứ tự các khớp trong khung xương, trái trước phải sau. */
+export const JOINTS = ['torso', 'head', 'upperArmL', 'foreArmL', 'upperArmR', 'foreArmR', 'thighL', 'shinL', 'thighR', 'shinR'] as const
+export type Joint = (typeof JOINTS)[number]
+
+/** Gắn cả khối vào đúng một khớp, để cả người chỉ là một lưới và một lệnh vẽ. */
+function attach(geometry: BufferGeometry, joint: Joint) {
+  const { count } = geometry.attributes.position
+  const index = JOINTS.indexOf(joint)
+  geometry.setAttribute('skinIndex', new Uint16BufferAttribute(Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : index)), 4))
+  geometry.setAttribute('skinWeight', new Float32BufferAttribute(Array.from({ length: count * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4))
+  return geometry
 }
 
 /** Mỗi khớp có gốc toạ độ ở điểm xoay; chi buông dọc theo -y, mặt quay về -z. */
-export function buildFigure(look: Look): Figure {
+export function buildFigure(look: Look): BufferGeometry {
   const { shirt } = look
   const { thigh, shin, upperArm, foreArm } = BODY
   const collar = new Color(shirt).lerp(new Color('#ffffff'), 0.55).getStyle()
-  return {
+  const limbs = {
     head: join(headParts(look)),
     torso: join([
       part(rounded(0.36, 0.44, 0.23, 0.09), shirt, [0, 0.27, 0]),
@@ -113,4 +117,12 @@ export function buildFigure(look: Look): Figure {
       part(rounded(0.125, 0.085, 0.25, 0.04), '#2f2a28', [0, -shin + 0.043, -0.05]),
     ]),
   }
+  return join([
+    attach(limbs.torso, 'torso'),
+    attach(limbs.head, 'head'),
+    attach(limbs.upperArm.clone(), 'upperArmL'), attach(limbs.upperArm, 'upperArmR'),
+    attach(limbs.foreArm.clone(), 'foreArmL'), attach(limbs.foreArm, 'foreArmR'),
+    attach(limbs.thigh.clone(), 'thighL'), attach(limbs.thigh, 'thighR'),
+    attach(limbs.shin.clone(), 'shinL'), attach(limbs.shin, 'shinR'),
+  ])
 }
