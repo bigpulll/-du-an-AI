@@ -2,18 +2,11 @@ import { EventEmitter } from 'node:events'
 import type {
   Agent, AgentId, Approval, CallStatus, Costs, Group, LogEntry, LogType, ModelCall, Snapshot, Task, TaskDetail, TaskStatus,
 } from '../shared/types'
+import { AGENTS } from './agents'
 import type { Db } from './db'
 import { vnDay, vnDayStart } from './time'
 
-const AGENTS: Pick<Agent, 'id' | 'name' | 'role'>[] = [
-  { id: 'dev', name: 'Phát triển game', role: 'Phân tích lỗi, soạn đề xuất tính năng và ghi chú cập nhật game' },
-  { id: 'marketing', name: 'Marketing', role: 'Soạn nội dung quảng bá, phân tích chiến dịch và đề xuất ngân sách' },
-  { id: 'sales', name: 'Kinh doanh', role: 'Phân tích doanh thu, giá bán và cơ hội hợp tác' },
-  { id: 'support', name: 'CSKH', role: 'Tổng hợp góp ý, soạn câu trả lời cho người chơi' },
-  { id: 'it', name: 'IT', role: 'Đọc nhật ký hệ thống, tìm nguyên nhân sự cố, đề xuất cách xử lý' },
-]
-
-const TASK_COLUMNS = 'id, agent_id AS agentId, title, status, summary, error, created_at AS createdAt, updated_at AS updatedAt, finished_at AS finishedAt'
+const TASK_COLUMNS = 'id, parent_id AS parentId, agent_id AS agentId, title, status, summary, error, created_at AS createdAt, updated_at AS updatedAt, finished_at AS finishedAt'
 const APPROVAL_COLUMNS = 'id, task_id AS taskId, agent_id AS agentId, kind AS "group", action, reason, cost, impact, reversible, status, note, created_at AS createdAt, decided_at AS decidedAt'
 const LOG_COLUMNS = 'id, at, type, agent_id AS agentId, task_id AS taskId, message'
 const CALL_COLUMNS = 'id, at, agent_id AS agentId, task_id AS taskId, provider, model, status, input_tokens AS inputTokens, output_tokens AS outputTokens, cost_usd AS costUsd'
@@ -23,12 +16,15 @@ export interface FullTask extends Task {
   declaredGroup: Group | null
   demo: 0 | 1
   result: string | null
+  steps: number
+  /** Cuộc trao đổi dở dang với model, dạng JSON. */
+  session: string | null
 }
-const FULL_TASK_COLUMNS = `${TASK_COLUMNS}, detail, declared_group AS declaredGroup, demo, result`
+const FULL_TASK_COLUMNS = `${TASK_COLUMNS}, detail, declared_group AS declaredGroup, demo, result, steps, session`
 
-type TaskPatch = Partial<Pick<FullTask, 'status' | 'summary' | 'result' | 'error' | 'finishedAt'>>
+type TaskPatch = Partial<Pick<FullTask, 'status' | 'summary' | 'result' | 'error' | 'finishedAt' | 'steps' | 'session'>>
 const PATCH_COLUMN: Record<keyof TaskPatch, string> = {
-  status: 'status', summary: 'summary', result: 'result', error: 'error', finishedAt: 'finished_at',
+  status: 'status', summary: 'summary', result: 'result', error: 'error', finishedAt: 'finished_at', steps: 'steps', session: 'session',
 }
 
 /** Mọi câu lệnh SQL nằm ở đây. Phát 'change' sau mỗi lần ghi để đẩy realtime. */
@@ -69,10 +65,6 @@ export class Store extends EventEmitter {
     return this.db.prepare('SELECT id FROM agents ORDER BY position').pluck().all() as AgentId[]
   }
 
-  agentInfo(id: AgentId) {
-    return this.db.prepare('SELECT name, role FROM agents WHERE id = ?').get(id) as { name: string; role: string }
-  }
-
   setMood(id: AgentId, mood: 'idle' | 'meeting' | 'error') {
     if (this.db.prepare('UPDATE agents SET mood = ? WHERE id = ? AND mood <> ?').run(mood, id, mood).changes) this.changed()
   }
@@ -87,9 +79,10 @@ export class Store extends EventEmitter {
     return rows.map(({ mood, ...agent }) => {
       const find = (status: TaskStatus) => latest.get(agent.id, status) as { id: number; title: string } | undefined
       const running = find('running')
+      const delegating = find('delegating')
       const waiting = find('awaiting')
-      const status = running ? 'working' : mood === 'error' ? 'error' : mood === 'meeting' ? 'meeting' : waiting ? 'waiting' : 'idle'
-      const task = status === 'working' ? running : status === 'waiting' ? waiting : status === 'error' ? find('failed') : undefined
+      const status = running ? 'working' : mood === 'error' ? 'error' : delegating || mood === 'meeting' ? 'meeting' : waiting ? 'waiting' : 'idle'
+      const task = status === 'working' ? running : status === 'meeting' ? delegating : status === 'waiting' ? waiting : status === 'error' ? find('failed') : undefined
       return {
         ...agent,
         status,
@@ -102,11 +95,11 @@ export class Store extends EventEmitter {
 
   // --- Công việc
 
-  createTask(input: { agentId: AgentId; title: string; detail: string; group: Group | null; demo?: boolean }): number {
+  createTask(input: { agentId: AgentId; title: string; detail: string; group: Group | null; demo?: boolean; parentId?: number }): number {
     const now = this.now()
     const { lastInsertRowid } = this.db.prepare(`
-      INSERT INTO tasks (agent_id, title, detail, declared_group, demo, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'queued', ?, ?)
-    `).run(input.agentId, input.title, input.detail, input.group, input.demo ? 1 : 0, now, now)
+      INSERT INTO tasks (parent_id, agent_id, title, detail, declared_group, demo, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?)
+    `).run(input.parentId ?? null, input.agentId, input.title, input.detail, input.group, input.demo ? 1 : 0, now, now)
     this.changed()
     return Number(lastInsertRowid)
   }
@@ -118,8 +111,18 @@ export class Store extends EventEmitter {
   taskDetail(id: number): TaskDetail | undefined {
     const task = this.task(id)
     if (!task) return undefined
-    const { declaredGroup: _group, demo: _demo, ...rest } = task
-    return { ...rest, approvals: this.approvalsOf(id) }
+    const { declaredGroup: _group, demo: _demo, session: _session, ...rest } = task
+    const parent = task.parentId === null ? undefined : this.task(task.parentId)
+    return {
+      ...rest,
+      parent: parent ? { id: parent.id, title: parent.title } : null,
+      children: this.db.prepare(`SELECT ${TASK_COLUMNS} FROM tasks WHERE parent_id = ? ORDER BY id`).all(id) as Task[],
+      approvals: this.approvalsOf(id),
+    }
+  }
+
+  childrenOf(id: number) {
+    return this.db.prepare(`SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE parent_id = ? ORDER BY id`).all(id) as FullTask[]
   }
 
   tasksWith(status: TaskStatus) {

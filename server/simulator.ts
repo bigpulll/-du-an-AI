@@ -7,14 +7,20 @@ export const READ_ONLY: Record<AgentId, string[]> = {
   marketing: ['Soạn 5 ý tưởng cho sự kiện Tết', 'Tổng hợp bình luận về sự kiện vừa rồi', 'Phân tích giờ người chơi vào game nhiều nhất'],
   sales: ['Viết báo cáo doanh thu tuần', 'So sánh gói nạp với ba game cùng loại', 'Phân tích tỉ lệ người chơi quay lại'],
   support: ['Soạn câu trả lời cho 18 phiếu hỗ trợ', 'Tổng hợp câu hỏi thường gặp', 'Phân loại góp ý của người chơi'],
+  pm: ['Lên kế hoạch hoàn thiện GDD chương 1', 'Chuẩn bị bản chơi thử nội bộ'],
+  design: ['Kiểm tra tính nhất quán của GDD mẫu', 'Mô phỏng cân bằng kinh tế game 30 ngày', 'Viết nhiệm vụ phụ cho Chú Bảy'],
+  qa: ['Viết test case cho mục Nhiệm vụ phụ', 'Viết test case cho mục Đền cổ'],
   it: ['Đọc nhật ký máy chủ thử nghiệm', 'Kiểm tra dung lượng ổ đĩa', 'Phân tích thời gian phản hồi trong ngày'],
 }
 
-export const NEEDS_APPROVAL: Record<AgentId, string> = {
+/** PM không có việc mẫu cần duyệt: các việc PM chia ra tự xin duyệt. */
+export const NEEDS_APPROVAL: Record<Exclude<AgentId, 'pm'>, string> = {
   dev: 'Đưa bản cập nhật 1.4 lên cửa hàng',
   marketing: 'Tăng ngân sách quảng cáo game lên 5.000.000 đ',
   sales: 'Giảm giá gói nạp cuối tuần 20%',
   support: 'Hoàn tiền 3 người chơi bị trừ tiền hai lần',
+  design: 'Đăng thông báo về cốt truyện chương 2',
+  qa: 'Tạo 5 tài khoản thử nghiệm',
   it: 'Đổi mật khẩu tài khoản quản trị máy chủ',
 }
 
@@ -27,7 +33,7 @@ export function seedDemo(store: Store, runner: Runner) {
   for (const agentId of ['marketing', 'support', 'dev'] as const) {
     runner.assign({ agentId, title: NEEDS_APPROVAL[agentId], detail: '', group: null, demo: true })
   }
-  for (const agentId of ['sales', 'it', 'marketing', 'support'] as const) {
+  for (const agentId of ['sales', 'it', 'marketing', 'support', 'design', 'qa'] as const) {
     runner.assign({ agentId, title: READ_ONLY[agentId][0]!, detail: '', group: null, demo: true })
   }
 }
@@ -46,7 +52,8 @@ export function startSimulator(store: Store, runner: Runner, watching: () => boo
 }
 
 export function step(store: Store, runner: Runner) {
-  const free = store.agents().filter((agent) => agent.status !== 'working')
+  // PM đang chờ các agent khác thì không nhận thêm mục tiêu mẫu.
+  const free = store.agents().filter((agent) => agent.status !== 'working' && !(agent.id === 'pm' && agent.status === 'meeting' && agent.currentTaskId !== null))
   if (!free.length) return
   const agent = pick(free)
   // Việc mẫu bị lỗi thì tự chạy lại, để việc lỗi không dồn mãi.
@@ -62,8 +69,8 @@ export function step(store: Store, runner: Runner) {
     store.setMood(agent.id, 'idle')
   } else {
     const waiting = store.tasksWith('awaiting')
-    const askApproval = waiting.length < MAX_PENDING && !waiting.some((task) => task.agentId === agent.id) && Math.random() < 0.3
-    const title = askApproval ? NEEDS_APPROVAL[agent.id] : pick(READ_ONLY[agent.id])
+    const askApproval = agent.id !== 'pm' && waiting.length < MAX_PENDING && !waiting.some((task) => task.agentId === agent.id) && Math.random() < 0.3
+    const title = askApproval && agent.id !== 'pm' ? NEEDS_APPROVAL[agent.id] : pick(READ_ONLY[agent.id])
     runner.assign({ agentId: agent.id, title, detail: '', group: null, demo: true })
   }
 }

@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
-import { type AgentId, type Group, GROUP_LABEL, GROUPS, type Snapshot, type TaskDetail } from '../../shared/types'
+import { type AgentId, type Group, GROUP_LABEL, GROUPS, MAX_CHILDREN, MAX_STEPS, type Snapshot, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { time } from '../lib/format'
 import { ApprovalFacts } from './Approvals'
-import { agentName, DecideButtons, RetryButton, TaskBadge, useAction } from './parts'
+import { agentName, DecideButtons, RetryButton, TaskBadge, TaskLink, useAction } from './parts'
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -35,11 +35,12 @@ export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onC
         void run(async () => onCreated((await api.assign({ agentId, title, detail, group: group || null })).id))
       }}>
         <label>Mục tiêu<input required minLength={3} maxLength={200} autoFocus value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label>Phòng ban
+        <label>Giao cho
           <select value={agentId} onChange={(event) => setAgentId(event.target.value as AgentId)}>
             {data.agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
           </select>
         </label>
+        {agentId === 'pm' && <p className="hint-text">PM chia mục tiêu thành tối đa {MAX_CHILDREN} việc, giao cho các agent khác rồi viết báo cáo. Mỗi việc đều gọi model nên tốn hơn giao thẳng cho một agent.</p>}
         <label>Mô tả, số liệu cần dùng (không bắt buộc)<textarea rows={5} maxLength={4000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
         <label>Việc này có đụng tới
           <select value={group} onChange={(event) => setGroup(event.target.value as Group | '')}>
@@ -77,7 +78,8 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
       {!task && !error && <p role="status">Đang tải…</p>}
       {task && (
         <div className="task-detail">
-          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, giao lúc {time(task.createdAt, now)}</p>
+          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, {task.parent ? 'PM giao' : 'giao'} lúc {time(task.createdAt, now)}{task.steps > 0 && `, đã dùng ${task.steps}/${MAX_STEPS} lượt`}</p>
+          {task.parent && <p>Thuộc mục tiêu: <TaskLink id={task.parent.id}>{task.parent.title}</TaskLink></p>}
           {task.error && <p className="form-error">{task.error}</p>}
           {(task.status === 'failed' || task.status === 'paused') && <div><RetryButton taskId={task.id} /></div>}
           {task.detail && <section><h3>Mô tả</h3><p className="pre">{task.detail}</p></section>}
@@ -89,7 +91,24 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
               {approval.status === 'pending' && <DecideButtons approval={approval} />}
             </section>
           ))}
-          {task.result && <section><h3>{task.status === 'done' ? 'Kết quả' : 'Bản nháp'}</h3><p className="pre">{task.result}</p></section>}
+          {task.children.length > 0 && (
+            <section>
+              <h3>Việc đã giao</h3>
+              <ul className="rows">
+                {task.children.map((child) => {
+                  // Trạng thái lấy từ dữ liệu realtime nếu có, vì việc con đổi mà việc này không đổi.
+                  const latest = data.tasks.find((item) => item.id === child.id) ?? child
+                  return (
+                    <li key={child.id}>
+                      <div className="grow"><TaskLink id={child.id}>{child.title}</TaskLink><small>{agentName(data, child.agentId)}</small></div>
+                      <TaskBadge status={latest.status} />
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+          {task.result && <section><h3>{task.status === 'done' ? (task.agentId === 'pm' ? 'Báo cáo' : 'Kết quả') : task.status === 'delegating' ? 'Cách chia việc' : 'Bản nháp'}</h3><p className="pre">{task.result}</p></section>}
         </div>
       )}
     </Dialog>

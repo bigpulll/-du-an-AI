@@ -1,4 +1,4 @@
-import type { Group } from '../shared/types'
+import type { AgentId, Group } from '../shared/types'
 
 /**
  * Lớp chặn thứ hai, độc lập với model. Cố ý bắt rộng: việc chỉ nhắc tới tiền hay
@@ -12,13 +12,29 @@ const RULES: [Exclude<Group, 'none' | 'unsure'>, string[]][] = [
 ]
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const PATTERNS = RULES.map(([group, words]) => [
-  group,
-  // Ranh giới từ theo Unicode, vì \b của JavaScript không hiểu chữ có dấu.
-  new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.map((word) => escape(word.normalize('NFC'))).join('|')})(?![\\p{L}\\p{N}])`, 'iu'),
-] as const)
+/** Ranh giới từ theo Unicode, vì \b của JavaScript không hiểu chữ có dấu. */
+function words(list: string[]) {
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((word) => escape(word.normalize('NFC'))).join('|')})(?![\\p{L}\\p{N}])`, 'iu')
+}
+const PATTERNS = RULES.map(([group, list]) => [group, words(list)] as const)
 
-export function classify(text: string): Group {
+/**
+ * Tổng giám đốc đã đồng ý: riêng Game Design và QA, từ về tiền không tính khi đang nói về tiền trong game.
+ * Có dấu hiệu tiền thật thì vẫn chặn. Ba nhóm còn lại không đổi.
+ */
+const GAME_MONEY_AGENTS: AgentId[] = ['design', 'qa']
+const GAME_CONTEXT = words(['trong game', 'kinh tế game', 'gdd', 'npc', 'nhiệm vụ phụ', 'người chơi mới', 'vàng', 'xu', 'test case'])
+const REAL_MONEY = words([
+  'tiền thật', 'hoàn tiền', 'nạp tiền', 'nạp', 'gói nạp', 'thanh toán', 'chuyển khoản', 'chi trả', 'chi phí', 'ngân sách', 'hạn mức', 'doanh thu',
+  'dịch vụ', 'bản quyền', 'thuê', 'usd', 'vnd', 'vnđ', 'đồng', 'hoan tien', 'thanh toan', 'ngan sach', 'han muc',
+])
+const CURRENCY = /[$€₫]|\d\s*(?:đ|k|tr|triệu|nghìn)(?![\p{L}\p{N}])/iu
+
+/** Bỏ trống agentId thì dùng bộ lọc rộng nhất. */
+export function classify(text: string, agentId?: AgentId): Group {
   const normal = text.normalize('NFC')
-  return PATTERNS.find(([, pattern]) => pattern.test(normal))?.[0] ?? 'none'
+  const group = PATTERNS.find(([, pattern]) => pattern.test(normal))?.[0] ?? 'none'
+  if (group !== 'money' || !agentId || !GAME_MONEY_AGENTS.includes(agentId)) return group
+  const inGame = GAME_CONTEXT.test(normal) && !REAL_MONEY.test(normal) && !CURRENCY.test(normal)
+  return inGame ? 'none' : 'money'
 }

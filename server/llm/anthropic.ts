@@ -1,12 +1,35 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema'
+import { z } from 'zod'
 import type { Effort } from '../config'
-import { AgentOutput, type ModelProvider, type ModelReply, type ModelRequest, ProviderError } from './types'
+import { type ModelProvider, type ModelReply, type ModelRequest, OUTPUTS, ProviderError, type ToolSpec } from './types'
 
-const FORMAT = zodOutputFormat(AgentOutput)
-const FORMAT_BYTES = Buffer.byteLength(JSON.stringify(FORMAT))
-/** Phần API tự thêm quanh nội dung: vai trò, hướng dẫn theo khuôn JSON. */
-const OVERHEAD_TOKENS = 1000
+const FORMATS = { result: zodOutputFormat(OUTPUTS.result), plan: zodOutputFormat(OUTPUTS.plan) }
+/** Phần API tự thêm quanh nội dung: vai trò, hướng dẫn dùng công cụ và theo khuôn JSON. */
+const OVERHEAD_TOKENS = 1500
+
+/** strict giữ tham số đúng khuôn. Các giới hạn như min, max không có trong khuôn, runner kiểm tra lại. */
+const toTool = (tool: ToolSpec): Anthropic.Tool => ({
+  name: tool.name,
+  description: tool.description,
+  strict: true,
+  input_schema: transformJSONSchema(z.toJSONSchema(tool.input)) as Anthropic.Tool.InputSchema,
+})
+
+const messagesOf = (request: ModelRequest): Anthropic.MessageParam[] => [
+  { role: 'user', content: request.prompt },
+  ...request.turns.flatMap((turn): Anthropic.MessageParam[] => [
+    { role: 'assistant', content: turn.raw as Anthropic.ContentBlockParam[] },
+    {
+      role: 'user',
+      content: [
+        ...turn.results.map((result) => ({ type: 'tool_result' as const, tool_use_id: result.callId, content: result.text, is_error: result.failed })),
+        ...(turn.note ? [{ type: 'text' as const, text: turn.note }] : []),
+      ],
+    },
+  ]),
+]
 
 export class AnthropicProvider implements ModelProvider {
   readonly name = 'Claude'
@@ -27,7 +50,8 @@ export class AnthropicProvider implements ModelProvider {
 
   maxInputTokens(request: ModelRequest) {
     // Mỗi token chiếm ít nhất một byte, nên số byte là chặn trên của số token.
-    return Buffer.byteLength(request.system) + Buffer.byteLength(request.prompt) + FORMAT_BYTES + OVERHEAD_TOKENS
+    const content = [request.system, messagesOf(request), request.tools.map(toTool), FORMATS[request.output]]
+    return Buffer.byteLength(JSON.stringify(content)) + OVERHEAD_TOKENS
   }
 
   async call(request: ModelRequest): Promise<ModelReply> {
@@ -37,8 +61,12 @@ export class AnthropicProvider implements ModelProvider {
         model: this.model,
         max_tokens: request.maxOutputTokens,
         system: request.system,
-        messages: [{ role: 'user', content: request.prompt }],
-        output_config: { effort: this.effort, format: FORMAT },
+        messages: messagesOf(request),
+        ...(request.tools.length && {
+          tools: request.tools.map(toTool),
+          tool_choice: { type: request.lastStep ? 'none' as const : 'auto' as const },
+        }),
+        output_config: { effort: this.effort, format: FORMATS[request.output] },
       })
     } catch (error) {
       throw toProviderError(error)
@@ -50,13 +78,18 @@ export class AnthropicProvider implements ModelProvider {
       inputTokens: usage.input_tokens + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0),
       outputTokens: usage.output_tokens,
       text: message.content.map((block) => (block.type === 'text' ? block.text : '')).join(''),
+      // Chỉ chạy công cụ khi model dừng đúng để gọi công cụ. Dừng vì lý do khác thì tham số có thể bị cắt dở.
+      toolCalls: message.stop_reason === 'tool_use'
+        ? message.content.flatMap((block) => (block.type === 'tool_use' ? [{ id: block.id, name: block.name, input: block.input }] : []))
+        : [],
+      raw: message.content,
       problem: problemOf(message.stop_reason),
     }
   }
 }
 
 function problemOf(stop: string | null): string | undefined {
-  if (stop === 'end_turn') return undefined
+  if (stop === 'end_turn' || stop === 'tool_use') return undefined
   if (stop === 'refusal') return 'Claude từ chối việc này vì lý do an toàn. Hãy viết lại yêu cầu rồi thử lại.'
   if (stop === 'max_tokens') return 'Câu trả lời dài quá giới hạn nên bị cắt. Hãy chia nhỏ việc hoặc tăng AI_MAX_OUTPUT_TOKENS trong .env.'
   return 'Claude không trả lời đúng khuôn. Hãy thử lại.'

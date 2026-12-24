@@ -1,9 +1,14 @@
 /** Kiểu dữ liệu và nhãn dùng chung cho backend và giao diện. */
 
-/** Trùng với mã khu trong src/office/layout.ts. */
-export type AgentId = 'dev' | 'marketing' | 'sales' | 'support' | 'it'
+export const AGENT_IDS = ['dev', 'marketing', 'sales', 'support', 'it', 'pm', 'design', 'qa'] as const
+export type AgentId = (typeof AGENT_IDS)[number]
 export type AgentStatus = 'working' | 'idle' | 'meeting' | 'waiting' | 'error'
-export type TaskStatus = 'queued' | 'running' | 'awaiting' | 'done' | 'failed' | 'paused' | 'rejected'
+export type TaskStatus = 'queued' | 'running' | 'delegating' | 'awaiting' | 'done' | 'failed' | 'paused' | 'rejected'
+
+/** Số lần gọi model tối đa cho một việc, để agent không lặp mãi. */
+export const MAX_STEPS = 6
+/** Số việc tối đa PM được chia từ một mục tiêu. */
+export const MAX_CHILDREN = 6
 
 /** Bốn nhóm luôn phải chờ duyệt. "unsure": không chắc, nên cũng phải chờ duyệt. */
 export const GROUPS = ['none', 'money', 'ads', 'accounts', 'release', 'unsure'] as const
@@ -32,6 +37,8 @@ export const AGENT_STATUS: Record<AgentStatus, StatusStyle> = {
 export const TASK_STATUS: Record<TaskStatus, StatusStyle> = {
   queued: { ...AGENT_STATUS.idle, label: 'Chờ làm' },
   running: AGENT_STATUS.working,
+  /** Chỉ PM: đã giao việc, đang chờ các agent khác làm xong. */
+  delegating: { ...AGENT_STATUS.meeting, label: 'Chờ các agent khác' },
   awaiting: AGENT_STATUS.waiting,
   done: { label: 'Hoàn thành', color: AGENT_STATUS.working.color, icon: '✓' },
   failed: AGENT_STATUS.error,
@@ -56,7 +63,7 @@ export interface Agent {
   role: string
   permission: string
   status: AgentStatus
-  /** Tên việc đang làm, đang chờ duyệt hoặc vừa lỗi. null khi rảnh hoặc họp. */
+  /** Tên việc đang làm, đang chờ duyệt, đang chờ agent khác hoặc vừa lỗi. null khi rảnh. */
   currentTask: string | null
   currentTaskId: number | null
   costToday: number
@@ -64,6 +71,8 @@ export interface Agent {
 
 export interface Task {
   id: number
+  /** Việc PM đã chia ra việc này. null khi Tổng giám đốc giao thẳng. */
+  parentId: number | null
   agentId: AgentId
   title: string
   status: TaskStatus
@@ -77,6 +86,10 @@ export interface Task {
 export interface TaskDetail extends Task {
   detail: string
   result: string | null
+  /** Số lần đã gọi model kể từ lúc giao, duyệt hoặc chạy lại gần nhất. */
+  steps: number
+  parent: Pick<Task, 'id' | 'title'> | null
+  children: Task[]
   approvals: Approval[]
 }
 

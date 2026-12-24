@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Snapshot } from '../shared/types'
+import type { AgentId, Snapshot } from '../shared/types'
 import { createApp } from './app'
 import { readConfig } from './config'
 import { openDb } from './db'
@@ -18,7 +18,7 @@ const output = (patch: Partial<AgentOutput> = {}): AgentOutput => ({
   summary: 'Xong', result: 'Nội dung', group: 'none',
   request: { action: 'Báo cáo', reason: 'r', cost: 'c', impact: 'i', reversible: 'v' }, ...patch,
 })
-const reply = (patch: Partial<ModelReply> = {}): ModelReply => ({ model: 'm', inputTokens: 1000, outputTokens: 1000, text: JSON.stringify(output()), ...patch })
+const reply = (patch: Partial<ModelReply> = {}): ModelReply => ({ model: 'm', inputTokens: 1000, outputTokens: 1000, text: JSON.stringify(output()), toolCalls: [], raw: [], ...patch })
 
 class FakeProvider implements ModelProvider {
   readonly name = 'Thử'
@@ -42,7 +42,7 @@ function setup(options: Partial<GatewayOptions> = {}, provider: ModelProvider = 
   return { store, gateway, runner, provider: provider as FakeProvider }
 }
 const clock = { now: NOON }
-const task = (title = 'Viết báo cáo tuần', agentId: 'sales' | 'marketing' | 'it' | 'dev' | 'support' = 'sales') => ({ agentId, title, detail: '', group: null })
+const task = (title = 'Viết báo cáo tuần', agentId: AgentId = 'sales') => ({ agentId, title, detail: '', group: null })
 
 afterEach(() => {
   clock.now = NOON
@@ -223,7 +223,7 @@ describe('cấu hình', () => {
 })
 
 describe('Claude', () => {
-  const request: ModelRequest = { agentId: 'it', taskId: 1, system: 'hệ thống', prompt: 'việc', maxOutputTokens: 6000, demo: false }
+  const request: ModelRequest = { agentId: 'it', taskId: 1, system: 'hệ thống', prompt: 'việc', maxOutputTokens: 6000, demo: false, turns: [], tools: [], lastStep: false, output: 'result' }
   const provider = (respond: () => Response) => {
     const bodies: Record<string, unknown>[] = []
     const client = new Anthropic({

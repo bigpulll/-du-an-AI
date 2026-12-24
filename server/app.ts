@@ -2,12 +2,11 @@ import { existsSync } from 'node:fs'
 import fastifyStatic from '@fastify/static'
 import Fastify from 'fastify'
 import { z } from 'zod'
-import { type AgentId, GROUPS, LOG_LABEL, type LogType, type Snapshot } from '../shared/types'
+import { AGENT_IDS, GROUPS, LOG_LABEL, type LogType, type Snapshot } from '../shared/types'
 import type { Gateway } from './llm/gateway'
 import { ActionError, type Runner } from './runner'
 import type { Store } from './store'
 
-const AGENT_IDS = ['dev', 'marketing', 'sales', 'support', 'it'] as const satisfies AgentId[]
 const LOG_TYPES = Object.keys(LOG_LABEL) as [LogType, ...LogType[]]
 
 const NewTask = z.object({
