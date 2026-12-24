@@ -96,6 +96,17 @@ CREATE TABLE IF NOT EXISTS costs (
 );
 CREATE INDEX IF NOT EXISTS costs_by_day ON costs(day);
 CREATE INDEX IF NOT EXISTS tasks_by_parent ON tasks(parent_id);
+-- approval_id trống khi agent còn đang làm. Bản nháp bị xoá nếu việc lỗi hoặc làm lại từ đầu.
+CREATE TABLE IF NOT EXISTS file_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  approval_id INTEGER REFERENCES approvals(id),
+  action TEXT NOT NULL CHECK (action IN ('overwrite', 'delete')),
+  path TEXT NOT NULL,
+  before TEXT NOT NULL,
+  after TEXT
+);
+CREATE INDEX IF NOT EXISTS file_changes_by_task ON file_changes(task_id, approval_id);
 PRAGMA user_version = 3;
 `
 

@@ -48,9 +48,10 @@ export const TASK_STATUS: Record<TaskStatus, StatusStyle> = {
   rejected: { label: 'Đã từ chối', color: AGENT_STATUS.idle.color, icon: '✕' },
 }
 
-export type LogType = 'task' | 'approval' | 'call' | 'error' | 'budget' | 'system'
+export type LogType = 'task' | 'file' | 'approval' | 'call' | 'error' | 'budget' | 'system'
 export const LOG_LABEL: Record<LogType, string> = {
   task: 'Công việc',
+  file: 'File',
   approval: 'Phê duyệt',
   call: 'Gọi model',
   error: 'Lỗi',
@@ -93,6 +94,19 @@ export interface TaskDetail extends Task {
   parent: Pick<Task, 'id' | 'title'> | null
   children: Task[]
   approvals: Approval[]
+  /** Đề xuất ghi đè, xoá file đi kèm từng lần xin duyệt. */
+  fileChanges: FileChange[]
+}
+
+/** Một thay đổi file trong workspace/. Chỉ được áp dụng khi lần xin duyệt đi kèm được đồng ý. */
+export interface FileChange {
+  id: number
+  approvalId: number
+  action: 'overwrite' | 'delete'
+  path: string
+  before: string
+  /** null khi xoá. */
+  after: string | null
 }
 
 export type ApprovalStatus = 'pending' | 'approved' | 'revised' | 'rejected'
@@ -123,6 +137,8 @@ export interface Approval {
   decidedAt: number | null
   /** Số lần việc này đã bị yêu cầu sửa. */
   revisions: number
+  /** Số file sẽ bị ghi đè hoặc xoá nếu đồng ý. */
+  fileChanges: number
 }
 
 export interface ReviewStats { agentId: AgentId; approved: number; revised: number; rejected: number }

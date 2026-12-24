@@ -33,7 +33,7 @@ function contentsOf(turn: Turn): unknown[] {
   return [turn.raw, { role: 'user', parts }]
 }
 
-const toFunction = (tool: ToolSpec) => ({ name: tool.name, description: tool.description, parametersJsonSchema: z.toJSONSchema(tool.input) })
+const toFunction = (tool: ToolSpec) => ({ name: tool.name, description: tool.description, parametersJsonSchema: tool.input })
 
 /**
  * Gọi thẳng REST, không cần thêm thư viện. Dùng generateContent vì API này không lưu

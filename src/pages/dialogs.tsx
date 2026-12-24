@@ -3,6 +3,7 @@ import { type AgentId, DECISION, type Group, GROUP_LABEL, GROUPS, MAX_CHILDREN, 
 import { api } from '../lib/api'
 import { time } from '../lib/format'
 import { ApprovalFacts } from './Approvals'
+import { FileChanges } from './FileChanges'
 import { agentName, RetryButton, ReviewForm, TaskBadge, TaskLink, useAction } from './parts'
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -89,6 +90,7 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
               <h3>{approval.status === 'pending' ? 'Đang chờ duyệt' : DECISION[approval.status].label}: {approval.action}</h3>
               {approval.group !== 'none' && <ApprovalFacts approval={approval} />}
               {approval.note && <p>Ghi chú của bạn: {approval.note}</p>}
+              <FileChanges changes={task.fileChanges.filter((change) => change.approvalId === approval.id)} status={approval.status} />
             </section>
           ))}
           {task.children.length > 0 && (

@@ -1,13 +1,15 @@
 import { EventEmitter } from 'node:events'
 import type {
-  Agent, AgentId, Approval, CallStatus, Costs, Decision, Group, LogEntry, LogType, ModelCall, ReviewStats, Snapshot, Task, TaskDetail, TaskStatus,
+  Agent, AgentId, Approval, CallStatus, Costs, Decision, FileChange, Group, LogEntry, LogType, ModelCall, ReviewStats, Snapshot, Task, TaskDetail, TaskStatus,
 } from '../shared/types'
 import { AGENTS } from './agents'
 import { type Db, transaction } from './db'
 import { vnDay, vnDayStart } from './time'
+import type { Change } from './workspace'
 
 const TASK_COLUMNS = 'id, parent_id AS parentId, agent_id AS agentId, title, status, summary, error, created_at AS createdAt, updated_at AS updatedAt, finished_at AS finishedAt'
-const APPROVAL_COLUMNS = 'id, task_id AS taskId, agent_id AS agentId, kind AS "group", action, reason, cost, impact, reversible, status, note, created_at AS createdAt, decided_at AS decidedAt, (SELECT COUNT(*) FROM approvals AS other WHERE other.task_id = approvals.task_id AND other.status = \'revised\') AS revisions'
+const APPROVAL_COLUMNS = 'id, task_id AS taskId, agent_id AS agentId, kind AS "group", action, reason, cost, impact, reversible, status, note, created_at AS createdAt, decided_at AS decidedAt, (SELECT COUNT(*) FROM approvals AS other WHERE other.task_id = approvals.task_id AND other.status = \'revised\') AS revisions, (SELECT COUNT(*) FROM file_changes WHERE file_changes.approval_id = approvals.id) AS fileChanges'
+const CHANGE_COLUMNS = 'id, approval_id AS approvalId, action, path, before, after'
 const LOG_COLUMNS = 'id, at, type, agent_id AS agentId, task_id AS taskId, message'
 const CALL_COLUMNS = 'id, at, agent_id AS agentId, task_id AS taskId, provider, model, status, input_tokens AS inputTokens, output_tokens AS outputTokens, cost_usd AS costUsd'
 
@@ -33,10 +35,10 @@ export class Store extends EventEmitter {
     super()
     // Dữ liệu cũ vẫn giữ, chỉ cập nhật tên và mô tả theo bản mới.
     const insert = db.prepare(`
-      INSERT INTO agents (id, name, department, role, permission, position) VALUES (?, ?, ?, ?, 'Chỉ đọc', ?)
-      ON CONFLICT (id) DO UPDATE SET name = excluded.name, department = excluded.department, role = excluded.role, position = excluded.position
+      INSERT INTO agents (id, name, department, role, permission, position) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, department = excluded.department, role = excluded.role, permission = excluded.permission, position = excluded.position
     `)
-    AGENTS.forEach((agent, index) => insert.run(agent.id, agent.name, agent.name, agent.role, index))
+    AGENTS.forEach((agent, index) => insert.run(agent.id, agent.name, agent.name, agent.role, agent.writes ? 'Đọc và tạo file. Ghi đè, xoá phải chờ duyệt' : 'Chỉ đọc', index))
   }
 
   /** Gộp nhiều lệnh ghi: hoặc xong hết, hoặc không ghi gì. */
@@ -123,6 +125,7 @@ export class Store extends EventEmitter {
       parent: parent ? { id: parent.id, title: parent.title } : null,
       children: this.db.prepare(`SELECT ${TASK_COLUMNS} FROM tasks WHERE parent_id = ? ORDER BY id`).all(id) as unknown[] as Task[],
       approvals: this.approvalsOf(id),
+      fileChanges: this.db.prepare(`SELECT ${CHANGE_COLUMNS} FROM file_changes WHERE task_id = ? AND approval_id IS NOT NULL ORDER BY id`).all(id) as unknown[] as FileChange[],
     }
   }
 
@@ -158,10 +161,12 @@ export class Store extends EventEmitter {
   // --- Phê duyệt
 
   createApproval(input: Pick<Approval, 'taskId' | 'agentId' | 'group' | 'action' | 'reason' | 'cost' | 'impact' | 'reversible'>) {
-    this.db.prepare(`
+    const { lastInsertRowid } = this.db.prepare(`
       INSERT INTO approvals (task_id, agent_id, kind, action, reason, cost, impact, reversible, status, created_at)
       VALUES (@taskId, @agentId, @group, @action, @reason, @cost, @impact, @reversible, 'pending', @now)
     `).run({ ...input, now: this.now() })
+    // Các đề xuất file soạn trong lần làm này đi cùng thẻ duyệt này.
+    this.db.prepare('UPDATE file_changes SET approval_id = ? WHERE task_id = ? AND approval_id IS NULL').run(lastInsertRowid, input.taskId)
     this.changed()
   }
 
@@ -186,6 +191,26 @@ export class Store extends EventEmitter {
       WHERE approvals.agent_id = ? AND approvals.task_id <> ? AND approvals.status <> 'pending' AND approvals.note <> ''
       ORDER BY approvals.decided_at DESC, approvals.id DESC LIMIT ?
     `).all(agentId, exceptTaskId, limit) as unknown[] as { status: Decision; note: string; title: string }[]
+  }
+
+  // --- Đề xuất thay đổi file
+
+  /** Đề xuất sau của cùng một file thay cho đề xuất trước. */
+  draftChange(taskId: number, { action, path, before, after }: Change) {
+    this.db.prepare('DELETE FROM file_changes WHERE task_id = ? AND approval_id IS NULL AND path = ?').run(taskId, path)
+    this.db.prepare('INSERT INTO file_changes (task_id, action, path, before, after) VALUES (?, ?, ?, ?, ?)').run(taskId, action, path, before, after)
+  }
+
+  hasDrafts(taskId: number): boolean {
+    return this.db.prepare('SELECT 1 FROM file_changes WHERE task_id = ? AND approval_id IS NULL LIMIT 1').get(taskId) !== undefined
+  }
+
+  dropDrafts(taskId: number) {
+    this.db.prepare('DELETE FROM file_changes WHERE task_id = ? AND approval_id IS NULL').run(taskId)
+  }
+
+  changesOf(approvalId: number) {
+    return this.db.prepare(`SELECT ${CHANGE_COLUMNS} FROM file_changes WHERE approval_id = ? ORDER BY id`).all(approvalId) as unknown[] as FileChange[]
   }
 
   reviews(): ReviewStats[] {

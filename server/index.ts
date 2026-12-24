@@ -7,6 +7,8 @@ import { Gateway } from './llm/gateway'
 import { GeminiProvider } from './llm/gemini'
 import { MockProvider } from './llm/mock'
 import type { ModelProvider } from './llm/types'
+import { FileTools } from './mcp/client'
+import { AgentFiles } from './agents'
 import { Runner } from './runner'
 import { seedDemo, startSimulator } from './simulator'
 import { Store } from './store'
@@ -30,12 +32,15 @@ async function main() {
     dailyLimitUsd: config.dailyLimitUsd,
     enforceBudget: config.enforceBudget,
   })
-  const runner = new Runner(store, gateway, config.maxOutputTokens)
+  const fileTools = new FileTools(root('workspace'))
+  const runner = new Runner(store, gateway, config.maxOutputTokens, new AgentFiles(), fileTools)
   const { app, watching } = createApp({ store, runner, gateway, webRoot: root('dist') })
 
   // Mở cổng trước: nếu một backend khác đang chạy thì dừng ở đây, không đụng vào việc của nó.
   await app.listen({ host: '127.0.0.1', port: config.port })
   runner.recover()
+  // Bật sẵn để lỗi, nếu có, hiện ngay lúc khởi động. Lỗi đã được in ra, và mỗi việc sẽ thử bật lại.
+  void fileTools.tools().catch(() => {})
   if (config.demoActivity) seedDemo(store, runner)
   runner.resumePaused()
   runner.pump()
@@ -58,6 +63,7 @@ async function main() {
     clearInterval(daily)
     runner.stop()
     await app.close()
+    await fileTools.close()
     // Dồn mọi thay đổi vào tệp .db chính, để chép riêng tệp đó đi sao lưu là đủ.
     store.db.close()
     process.exit(0)

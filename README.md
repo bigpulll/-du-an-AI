@@ -68,7 +68,7 @@ Mọi kết quả của agent đều vào trang Chờ duyệt, kể cả từng 
 
 Một việc thuộc nhóm nhạy cảm nếu một trong ba bên coi là nhạy cảm: người giao, model, hoặc bộ từ khoá trong `server/policy.ts`. Bộ từ khoá cố ý bắt rộng, nên việc chỉ nhắc tới tiền hay quảng cáo cũng tính là nhạy cảm.
 
-Agent không có công cụ nào để thực hiện hành động. Duyệt xong, agent chỉ soạn bản hoàn chỉnh.
+Ngoài file trong `workspace/`, agent không có công cụ nào để thực hiện hành động. Duyệt xong, agent chỉ soạn bản hoàn chỉnh.
 
 Riêng Game Design và QA, từ về tiền không tính khi việc đang nói về tiền trong game, ví dụ vàng hoặc NPC. Có dấu hiệu tiền thật thì vẫn tính.
 
@@ -80,7 +80,7 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 | Game Design | Hội thoại NPC, nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game | `agents/design/tai-lieu/` |
 | QA | Test case từ GDD, báo cáo bug từ mô tả được giao. Chưa chạy game | `agents/qa/tai-lieu/`, tài liệu của Game Design |
 | Marketing | Biến thể quảng cáo tiếng Việt, Anh, Trung giản thể, chỉ dùng tính năng có trong GDD | `agents/marketing/tai-lieu/`, tài liệu của Game Design |
-| Lập trình (mã `dev`) | Code mẫu, gợi ý tối ưu shader, phân tích lỗi. Chỉ đề xuất, không đọc hay sửa mã nguồn | `agents/dev/tai-lieu/`, tài liệu của Game Design |
+| Lập trình (mã `dev`) | Code mẫu, gợi ý tối ưu shader, phân tích lỗi. Chỉ thấy mã nguồn bạn chép vào `workspace/`, không chạy được code | `agents/dev/tai-lieu/`, tài liệu của Game Design |
 | Art | Mô tả phong cách, prompt asset 2D và texture nháp. Chưa tạo ảnh | `agents/art/tai-lieu/`, tài liệu của Game Design |
 
 - Sửa vai trò ở `agents/<mã>/vai-tro.md`. Thêm tài liệu `.md` hoặc `.txt` vào `tai-lieu/`, tối đa 60 KB mỗi tệp. Có hiệu lực từ việc tiếp theo, không cần khởi động lại.
@@ -95,6 +95,28 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 
 Thử giới hạn số lượt ở chế độ giả lập: giao cho QA một việc có chữ "thử lặp" trong tên.
 
+## Agent làm việc với file
+
+Agent dùng file trong thư mục `workspace/`, tự được tạo khi chạy web lần đầu. Chép file muốn agent đọc vào đó. Thư mục này không được đưa lên GitHub.
+
+| Việc | Ai | Khi nào có hiệu lực |
+| --- | --- | --- |
+| Liệt kê, đọc | Cả 9 agent | Ngay |
+| Tạo file mới | Lập trình, Marketing, Game Design, QA, Art | Ngay, có ghi Nhật ký |
+| Ghi đè, xoá | 5 agent trên đề xuất | Sau khi bạn bấm Đồng ý |
+
+- Thẻ ở trang Chờ duyệt hiện từng dòng thêm và bớt. Một lần Đồng ý áp dụng mọi thay đổi file của việc đó. Yêu cầu sửa hoặc Từ chối thì file cũ giữ nguyên.
+- File đã khác lúc agent đề xuất thì web không ghi đè mà báo lại.
+- File mới được tạo ngay, nên vẫn còn nếu bạn từ chối kết quả.
+- Bị chặn: `..`, đường dẫn tuyệt đối, symlink, junction, hard link, mọi tên `.env`, tên bắt đầu bằng dấu chấm (như `.git`), luồng dữ liệu ẩn và tên đặc biệt của Windows. Lần thử bị chặn được ghi vào Nhật ký, chọn loại "File" để xem.
+- Chỉ nhận file văn bản UTF-8, tối đa 60 KB. Không tạo được loại file bấm đúp là chạy trên Windows, như `.bat`, `.cmd`, `.ps1`, `.exe`.
+- Không có công cụ chạy lệnh. File agent viết cũng không được web hay `npm test` chạy.
+- Khi dùng model thật, nội dung file agent đọc được gửi tới Anthropic hoặc Google. Với Gemini miễn phí, Google được dùng nội dung đó, nên đừng để bí mật trong `workspace/`.
+
+Thử ở chế độ giả lập, giao cho Lập trình hoặc QA lần lượt các việc: "Viết file ghi chú", "Cập nhật file ghi chú", "Xoá file ghi chú", "Thử chặn đọc file bí mật". Các thao tác này làm thật trong `workspace/gia-lap/`.
+
+Công cụ nằm trong một MCP server riêng (`server/mcp/workspace-server.ts`), backend tự bật và không đưa API key sang. Server này không có khả năng ghi đè hay xoá, chỉ trả về đề xuất.
+
 ## Thêm nhà cung cấp model
 
 1. Viết một lớp theo `ModelProvider` trong `server/llm/types.ts`.
@@ -105,7 +127,7 @@ Hạn mức, ghi chi phí và phê duyệt không phải sửa.
 
 ## Mã nguồn
 
-- `server/`: API, SQLite, hàng đợi việc, lớp gọi model, giả lập.
+- `server/`: API, SQLite, hàng đợi việc, lớp gọi model, giả lập. Phần chặn đường dẫn ở `workspace.ts`, MCP server file ở `mcp/`.
 - `agents/`: vai trò và tài liệu riêng của từng agent. Kinh doanh, CSKH và IT chưa có.
 - `shared/types.ts`: kiểu dữ liệu, nhãn và màu trạng thái dùng chung.
 - `src/pages/`, `src/lib/`: các trang và phần nhận dữ liệu realtime. `useAgents()` trong `src/lib/live.ts` trả về trạng thái các agent.

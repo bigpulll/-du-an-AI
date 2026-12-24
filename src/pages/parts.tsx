@@ -72,6 +72,7 @@ export function ReviewForm({ approval }: { approval: Approval }) {
       <textarea ref={input} id={id} rows={2} value={note} maxLength={500} aria-invalid={missing} aria-describedby={missing ? `${id}-error` : undefined}
         onChange={(event) => { setNote(event.target.value); setMissing(false) }} />
       {missing && <p id={`${id}-error`} className="form-error" role="alert">Hãy ghi rõ cần sửa gì để agent làm lại.</p>}
+      {approval.fileChanges > 0 && <p className="hint-text">Đồng ý thì {approval.fileChanges} thay đổi file ở trên được áp dụng ngay. Yêu cầu sửa hoặc từ chối thì file cũ giữ nguyên.</p>}
       <div className="decide">
         <button type="button" className="button" disabled={busy} aria-label={`Từ chối: ${approval.action}`} onClick={() => decide('reject')}>{DECISION.rejected.label}</button>
         {left > 0 && <button type="button" className="button" disabled={busy} aria-label={`Yêu cầu sửa: ${approval.action}`} onClick={() => decide('revise')}>{DECISION.revised.label}</button>}

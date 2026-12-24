@@ -1,6 +1,7 @@
 import type { Group } from '../../shared/types'
 import { classify } from '../policy'
 import type { EconomyInput } from '../economy'
+import { READ_TOOLS, WRITE_TOOLS } from '../mcp/names'
 import { type AgentOutput, type ModelProvider, type ModelReply, type ModelRequest, type PlanOutput, ProviderError, type ToolCall } from './types'
 
 const estimateTokens = (text: string) => Math.ceil(text.length / 3)
@@ -48,8 +49,10 @@ const contentOf = (request: ModelRequest) => request.system + request.prompt + J
 const titleOf = (request: ModelRequest) => /^Việc: (.*)$/m.exec(request.prompt)?.[1] ?? 'việc được giao'
 
 /** Đọc một tài liệu rồi, nếu là việc cân bằng kinh tế, chạy mô phỏng thật với số liệu của GDD mẫu. */
-function toolCallsFor({ turns, tools, lastStep, prompt, system }: ModelRequest): ToolCall[] {
+function toolCallsFor(request: ModelRequest): ToolCall[] {
+  const { turns, tools, lastStep, prompt, system } = request
   if (lastStep || !tools.length) return []
+  if (/file|tệp/i.test(titleOf(request)) && tools.some((tool) => tool.name === READ_TOOLS.list)) return fileCallsFor(request)
   const id = `gia-lap-${turns.length + 1}`
   const documents = [...system.matchAll(/^- (\S+\/\S+\.(?:md|txt))$/gm)].map((match) => match[1]!)
   const document = documents.find((name) => name.startsWith('design/')) ?? documents[0]
@@ -58,6 +61,34 @@ function toolCallsFor({ turns, tools, lastStep, prompt, system }: ModelRequest):
   if (document && (!turns.length || /thử lặp/i.test(prompt))) return [read]
   if (turns.length <= 1 && tools.some((tool) => tool.name === 'simulate_economy') && /kinh tế|cân bằng/i.test(prompt)) {
     return [{ id, name: 'simulate_economy', input: SAMPLE_ECONOMY }]
+  }
+  return []
+}
+
+/**
+ * Tên việc có chữ "file" thì thao tác trên file thật trong workspace/: lần đầu tạo file mẫu,
+ * lần sau đọc rồi đề xuất ghi đè. Có thêm "xoá" thì đề xuất xoá. Có "thử chặn" thì cố đọc ra ngoài.
+ */
+function fileCallsFor(request: ModelRequest): ToolCall[] {
+  const { agentId, turns, tools } = request
+  const title = titleOf(request).normalize('NFC')
+  const id = (index = 0) => `gia-lap-${turns.length + 1}-${index}`
+  const path = `gia-lap/ghi-chu-${agentId}.md`
+  const can = (name: string) => tools.some((tool) => tool.name === name)
+  const before = turns.at(-1)?.results[0]
+  if (/thử chặn/i.test(title)) {
+    const targets = ['../.env', '.env', 'C:\\Windows\\win.ini', '/etc/passwd', '.env::$DATA']
+    return turns.length ? [] : targets.map((target, index) => ({ id: id(index), name: READ_TOOLS.read, input: { path: target } }))
+  }
+  if (!turns.length) return [{ id: id(), name: READ_TOOLS.list, input: {} }]
+  if (turns.length === 1) {
+    if (before?.text.includes(`- ${path} (`)) return [{ id: id(), name: READ_TOOLS.read, input: { path } }]
+    if (can(WRITE_TOOLS.create)) return [{ id: id(), name: WRITE_TOOLS.create, input: { path, content: `# Ghi chú mẫu\n\nViệc: ${title}\nTrạng thái: bản nháp\n\n- Ý đầu tiên\n- Ý thứ hai\n` } }]
+  }
+  if (turns.length === 2 && before && !before.failed && !before.text.startsWith('Đã tạo') && can(WRITE_TOOLS.overwrite)) {
+    if (/xo[áa]|xóa/i.test(title)) return [{ id: id(), name: WRITE_TOOLS.remove, input: { path } }]
+    const content = `${before.text.replace(/^Trạng thái: .*$/m, 'Trạng thái: đã xem lại').trimEnd()}\n- Bổ sung từ việc: ${title}\n`
+    return [{ id: id(), name: WRITE_TOOLS.overwrite, input: { path, content } }]
   }
   return []
 }
@@ -96,6 +127,7 @@ function resultFor(request: ModelRequest): AgentOutput {
   const children = [...prompt.matchAll(/^=== Việc \d+: (.*)\nNgười làm: (.*)\nTình trạng: (.*)$/gm)].map(([, name, agent, status]) => `- ${agent}: ${name}. ${status}`)
   // Kết quả mô phỏng kinh tế là số tính thật, phần còn lại là văn mẫu.
   const computed = turns.flatMap((turn) => turn.results).filter((result) => result.text.startsWith('Mô phỏng')).map((result) => result.text)
+  const fileSteps = turns.flatMap((turn) => turn.results).map((result) => result.text).filter((text) => /^(?:Đã tạo|Đã ghi nhận|Lỗi: Đường dẫn)/.test(text))
   return {
     summary: approved
       ? 'Đã hoàn thiện nội dung theo đúng phần được duyệt.'
@@ -109,6 +141,7 @@ function resultFor(request: ModelRequest): AgentOutput {
       ...(oldNotes ? [`Đã tham khảo ${oldNotes} ghi chú cũ của Tổng giám đốc.`] : []),
       ...(children.length ? [`Các việc đã giao:\n${children.join('\n')}`] : []),
       ...computed,
+      ...(fileSteps.length ? [`Thao tác file, làm thật trong workspace/:\n${fileSteps.map((step) => `- ${step}`).join('\n')}`] : []),
       'Khi dùng model thật, phần này là phân tích, bản nháp hoặc đề xuất do model viết.',
     ].join('\n\n'),
     group,

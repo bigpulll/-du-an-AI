@@ -9,6 +9,8 @@ export interface AgentProfile {
   name: string
   /** Mô tả ngắn, hiện trong Nhân sự AI và cho PM chọn người giao việc. */
   role: string
+  /** Được tạo file mới và đề xuất ghi đè, xoá trong workspace/. Agent nào cũng được đọc. */
+  writes?: true
   /** Có thư mục riêng trong agents/ với vai-tro.md và tai-lieu/. */
   files?: {
     /** Các thư mục tài liệu được đọc. */
@@ -21,15 +23,15 @@ export interface AgentProfile {
 }
 
 export const AGENTS: AgentProfile[] = [
-  { id: 'dev', name: 'Lập trình', role: 'Viết code mẫu, gợi ý tối ưu shader, phân tích lỗi, đề xuất tính năng. Không sửa mã nguồn', files: { reads: ['dev', 'design'], words: 1200, format: 'Riêng code viết theo ngôn ngữ lập trình, giữ thụt dòng, đặt giữa hai dòng "--- code" và "--- hết code".' } },
-  { id: 'marketing', name: 'Marketing', role: 'Viết biến thể quảng cáo Việt, Anh, Trung theo GDD, phân tích chiến dịch và đề xuất ngân sách', files: { reads: ['marketing', 'design'], words: 1200, format: 'Riêng các bản quảng cáo viết bằng đúng ngôn ngữ của bản đó.' } },
+  { id: 'dev', name: 'Lập trình', writes: true, role: 'Viết code mẫu, gợi ý tối ưu shader, phân tích lỗi, đề xuất tính năng. Chưa chạy được code', files: { reads: ['dev', 'design'], words: 1200, format: 'Riêng code viết theo ngôn ngữ lập trình, giữ thụt dòng, đặt giữa hai dòng "--- code" và "--- hết code".' } },
+  { id: 'marketing', name: 'Marketing', writes: true, role: 'Viết biến thể quảng cáo Việt, Anh, Trung theo GDD, phân tích chiến dịch và đề xuất ngân sách', files: { reads: ['marketing', 'design'], words: 1200, format: 'Riêng các bản quảng cáo viết bằng đúng ngôn ngữ của bản đó.' } },
   { id: 'sales', name: 'Kinh doanh', role: 'Phân tích doanh thu, giá bán và cơ hội hợp tác' },
   { id: 'support', name: 'CSKH', role: 'Tổng hợp góp ý, soạn câu trả lời cho người chơi' },
   { id: 'it', name: 'IT', role: 'Đọc nhật ký hệ thống, tìm nguyên nhân sự cố, đề xuất cách xử lý' },
   { id: 'pm', name: 'PM', role: 'Chia mục tiêu thành việc nhỏ, giao đúng agent, tổng hợp báo cáo', files: { reads: ['pm', 'design'], words: 700 } },
-  { id: 'design', name: 'Game Design', role: 'Viết hội thoại NPC và nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game', files: { reads: ['design'], words: 1200 } },
-  { id: 'qa', name: 'QA', role: 'Viết test case từ GDD và báo cáo bug, chưa chạy game', files: { reads: ['qa', 'design'], words: 1200 } },
-  { id: 'art', name: 'Art', role: 'Viết mô tả phong cách và prompt tạo asset 2D, texture nháp. Chưa tạo ảnh', files: { reads: ['art', 'design'], words: 1200, format: 'Riêng prompt tạo ảnh viết bằng tiếng Anh.' } },
+  { id: 'design', name: 'Game Design', writes: true, role: 'Viết hội thoại NPC và nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game', files: { reads: ['design'], words: 1200 } },
+  { id: 'qa', name: 'QA', writes: true, role: 'Viết test case từ GDD và báo cáo bug, chưa chạy game', files: { reads: ['qa', 'design'], words: 1200 } },
+  { id: 'art', name: 'Art', writes: true, role: 'Viết mô tả phong cách và prompt tạo asset 2D, texture nháp. Chưa tạo ảnh', files: { reads: ['art', 'design'], words: 1200, format: 'Riêng prompt tạo ảnh viết bằng tiếng Anh.' } },
 ]
 
 export const profileOf = (id: AgentId) => AGENTS.find((agent) => agent.id === id)!

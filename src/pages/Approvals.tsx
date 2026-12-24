@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { type Approval, DECISION, type Decision, type ReviewStats, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { count, time } from '../lib/format'
+import { FileChanges } from './FileChanges'
 import { agentName, approvalMeta, Empty, type PageProps, ReviewForm, TaskLink } from './parts'
 
 export function ApprovalFacts({ approval }: { approval: Approval }) {
@@ -18,7 +19,7 @@ export function ApprovalFacts({ approval }: { approval: Approval }) {
 /** Dài hơn mức này thì thu gọn, để hàng chờ còn lướt được. */
 const isLong = (text: string) => text.length > 700 || text.split('\n').length > 12
 
-function Result({ taskId }: { taskId: number }) {
+function Result({ taskId, approvalId }: { taskId: number; approvalId: number }) {
   const [task, setTask] = useState<TaskDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -39,6 +40,7 @@ function Result({ taskId }: { taskId: number }) {
     <div>
       <p className={long && !open ? 'pre draft closed' : 'pre draft'}>{text}</p>
       {long && <button type="button" className="link more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem toàn bộ kết quả'}</button>}
+      <FileChanges changes={task.fileChanges.filter((change) => change.approvalId === approvalId)} />
     </div>
   )
 }
@@ -49,7 +51,7 @@ function Request({ approval, data, now }: PageProps & { approval: Approval }) {
       <h2><TaskLink id={approval.taskId}>{approval.action}</TaskLink></h2>
       <small>{approvalMeta(data, approval, now)}</small>
       {approval.group !== 'none' && <ApprovalFacts approval={approval} />}
-      <Result taskId={approval.taskId} />
+      <Result taskId={approval.taskId} approvalId={approval.id} />
       <ReviewForm approval={approval} />
     </li>
   )
@@ -91,7 +93,7 @@ export function Approvals({ data, now }: PageProps) {
   return (
     <>
       <h1>Chờ duyệt</h1>
-      <p className="lead">Mọi kết quả của agent đều chờ bạn ở đây. Việc về tiền, quảng cáo, tài khoản hoặc phát hành được đồng ý thì agent soạn tiếp bản hoàn chỉnh. Web chưa nối với dịch vụ nào bên ngoài, nên không có gì tự chạy ra ngoài.</p>
+      <p className="lead">Mọi kết quả của agent đều chờ bạn ở đây. Việc về tiền, quảng cáo, tài khoản hoặc phát hành được đồng ý thì agent soạn tiếp bản hoàn chỉnh. Kết quả có kèm thay đổi file thì file chỉ bị ghi đè hoặc xoá sau khi bạn đồng ý. Web chưa nối với dịch vụ nào bên ngoài.</p>
       {!pending.length && <Empty>Không có kết quả nào đang chờ bạn.</Empty>}
       <ul className="requests">{pending.map((approval) => <Request key={approval.id} approval={approval} data={data} now={now} />)}</ul>
       <Rates data={data} />

@@ -33,3 +33,4 @@ body { background: var(--bg); color: var(--text); overflow: hidden; }
   .camera-controls { top: 12px; right: 12px; }
   .hint { left: 16px; right: 16px; }
 }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
