@@ -9,6 +9,8 @@ export type TaskStatus = 'queued' | 'running' | 'delegating' | 'awaiting' | 'don
 export const MAX_STEPS = 6
 /** Số việc tối đa PM được chia từ một mục tiêu. */
 export const MAX_CHILDREN = 6
+/** Số lần Tổng giám đốc được yêu cầu agent làm lại một việc. */
+export const MAX_REVISIONS = 2
 
 /** Bốn nhóm luôn phải chờ duyệt. "unsure": không chắc, nên cũng phải chờ duyệt. */
 export const GROUPS = ['none', 'money', 'ads', 'accounts', 'release', 'unsure'] as const
@@ -93,12 +95,22 @@ export interface TaskDetail extends Task {
   approvals: Approval[]
 }
 
-export type ApprovalStatus = 'pending' | 'approved' | 'rejected'
+export type ApprovalStatus = 'pending' | 'approved' | 'revised' | 'rejected'
+export type Decision = Exclude<ApprovalStatus, 'pending'>
 
+/** Tên gọi thống nhất cho ba quyết định. */
+export const DECISION: Record<Decision, { label: string; icon: string }> = {
+  approved: { label: 'Đồng ý', icon: '✓' },
+  revised: { label: 'Yêu cầu sửa', icon: '↺' },
+  rejected: { label: 'Từ chối', icon: '✕' },
+}
+
+/** Một lần đưa kết quả lên cho Tổng giám đốc xem. Việc làm lại thì có thêm một dòng mới. */
 export interface Approval {
   id: number
   taskId: number
   agentId: AgentId
+  /** none: kết quả thường, đồng ý là xong. Nhóm khác: đồng ý thì agent soạn tiếp bản hoàn chỉnh. */
   group: Group
   action: string
   reason: string
@@ -109,7 +121,11 @@ export interface Approval {
   note: string | null
   createdAt: number
   decidedAt: number | null
+  /** Số lần việc này đã bị yêu cầu sửa. */
+  revisions: number
 }
+
+export interface ReviewStats { agentId: AgentId; approved: number; revised: number; rejected: number }
 
 export interface LogEntry {
   id: number
@@ -154,6 +170,8 @@ export interface Snapshot {
   agents: Agent[]
   tasks: Task[]
   approvals: Approval[]
+  /** Mọi quyết định từ trước tới nay, đủ cả agent chưa có quyết định nào. */
+  reviews: ReviewStats[]
   recentLogs: LogEntry[]
   costs: Costs
   doneToday: number

@@ -1,7 +1,8 @@
-import { useId, useState } from 'react'
-import type { Approval } from '../../shared/types'
-import { time } from '../lib/format'
-import { agentName, approvalMeta, DecideButtons, Empty, type PageProps, TaskLink } from './parts'
+import { useEffect, useState } from 'react'
+import { type Approval, DECISION, type Decision, type ReviewStats, type TaskDetail } from '../../shared/types'
+import { api } from '../lib/api'
+import { count, time } from '../lib/format'
+import { agentName, approvalMeta, Empty, type PageProps, ReviewForm, TaskLink } from './parts'
 
 export function ApprovalFacts({ approval }: { approval: Approval }) {
   return (
@@ -14,18 +15,73 @@ export function ApprovalFacts({ approval }: { approval: Approval }) {
   )
 }
 
+/** Dài hơn mức này thì thu gọn, để hàng chờ còn lướt được. */
+const isLong = (text: string) => text.length > 700 || text.split('\n').length > 12
+
+function Result({ taskId }: { taskId: number }) {
+  const [task, setTask] = useState<TaskDetail | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [open, setOpen] = useState(false)
+
+  useEffect(() => {
+    let current = true
+    setError(null)
+    api.task(taskId).then((next) => current && setTask(next)).catch((cause: Error) => current && setError(cause.message))
+    return () => { current = false }
+  }, [taskId, attempt])
+
+  if (error) return <div><p className="form-error" role="alert">{error}</p><button type="button" className="button" onClick={() => setAttempt(attempt + 1)}>Tải lại</button></div>
+  if (!task) return <p className="empty" role="status">Đang tải kết quả…</p>
+  const text = task.result ?? 'Agent không để lại nội dung nào.'
+  const long = isLong(text)
+  return (
+    <div>
+      <p className={long && !open ? 'pre draft closed' : 'pre draft'}>{text}</p>
+      {long && <button type="button" className="link more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem toàn bộ kết quả'}</button>}
+    </div>
+  )
+}
+
 function Request({ approval, data, now }: PageProps & { approval: Approval }) {
-  const [note, setNote] = useState('')
-  const noteId = useId()
   return (
     <li className="request">
       <h2><TaskLink id={approval.taskId}>{approval.action}</TaskLink></h2>
       <small>{approvalMeta(data, approval, now)}</small>
-      <ApprovalFacts approval={approval} />
-      <label htmlFor={noteId}>Ghi chú cho agent (không bắt buộc)</label>
-      <input id={noteId} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
-      <DecideButtons approval={approval} note={note} />
+      {approval.group !== 'none' && <ApprovalFacts approval={approval} />}
+      <Result taskId={approval.taskId} />
+      <ReviewForm approval={approval} />
     </li>
+  )
+}
+
+const DECISIONS = Object.keys(DECISION) as Decision[]
+
+function Rates({ data }: Pick<PageProps, 'data'>) {
+  const all = data.reviews.reduce((sum, row) => ({ approved: sum.approved + row.approved, revised: sum.revised + row.revised, rejected: sum.rejected + row.rejected }), { approved: 0, revised: 0, rejected: 0 })
+  const cells = (row: Omit<ReviewStats, 'agentId'>) => {
+    const total = row.approved + row.revised + row.rejected
+    return (
+      <>
+        {DECISIONS.map((decision) => <td key={decision}>{total ? <>{Math.round((row[decision] / total) * 100)}% <small>({count(row[decision])})</small></> : '–'}</td>)}
+        <td>{count(total)}</td>
+      </>
+    )
+  }
+  return (
+    <section>
+      <h2>Tỷ lệ theo agent{data.mode.simulated && ' (giả lập)'}</h2>
+      <p className="hint-text">Mỗi quyết định của bạn tính một lượt. Việc sửa một lần rồi được đồng ý là một lượt sửa và một lượt đồng ý.</p>
+      <div className="table">
+        <table>
+          <thead><tr><th scope="col">Agent</th>{DECISIONS.map((decision) => <th scope="col" key={decision}>{DECISION[decision].label}</th>)}<th scope="col">Số lượt</th></tr></thead>
+          <tbody>
+            {data.reviews.map((row) => <tr key={row.agentId}><td>{agentName(data, row.agentId)}</td>{cells(row)}</tr>)}
+            <tr className="total"><td>Tất cả</td>{cells(all)}</tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   )
 }
 
@@ -35,22 +91,26 @@ export function Approvals({ data, now }: PageProps) {
   return (
     <>
       <h1>Chờ duyệt</h1>
-      <p className="lead">Bấm "Duyệt" sẽ ghi lại quyết định và cho agent soạn bản hoàn chỉnh. Web chưa nối với cửa hàng, quảng cáo hay thanh toán, nên không có gì tự chạy ra ngoài.</p>
-      {!pending.length && <Empty>Không có yêu cầu nào đang chờ bạn.</Empty>}
+      <p className="lead">Mọi kết quả của agent đều chờ bạn ở đây. Việc về tiền, quảng cáo, tài khoản hoặc phát hành được đồng ý thì agent soạn tiếp bản hoàn chỉnh. Web chưa nối với dịch vụ nào bên ngoài, nên không có gì tự chạy ra ngoài.</p>
+      {!pending.length && <Empty>Không có kết quả nào đang chờ bạn.</Empty>}
       <ul className="requests">{pending.map((approval) => <Request key={approval.id} approval={approval} data={data} now={now} />)}</ul>
+      <Rates data={data} />
       {decided.length > 0 && (
         <section>
           <h2>Đã xử lý</h2>
           <ul className="rows">
-            {decided.map((approval) => (
-              <li key={approval.id}>
-                <div className="grow">
-                  <TaskLink id={approval.taskId}>{approval.action}</TaskLink>
-                  <small>{agentName(data, approval.agentId)}, {time(approval.decidedAt ?? approval.createdAt, now)}{approval.note && `, ghi chú: ${approval.note}`}</small>
-                </div>
-                <span className="decision">{approval.status === 'approved' ? '✓ Đã duyệt' : '✕ Đã từ chối'}</span>
-              </li>
-            ))}
+            {decided.map((approval) => {
+              const { icon, label } = DECISION[approval.status as Decision]
+              return (
+                <li key={approval.id}>
+                  <div className="grow">
+                    <TaskLink id={approval.taskId}>{approval.action}</TaskLink>
+                    <small>{agentName(data, approval.agentId)}, {time(approval.decidedAt ?? approval.createdAt, now)}{approval.note && `, ghi chú: ${approval.note}`}</small>
+                  </div>
+                  <span className="decision"><span aria-hidden="true">{icon}</span> {label}</span>
+                </li>
+              )
+            })}
           </ul>
         </section>
       )}

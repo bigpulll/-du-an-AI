@@ -200,6 +200,6 @@ describe('gateway và runner', () => {
     after.retry(id)
     await after.settled()
     expect(seen.map((sent) => sent.turns)).toEqual([[]])
-    expect(store.task(id)).toMatchObject({ status: 'done', steps: 1 })
+    expect(store.task(id)).toMatchObject({ status: 'awaiting', steps: 1 })
   })
 })

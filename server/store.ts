@@ -1,13 +1,13 @@
 import { EventEmitter } from 'node:events'
 import type {
-  Agent, AgentId, Approval, CallStatus, Costs, Group, LogEntry, LogType, ModelCall, Snapshot, Task, TaskDetail, TaskStatus,
+  Agent, AgentId, Approval, CallStatus, Costs, Decision, Group, LogEntry, LogType, ModelCall, ReviewStats, Snapshot, Task, TaskDetail, TaskStatus,
 } from '../shared/types'
 import { AGENTS } from './agents'
 import { type Db, transaction } from './db'
 import { vnDay, vnDayStart } from './time'
 
 const TASK_COLUMNS = 'id, parent_id AS parentId, agent_id AS agentId, title, status, summary, error, created_at AS createdAt, updated_at AS updatedAt, finished_at AS finishedAt'
-const APPROVAL_COLUMNS = 'id, task_id AS taskId, agent_id AS agentId, kind AS "group", action, reason, cost, impact, reversible, status, note, created_at AS createdAt, decided_at AS decidedAt'
+const APPROVAL_COLUMNS = 'id, task_id AS taskId, agent_id AS agentId, kind AS "group", action, reason, cost, impact, reversible, status, note, created_at AS createdAt, decided_at AS decidedAt, (SELECT COUNT(*) FROM approvals AS other WHERE other.task_id = approvals.task_id AND other.status = \'revised\') AS revisions'
 const LOG_COLUMNS = 'id, at, type, agent_id AS agentId, task_id AS taskId, message'
 const CALL_COLUMNS = 'id, at, agent_id AS agentId, task_id AS taskId, provider, model, status, input_tokens AS inputTokens, output_tokens AS outputTokens, cost_usd AS costUsd'
 
@@ -81,7 +81,8 @@ export class Store extends EventEmitter {
       const running = find('running')
       const delegating = find('delegating')
       const waiting = find('awaiting')
-      const status = running ? 'working' : mood === 'error' ? 'error' : delegating || mood === 'meeting' ? 'meeting' : waiting ? 'waiting' : 'idle'
+      // Có kết quả chờ duyệt thì ở phòng Tổng giám đốc, chỉ về bàn khi có việc khác để làm.
+      const status = running ? 'working' : waiting ? 'waiting' : mood === 'error' ? 'error' : delegating || mood === 'meeting' ? 'meeting' : 'idle'
       const task = status === 'working' ? running : status === 'meeting' ? delegating : status === 'waiting' ? waiting : status === 'error' ? find('failed') : undefined
       return {
         ...agent,
@@ -168,10 +169,27 @@ export class Store extends EventEmitter {
     return this.db.prepare(`SELECT ${APPROVAL_COLUMNS} FROM approvals WHERE task_id = ? ORDER BY id`).all(taskId) as unknown[] as Approval[]
   }
 
-  decideApproval(id: number, status: 'approved' | 'rejected', note: string | null): boolean {
+  decideApproval(id: number, status: Decision, note: string | null): boolean {
     const { changes } = this.db.prepare("UPDATE approvals SET status = ?, note = ?, decided_at = ? WHERE id = ? AND status = 'pending'").run(status, note, this.now(), id)
     if (changes) this.changed()
     return changes > 0
+  }
+
+  /** Ghi chú gần nhất Tổng giám đốc để lại cho agent này ở các việc khác, mới nhất trước. */
+  notesFor(agentId: AgentId, exceptTaskId: number, limit: number) {
+    return this.db.prepare(`
+      SELECT approvals.status, approvals.note, tasks.title FROM approvals JOIN tasks ON tasks.id = approvals.task_id
+      WHERE approvals.agent_id = ? AND approvals.task_id <> ? AND approvals.status <> 'pending' AND approvals.note <> ''
+      ORDER BY approvals.decided_at DESC, approvals.id DESC LIMIT ?
+    `).all(agentId, exceptTaskId, limit) as unknown[] as { status: Decision; note: string; title: string }[]
+  }
+
+  reviews(): ReviewStats[] {
+    const total = (status: Decision) => `COUNT(CASE WHEN approvals.status = '${status}' THEN 1 END) AS ${status}`
+    return this.db.prepare(`
+      SELECT agents.id AS agentId, ${total('approved')}, ${total('revised')}, ${total('rejected')}
+      FROM agents LEFT JOIN approvals ON approvals.agent_id = agents.id GROUP BY agents.id ORDER BY agents.position
+    `).all() as unknown[] as ReviewStats[]
   }
 
   // --- Chi phí
@@ -244,6 +262,7 @@ export class Store extends EventEmitter {
           OR id IN (SELECT id FROM approvals WHERE status <> 'pending' ORDER BY decided_at DESC, id DESC LIMIT 30)
         ORDER BY created_at, id
       `).all() as unknown[] as Approval[],
+      reviews: this.reviews(),
       recentLogs: this.logs({ limit: 40 }),
       costs: this.costs(limitUsd, enforced),
       doneToday: (this.db.prepare("SELECT COUNT(*) AS total FROM tasks WHERE status = 'done' AND finished_at >= ?").get(vnDayStart(this.now())) as { total: number }).total,

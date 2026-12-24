@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
-import { type AgentId, type Group, GROUP_LABEL, GROUPS, MAX_CHILDREN, MAX_STEPS, type Snapshot, type TaskDetail } from '../../shared/types'
+import { type AgentId, DECISION, type Group, GROUP_LABEL, GROUPS, MAX_CHILDREN, MAX_STEPS, type Snapshot, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { time } from '../lib/format'
 import { ApprovalFacts } from './Approvals'
-import { agentName, DecideButtons, RetryButton, TaskBadge, TaskLink, useAction } from './parts'
+import { agentName, RetryButton, ReviewForm, TaskBadge, TaskLink, useAction } from './parts'
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -48,7 +48,7 @@ export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onC
             {GROUPS.filter((id) => id !== 'none').map((id) => <option key={id} value={id}>{GROUP_LABEL[id]}</option>)}
           </select>
         </label>
-        <p className="hint-text">Việc về tiền, quảng cáo, tài khoản hoặc phát hành sẽ tự vào Chờ duyệt.</p>
+        <p className="hint-text">Làm xong, kết quả sẽ vào Chờ duyệt để bạn xem.</p>
         {error && <p className="form-error" role="alert">{error}</p>}
         <footer><button type="button" className="button" onClick={onClose}>Huỷ</button><button type="submit" className="button primary" disabled={busy}>Giao việc</button></footer>
       </form>
@@ -60,6 +60,7 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
   const [task, setTask] = useState<TaskDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Việc đổi trạng thái thì tải lại nội dung.
+  const pending = task?.approvals.find((approval) => approval.status === 'pending')
   const version = data.tasks.find((item) => item.id === id)?.updatedAt
 
   useEffect(() => {
@@ -85,10 +86,9 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
           {task.detail && <section><h3>Mô tả</h3><p className="pre">{task.detail}</p></section>}
           {task.approvals.map((approval) => (
             <section key={approval.id}>
-              <h3>{approval.status === 'pending' ? 'Đang xin duyệt' : approval.status === 'approved' ? 'Đã duyệt' : 'Đã từ chối'}: {approval.action}</h3>
-              <ApprovalFacts approval={approval} />
+              <h3>{approval.status === 'pending' ? 'Đang chờ duyệt' : DECISION[approval.status].label}: {approval.action}</h3>
+              {approval.group !== 'none' && <ApprovalFacts approval={approval} />}
               {approval.note && <p>Ghi chú của bạn: {approval.note}</p>}
-              {approval.status === 'pending' && <DecideButtons approval={approval} />}
             </section>
           ))}
           {task.children.length > 0 && (
@@ -109,6 +109,8 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
             </section>
           )}
           {task.result && <section><h3>{task.status === 'done' ? (task.agentId === 'pm' ? 'Báo cáo' : 'Kết quả') : task.status === 'delegating' ? 'Cách chia việc' : 'Bản nháp'}</h3><p className="pre">{task.result}</p></section>}
+          {/* Đặt cuối để đọc xong kết quả rồi mới quyết định. */}
+          {pending && <section><h3>Quyết định của bạn</h3><ReviewForm key={pending.id} approval={pending} /></section>}
         </div>
       )}
     </Dialog>

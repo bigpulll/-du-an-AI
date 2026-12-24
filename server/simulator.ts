@@ -24,16 +24,17 @@ export const NEEDS_APPROVAL: Record<Exclude<AgentId, 'pm'>, string> = {
   it: 'Đổi mật khẩu tài khoản quản trị máy chủ',
 }
 
-const MAX_PENDING = 3
+/** Đủ chừng này việc chờ duyệt thì không tự tạo thêm, để hàng chờ không bị ngập. */
+const MAX_PENDING = 4
 const pick = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)]!
 
 /** Vài việc ban đầu để lần mở đầu tiên không trống. */
 export function seedDemo(store: Store, runner: Runner) {
   if (store.snapshot({ simulated: true, provider: '', model: '' }, 0, false).tasks.length) return
-  for (const agentId of ['marketing', 'support', 'dev'] as const) {
+  for (const agentId of ['marketing', 'dev'] as const) {
     runner.assign({ agentId, title: NEEDS_APPROVAL[agentId], detail: '', group: null, demo: true })
   }
-  for (const agentId of ['sales', 'it', 'marketing', 'support', 'design', 'qa'] as const) {
+  for (const agentId of ['sales', 'design'] as const) {
     runner.assign({ agentId, title: READ_ONLY[agentId][0]!, detail: '', group: null, demo: true })
   }
 }
@@ -52,8 +53,8 @@ export function startSimulator(store: Store, runner: Runner, watching: () => boo
 }
 
 export function step(store: Store, runner: Runner) {
-  // PM đang chờ các agent khác thì không nhận thêm mục tiêu mẫu.
-  const free = store.agents().filter((agent) => agent.status !== 'working' && !(agent.id === 'pm' && agent.status === 'meeting' && agent.currentTaskId !== null))
+  // Agent đang chờ duyệt và PM đang chờ các agent khác thì không nhận thêm việc mẫu.
+  const free = store.agents().filter((agent) => agent.status !== 'working' && agent.status !== 'waiting' && !(agent.id === 'pm' && agent.status === 'meeting' && agent.currentTaskId !== null))
   if (!free.length) return
   const agent = pick(free)
   // Việc mẫu bị lỗi thì tự chạy lại, để việc lỗi không dồn mãi.
@@ -67,9 +68,9 @@ export function step(store: Store, runner: Runner) {
     store.log('task', 'Vào phòng họp', agent.id)
   } else if (roll < 0.35 && agent.status !== 'idle') {
     store.setMood(agent.id, 'idle')
-  } else {
-    const waiting = store.tasksWith('awaiting')
-    const askApproval = agent.id !== 'pm' && waiting.length < MAX_PENDING && !waiting.some((task) => task.agentId === agent.id) && Math.random() < 0.3
+  } else if ((['awaiting', 'running', 'queued'] as const).reduce((total, status) => total + store.tasksWith(status).length, 0) < MAX_PENDING) {
+    // Việc đang làm cũng sẽ vào hàng chờ, nên tính luôn.
+    const askApproval = Math.random() < 0.3
     const title = askApproval && agent.id !== 'pm' ? NEEDS_APPROVAL[agent.id] : pick(READ_ONLY[agent.id])
     runner.assign({ agentId: agent.id, title, detail: '', group: null, demo: true })
   }

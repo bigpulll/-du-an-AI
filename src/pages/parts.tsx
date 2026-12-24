@@ -1,5 +1,5 @@
-import { createContext, type ReactNode, useContext, useState } from 'react'
-import { type AgentId, type Approval, AGENT_STATUS, type AgentStatus, GROUP_LABEL, type Snapshot, TASK_STATUS, type TaskStatus } from '../../shared/types'
+import { createContext, type ReactNode, useContext, useId, useRef, useState } from 'react'
+import { type AgentId, type Approval, AGENT_STATUS, type AgentStatus, DECISION, GROUP_LABEL, MAX_REVISIONS, type Snapshot, TASK_STATUS, type TaskStatus } from '../../shared/types'
 import { api } from '../lib/api'
 import { elapsed } from '../lib/format'
 
@@ -52,20 +52,39 @@ export function RetryButton({ taskId }: { taskId: number }) {
   )
 }
 
-export function DecideButtons({ approval, note }: { approval: Approval; note?: string }) {
+/** Ô ghi chú và ba quyết định. Chỗ nào cho duyệt cũng dùng chung phần này. */
+export function ReviewForm({ approval }: { approval: Approval }) {
   const { busy, error, run } = useAction()
-  const decide = (decision: 'approve' | 'reject') => run(() => api.decide(approval.id, decision, note))
+  const [note, setNote] = useState('')
+  const [missing, setMissing] = useState(false)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const id = useId()
+  const left = MAX_REVISIONS - approval.revisions
+  const decide = (decision: 'approve' | 'revise' | 'reject') => {
+    const empty = decision === 'revise' && !note.trim()
+    setMissing(empty)
+    if (empty) input.current?.focus()
+    else void run(() => api.decide(approval.id, decision, note))
+  }
   return (
-    <div className="decide">
-      <button type="button" className="button" disabled={busy} aria-label={`Từ chối: ${approval.action}`} onClick={() => decide('reject')}>Từ chối</button>
-      <button type="button" className="button approve" disabled={busy} aria-label={`Duyệt: ${approval.action}`} onClick={() => decide('approve')}>Duyệt</button>
+    <div className="review">
+      <label htmlFor={id}>{left > 0 ? 'Ghi chú cho agent, bắt buộc khi yêu cầu sửa' : 'Ghi chú cho agent (không bắt buộc)'}</label>
+      <textarea ref={input} id={id} rows={2} value={note} maxLength={500} aria-invalid={missing} aria-describedby={missing ? `${id}-error` : undefined}
+        onChange={(event) => { setNote(event.target.value); setMissing(false) }} />
+      {missing && <p id={`${id}-error`} className="form-error" role="alert">Hãy ghi rõ cần sửa gì để agent làm lại.</p>}
+      <div className="decide">
+        <button type="button" className="button" disabled={busy} aria-label={`Từ chối: ${approval.action}`} onClick={() => decide('reject')}>{DECISION.rejected.label}</button>
+        {left > 0 && <button type="button" className="button" disabled={busy} aria-label={`Yêu cầu sửa: ${approval.action}`} onClick={() => decide('revise')}>{DECISION.revised.label}</button>}
+        <button type="button" className="button approve" disabled={busy} aria-label={`Đồng ý: ${approval.action}`} onClick={() => decide('approve')}>{DECISION.approved.label}</button>
+      </div>
+      <small>{left > 0 ? `Còn ${left} lần yêu cầu sửa.` : `Đã sửa đủ ${MAX_REVISIONS} lần, chỉ còn đồng ý hoặc từ chối.`}</small>
       {error && <p className="form-error" role="alert">{error}</p>}
     </div>
   )
 }
 
 export const approvalMeta = (data: Snapshot, approval: Approval, now: number) =>
-  `${agentName(data, approval.agentId)}, ${GROUP_LABEL[approval.group].toLowerCase()}, chờ ${elapsed(approval.createdAt, now)}`
+  `${agentName(data, approval.agentId)}, ${approval.group === 'none' ? '' : `nhóm ${GROUP_LABEL[approval.group].toLowerCase()}, `}${approval.revisions ? `bản sửa lần ${approval.revisions}, ` : ''}chờ ${elapsed(approval.createdAt, now)}`
 
 export function BudgetMeter({ costs, simulated }: { costs: Snapshot['costs']; simulated: boolean }) {
   const share = Math.min(1, costs.spentUsd / costs.limitUsd)

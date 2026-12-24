@@ -126,7 +126,7 @@ describe('hạn mức mỗi ngày', () => {
     }
     const id = runner.assign(task())
     await runner.settled()
-    expect(store.task(id)?.status).toBe('done')
+    expect(store.task(id)?.status).toBe('awaiting')
     expect(store.costs(1, true).recentCalls.map((call) => call.status)).toEqual(['ok', 'error', 'error'])
   })
 
@@ -194,6 +194,106 @@ describe('phê duyệt', () => {
     expect(store.task(id)?.status).toBe('rejected')
     expect(provider.requests).toHaveLength(1)
   })
+
+  it('kết quả thường cũng chờ duyệt, đồng ý thì xong mà không gọi thêm model', async () => {
+    const { store, runner, provider } = setup()
+    const id = runner.assign(task())
+    await runner.settled()
+    expect(store.task(id)).toMatchObject({ status: 'awaiting', result: 'Nội dung' })
+    expect(store.approvalsOf(id)).toMatchObject([{ group: 'none', action: 'Viết báo cáo tuần' }])
+    runner.decide(store.approvalsOf(id)[0]!.id, 'approved', null)
+    await runner.settled()
+    expect(store.task(id)).toMatchObject({ status: 'done', finishedAt: NOON })
+    expect(provider.requests).toHaveLength(1)
+  })
+
+  it('yêu cầu sửa: làm lại từ bản cũ theo ghi chú, tối đa 2 lần', async () => {
+    const { store, runner, provider } = setup()
+    let version = 0
+    provider.answer = async () => reply({ text: JSON.stringify(output({ result: `Bản ${++version}` })) })
+    const id = runner.assign(task())
+    const revise = (note: string) => runner.decide(store.approvalsOf(id).at(-1)!.id, 'revised', note)
+    await runner.settled()
+    revise('Ngắn lại')
+    await runner.settled()
+    revise('Thêm số liệu')
+    await runner.settled()
+    expect(provider.requests[1]?.prompt).toContain('Bản 1')
+    expect(provider.requests[2]?.prompt).toMatch(/Bản 2[\s\S]*lần 2:\n1\. Ngắn lại\n2\. Thêm số liệu/)
+    expect(() => revise('Lần nữa')).toThrow('đủ 2 lần')
+    // Lần bấm bị chặn không được làm mất yêu cầu đang chờ.
+    expect(store.task(id)).toMatchObject({ status: 'awaiting', result: 'Bản 3' })
+    expect(store.approvalsOf(id).map((approval) => approval.status)).toEqual(['revised', 'revised', 'pending'])
+    runner.decide(store.approvalsOf(id).at(-1)!.id, 'approved', null)
+    expect(store.task(id)?.status).toBe('done')
+    expect(store.reviews().find((row) => row.agentId === 'sales')).toEqual({ agentId: 'sales', approved: 1, revised: 2, rejected: 0 })
+    expect(store.reviews()).toHaveLength(8)
+  })
+
+  it('sửa việc nhạy cảm thì vẫn phải xin duyệt lại đúng nhóm', async () => {
+    const { store, runner } = setup()
+    const id = runner.assign(task('Hoàn tiền cho người chơi'))
+    await runner.settled()
+    runner.decide(store.approvalsOf(id)[0]!.id, 'revised', 'Chỉ 2 người')
+    await runner.settled()
+    expect(store.approvalsOf(id)).toMatchObject([{ status: 'revised' }, { status: 'pending', group: 'money' }])
+  })
+
+  it('lần sửa bị lỗi thì chạy lại vẫn theo ghi chú', async () => {
+    const { store, runner, provider } = setup()
+    const id = runner.assign(task())
+    await runner.settled()
+    provider.answer = async () => { throw new ProviderError('mất mạng', { maybeBilled: false, retryable: false }) }
+    runner.decide(store.approvalsOf(id)[0]!.id, 'revised', 'Ngắn lại')
+    await runner.settled()
+    expect(store.task(id)?.status).toBe('failed')
+    provider.answer = async () => reply()
+    runner.retry(id)
+    await runner.settled()
+    expect(provider.requests.at(-1)?.prompt).toContain('1. Ngắn lại')
+  })
+
+  it('hết ngân sách khi đang sửa: hôm sau tự làm tiếp theo ghi chú', async () => {
+    const { store, runner, provider } = setup({ dailyLimitUsd: 0.22 })
+    const id = runner.assign(task())
+    await runner.settled()
+    runner.decide(store.approvalsOf(id)[0]!.id, 'revised', 'Ngắn lại')
+    await runner.settled()
+    expect(store.task(id)?.status).toBe('paused')
+    clock.now += 86_400_000
+    runner.resumePaused()
+    await runner.settled()
+    expect(store.task(id)?.status).toBe('awaiting')
+    expect(provider.requests.at(-1)?.prompt).toContain('1. Ngắn lại')
+  })
+
+  it('ghi chú được gửi kèm việc sau của đúng agent đó, tối đa 10 ghi chú gần nhất', async () => {
+    const { store, runner, provider } = setup()
+    for (let index = 1; index <= 11; index++) {
+      const id = runner.assign(task(`Báo cáo ${index}`))
+      await runner.settled()
+      runner.decide(store.approvalsOf(id)[0]!.id, index % 2 ? 'approved' : 'rejected', `Dặn số ${index}.`)
+    }
+    runner.assign(task('Báo cáo mới'))
+    await runner.settled()
+    const prompt = provider.requests.at(-1)!.prompt
+    expect(prompt).toContain('- Đồng ý, việc "Báo cáo 11": Dặn số 11.\n- Từ chối, việc "Báo cáo 10": Dặn số 10.')
+    expect(prompt).toContain('Dặn số 2.')
+    expect(prompt).not.toContain('Dặn số 1.')
+    runner.assign(task('Báo cáo mới', 'it'))
+    await runner.settled()
+    expect(provider.requests.at(-1)?.prompt).not.toContain('Dặn số')
+  })
+
+  it('đang chờ duyệt thì ở phòng Tổng giám đốc, kể cả khi vừa đi họp hoặc việc khác bị lỗi', async () => {
+    const { store, runner } = setup()
+    const id = runner.assign(task())
+    await runner.settled()
+    for (const mood of ['idle', 'meeting', 'error'] as const) {
+      store.setMood('sales', mood)
+      expect(store.agents().find((agent) => agent.id === 'sales'), mood).toMatchObject({ status: 'waiting', currentTaskId: id })
+    }
+  })
 })
 
 it('khởi động lại: việc dở dang thành lỗi, tiền đã giữ vẫn bị tính, chạy lại được', async () => {
@@ -206,7 +306,7 @@ it('khởi động lại: việc dở dang thành lỗi, tiền đã giữ vẫn
   expect(store.costs(1, true).spentUsd).toBeCloseTo(0.2)
   next.runner.retry(id)
   await next.runner.settled()
-  expect(store.task(id)?.status).toBe('done')
+  expect(store.task(id)?.status).toBe('awaiting')
 })
 
 describe('cấu hình', () => {
@@ -285,6 +385,22 @@ describe('API', () => {
     state = (await app.inject({ url: '/api/state', headers: local })).json<Snapshot>()
     expect(state.tasks[0]?.status).toBe('done')
     expect(state.doneToday).toBe(1)
+    await app.close()
+  })
+
+  it('yêu cầu sửa phải có ghi chú', async () => {
+    const { app, runner, store } = api()
+    const id = runner.assign(task())
+    await runner.settled()
+    const revise = (payload?: object) => app.inject({ method: 'POST', url: `/api/approvals/${store.approvalsOf(id)[0]!.id}/revise`, headers: local, payload })
+    for (const payload of [undefined, {}, { note: '  ' }]) {
+      const response = await revise(payload)
+      expect(response.statusCode).toBe(400)
+      expect(response.json()).toEqual({ error: 'Hãy ghi rõ cần sửa gì.' })
+    }
+    expect((await revise({ note: 'Ngắn lại' })).statusCode).toBe(200)
+    await runner.settled()
+    expect(store.task(id)?.result).toContain('Đã sửa lần 1 theo ghi chú:\n1. Ngắn lại')
     await app.close()
   })
 
