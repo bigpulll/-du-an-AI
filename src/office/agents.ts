@@ -1,5 +1,6 @@
 import type { Agent, Approval } from '../../shared/types'
-import type { Item } from './layout'
+import { type Item, roomAt } from './layout'
+import { isFree } from './nav'
 
 export interface Spot {
   x: number
@@ -76,7 +77,7 @@ export type CastId = keyof typeof CAST
 export const CAST_IDS = Object.keys(CAST) as CastId[]
 
 /** Phần dữ liệu của agent mà văn phòng cần. */
-export type OfficeAgent = Pick<Agent, 'name' | 'role' | 'permission' | 'status' | 'currentTask' | 'currentTaskId' | 'costToday'> & {
+export type OfficeAgent = Pick<Agent, 'name' | 'role' | 'permission' | 'status' | 'currentTask' | 'currentTaskId' | 'costToday' | 'visiting'> & {
   id: CastId
   /** Các việc có kết quả chờ duyệt, cũ nhất trước. Agent vẫn có thể đang làm việc khác. */
   pendingTasks: number[]
@@ -96,6 +97,21 @@ function seatOf({ x, z, turn }: Placement, offset: number): Spot {
 }
 
 export const deskSeat = (id: CastId) => seatOf(CAST[id].desk, 0.7)
+
+/** Chỗ Quản lý đứng khi tới giao việc: cạnh ghế, trong cùng phòng, quay mặt về người ngồi. */
+export function visitSpot(id: CastId): Spot {
+  const seat = deskSeat(id)
+  const room = roomAt(seat.x, seat.z)
+  for (const distance of [0.95, 1.15, 1.35, 1.6]) {
+    // Bắt đầu từ phía sau ghế rồi toả sang hai bên, để không che màn hình.
+    for (const turn of [0.6, -0.6, 0, 1.2, -1.2, 1.8, -1.8]) {
+      const x = seat.x + Math.sin(seat.heading + turn) * distance
+      const z = seat.z + Math.cos(seat.heading + turn) * distance
+      if (isFree(x, z) && roomAt(x, z) === room) return { x, z, heading: Math.atan2(x - seat.x, z - seat.z) }
+    }
+  }
+  return meetingSeat(id)
+}
 
 /** Mỗi agent có một ghế họp riêng, nên bao nhiêu người họp cùng lúc cũng không trùng chỗ. */
 const MEETING: Placement[] = [

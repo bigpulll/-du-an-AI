@@ -5,7 +5,7 @@ import { type DiffLine, diffLines } from '../lib/diff'
 const SIGN: Record<DiffLine['kind'], string> = { same: '', added: '+', removed: '−', skipped: '⋯' }
 const SPOKEN: Partial<Record<DiffLine['kind'], string>> = { added: 'Thêm: ', removed: 'Bớt: ' }
 
-const STATE: Record<ApprovalStatus, string> = { pending: 'Chưa áp dụng', approved: 'Đã áp dụng', revised: 'Không áp dụng', rejected: 'Không áp dụng' }
+const STATE: Record<ApprovalStatus, string> = { pending: 'Chưa áp dụng', approved: 'Đã áp dụng', revised: 'Không áp dụng', rejected: 'Không áp dụng', withdrawn: 'Không áp dụng' }
 
 function Change({ change }: { change: FileChange }) {
   const lines = useMemo(() => diffLines(change.before, change.after ?? ''), [change.before, change.after])
@@ -36,6 +36,19 @@ export function FileChanges({ changes, status = 'pending' }: { changes: FileChan
     <div>
       <h3 className="changes-title">Thay đổi file: {STATE[status].toLowerCase()}</h3>
       <ul className="changes">{changes.map((change) => <Change key={change.id} change={change} />)}</ul>
+    </div>
+  )
+}
+
+/** File mới của việc trong lệnh. Được chấm đạt, hoặc bạn đồng ý, thì mới ghi vào workspace/. */
+export function DraftFiles({ files }: { files: { path: string; content: string }[] }) {
+  if (!files.length) return null
+  return (
+    <div>
+      <h3 className="changes-title">File nháp, chưa có trong workspace</h3>
+      <ul className="changes">{files.map(({ path, content }) => (
+        <li key={path}><details className="draft-file"><summary>{path}</summary><pre className="diff">{content}</pre></details></li>
+      ))}</ul>
     </div>
   )
 }

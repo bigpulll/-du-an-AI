@@ -9,6 +9,7 @@ const MAX_PATH = 200
 const MAX_ENTRIES = 5000
 
 export type Change = Pick<FileChange, 'action' | 'path' | 'before' | 'after'>
+export interface NewFile { path: string; content: string }
 export interface Entry { path: string; bytes: number }
 
 /** Lỗi do đường dẫn hoặc nội dung không được phép. Thông báo được đưa cho agent và Nhật ký. */
@@ -79,7 +80,7 @@ function likeOriginal(before: string, after: string) {
 
 /**
  * Mọi thao tác file của agent đi qua đây. MCP server chỉ dùng list, read, create và propose.
- * applyAll chỉ được backend gọi, sau khi Tổng giám đốc đồng ý.
+ * applyAll chỉ được backend gọi: ghi đè, xoá sau khi Tổng giám đốc đồng ý, file mới của lệnh sau khi Quản lý chấm đạt.
  */
 export class Workspace {
   private readonly root: string
@@ -117,6 +118,19 @@ export class Workspace {
     return this.load(full, name, stat)
   }
 
+  exists(path: string): boolean {
+    return this.locate(splitPath(path)).stat !== undefined
+  }
+
+  /** Kiểm tra trước một file mới mà chưa ghi. Trả về tên đã chuẩn hoá. */
+  checkNew(path: string, content = ''): string {
+    const { name, stat } = this.file(path)
+    if (RUNNABLE.test(name)) throw new WorkspaceError('Không được tạo loại file có thể chạy trên Windows.')
+    if (stat) throw new WorkspaceError(`File "${name}" đã có.`)
+    checkSize(content)
+    return name
+  }
+
   /** Chỉ tạo mới. Cờ "wx" khiến hệ điều hành từ chối nếu tên đã có, kể cả khi vừa được tạo xong. */
   create(path: string, content: string): Entry {
     const { full, name, stat } = this.file(path)
@@ -146,11 +160,14 @@ export class Workspace {
     return { action: 'overwrite', path: name, before, after }
   }
 
-  /** Áp dụng hết hoặc không áp dụng gì. File đã khác lúc đề xuất thì dừng, vì bạn duyệt một nội dung khác. */
-  applyAll(changes: Change[]) {
+  /** Áp dụng hết hoặc không áp dụng gì, gồm cả file mới. File đã khác lúc đề xuất thì dừng, vì bạn duyệt một nội dung khác. */
+  applyAll(changes: Change[], created: NewFile[] = []) {
     for (const change of changes) this.verify(change)
+    for (const { path, content } of created) this.checkNew(path, content)
     const done: Change[] = []
+    const added: string[] = []
     try {
+      for (const { path, content } of created) added.push(this.create(path, content).path)
       for (const change of changes) {
         const full = this.verify(change)
         if (change.after === null) unlinkSync(full)
@@ -159,6 +176,7 @@ export class Workspace {
       }
     } catch (error) {
       for (const change of done.reverse()) this.replace(this.file(change.path).full, change.before)
+      for (const path of added) unlinkSync(this.file(path).full)
       throw error
     }
   }

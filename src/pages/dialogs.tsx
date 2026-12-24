@@ -1,9 +1,9 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
-import { type AgentId, DECISION, FAKE_DATA_AGENTS, type Group, GROUP_LABEL, GROUPS, MAX_CHILDREN, MAX_STEPS, type Snapshot, type TaskDetail } from '../../shared/types'
+import { type AgentId, DECISION, FAKE_DATA_AGENTS, type Group, GROUP_LABEL, GROUPS, MAX_STEPS, type Snapshot, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { time } from '../lib/format'
 import { ApprovalFacts } from './Approvals'
-import { CreatedFiles, FileChanges } from './FileChanges'
+import { CreatedFiles, DraftFiles, FileChanges } from './FileChanges'
 import { agentName, FakeTag, RetryButton, ReviewForm, TaskBadge, TaskLink, useAction } from './parts'
 import { TaskNumbers } from './TaskNumbers'
 
@@ -51,8 +51,8 @@ export function KeyDialog({ missingKey, workspace, onClose }: { missingKey: stri
   )
 }
 
-export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onClose: () => void; onCreated: (id: number) => void }) {
-  const [agentId, setAgentId] = useState<AgentId>('dev')
+export function AssignDialog({ data, initial, onClose, onCreated }: { data: Snapshot; initial: AgentId; onClose: () => void; onCreated: (id: number, agentId: AgentId) => void }) {
+  const [agentId, setAgentId] = useState<AgentId>(initial)
   const [title, setTitle] = useState('')
   const [detail, setDetail] = useState('')
   const [group, setGroup] = useState<Group | ''>('')
@@ -64,28 +64,28 @@ export function AssignDialog({ data, onClose, onCreated }: { data: Snapshot; onC
     <Dialog title="Giao việc" onClose={onClose}>
       <form onSubmit={(event) => {
         event.preventDefault()
-        void run(async () => onCreated((await api.assign({ agentId, title, detail, group: group || null })).id))
+        void run(async () => onCreated((await api.assign({ agentId, title, detail, group: group || null })).id, agentId))
       }}>
-        <label>Mục tiêu<input required minLength={3} maxLength={200} autoFocus value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <label>{agentId === 'pm' ? 'Lệnh' : 'Mục tiêu'}<input required minLength={3} maxLength={200} autoFocus value={title} onChange={(event) => setTitle(event.target.value)} /></label>
         <label>Giao cho
           <select value={agentId} onChange={(event) => setAgentId(event.target.value as AgentId)}>
             {data.agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
           </select>
         </label>
-        {agentId === 'pm' && <p className="hint-text">PM chia mục tiêu thành tối đa {MAX_CHILDREN} việc, giao cho các agent khác rồi viết báo cáo. Mỗi việc đều gọi model nên tốn hơn giao thẳng cho một agent.</p>}
+        {agentId === 'pm' && <p className="hint-text">Quản lý lập kế hoạch tối đa {data.orderLimits.tasks} việc cho bạn duyệt một lần, rồi giao việc, kiểm tra và báo cáo. Mỗi lệnh dùng tối đa {data.orderLimits.calls} lượt gọi model và {data.orderLimits.usd.toLocaleString('vi-VN')} USD. Việc nhỏ thì giao thẳng cho một agent sẽ rẻ hơn.</p>}
         {FAKE_DATA_AGENTS.includes(agentId) && <p className="hint-text">Agent này đang dùng dữ liệu giả trong workspace/data.</p>}
-        {readOnly && <p className="hint-text">{agentId === 'pm' ? 'PM không tự tạo được file, nhưng giao được cho agent tạo được' : 'Agent này chỉ đọc được file, không tạo được. Muốn lưu kết quả vào file thì giao cho'}: {writers}.</p>}
+        {readOnly && agentId !== 'pm' && <p className="hint-text">Agent này chỉ đọc được file, không tạo được. Muốn lưu kết quả vào file thì giao cho: {writers}.</p>}
         <label>Mô tả, số liệu cần dùng (không bắt buộc)<textarea rows={5} maxLength={4000} value={detail} onChange={(event) => setDetail(event.target.value)} /></label>
-        <label>Việc này có đụng tới
+        <label>{agentId === 'pm' ? 'Cả lệnh có đụng tới (chọn thì kết quả mọi việc đều chờ bạn duyệt)' : 'Việc này có đụng tới'}
           <select value={group} onChange={(event) => setGroup(event.target.value as Group | '')}>
             <option value="">Để hệ thống tự xác định</option>
             {GROUPS.filter((id) => id !== 'none').map((id) => <option key={id} value={id}>{GROUP_LABEL[id]}</option>)}
           </select>
         </label>
         {data.mode.quotaResetAt && <p className="hint-text">Hôm nay đã hết lượt gọi {data.mode.provider}. Việc này sẽ nằm chờ và tự chạy khoảng {time(data.mode.quotaResetAt)}.</p>}
-        <p className="hint-text">Làm xong, kết quả sẽ vào Chờ duyệt để bạn xem.</p>
+        <p className="hint-text">{agentId === 'pm' ? 'Kế hoạch sẽ hiện ở trang Lệnh và Chờ duyệt. Chưa duyệt thì chưa việc nào được giao.' : 'Làm xong, kết quả sẽ vào Chờ duyệt để bạn xem.'}</p>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <footer><button type="button" className="button" onClick={onClose}>Huỷ</button><button type="submit" className="button primary" disabled={busy}>Giao việc</button></footer>
+        <footer><button type="button" className="button" onClick={onClose}>Huỷ</button><button type="submit" className="button primary" disabled={busy}>{agentId === 'pm' ? 'Ra lệnh' : 'Giao việc'}</button></footer>
       </form>
     </Dialog>
   )
@@ -114,14 +114,21 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
       {!task && !error && <p role="status">Đang tải…</p>}
       {task && (
         <div className="task-detail">
-          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, {task.parent ? 'PM giao' : 'giao'} lúc {time(task.createdAt, now)}{task.steps > 0 && `, đã dùng ${task.steps}/${MAX_STEPS} lượt`} <FakeTag agentId={task.agentId} /></p>
-          {task.parent && <p>Thuộc mục tiêu: <TaskLink id={task.parent.id}>{task.parent.title}</TaskLink></p>}
+          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, {task.parent ? 'Quản lý giao' : 'giao'} lúc {time(task.createdAt, now)}{task.steps > 0 && `, đã dùng ${task.steps}/${MAX_STEPS} lượt`} <FakeTag agentId={task.agentId} /></p>
+          {task.parent && <p>Thuộc lệnh: <TaskLink id={task.parent.id}>{task.parent.title}</TaskLink></p>}
           {task.error && <p className="form-error">{task.error}</p>}
           {(task.status === 'failed' || task.status === 'paused') && <div><RetryButton taskId={task.id} /></div>}
           {task.detail && <section><h3>Mô tả</h3><p className="pre">{task.detail}</p></section>}
+          {task.step && task.step.criteria.length > 0 && <section><h3>Tiêu chí hoàn thành</h3><ul className="criteria">{task.step.criteria.map((item) => <li key={item}>{item}</li>)}</ul></section>}
+          {task.checks.length > 0 && (
+            <section>
+              <h3>Quản lý kiểm tra</h3>
+              <ul className="rows">{task.checks.map((check) => <li key={check.id}><div className="grow">{check.passed ? '✓ Đạt' : '↺ Chưa đạt'}: {check.reason}<small>{time(check.at, now)}</small></div></li>)}</ul>
+            </section>
+          )}
           {task.approvals.map((approval) => (
             <section key={approval.id}>
-              <h3>{approval.status === 'pending' ? 'Đang chờ duyệt' : DECISION[approval.status].label}: {approval.action}</h3>
+              <h3>{approval.status === 'pending' ? 'Đang chờ duyệt' : approval.status === 'withdrawn' ? 'Đã rút vì lệnh dừng' : DECISION[approval.status].label}: {approval.action}</h3>
               {approval.group !== 'none' && <ApprovalFacts approval={approval} />}
               {approval.note && <p>Ghi chú của bạn: {approval.note}</p>}
               <FileChanges changes={task.fileChanges.filter((change) => change.approvalId === approval.id)} status={approval.status} />
@@ -144,8 +151,9 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
               </ul>
             </section>
           )}
-          {task.result && <section><h3>{task.status === 'done' ? (task.agentId === 'pm' ? 'Báo cáo' : 'Kết quả') : task.status === 'delegating' ? 'Cách chia việc' : 'Bản nháp'}</h3><p className="pre">{task.result}</p></section>}
+          {task.result && <section><h3>{task.status === 'done' ? (task.agentId === 'pm' ? 'Báo cáo' : 'Kết quả') : task.agentId === 'pm' ? 'Kế hoạch' : 'Bản nháp'}</h3><p className="pre">{task.result}</p></section>}
           {task.data && <section><h3>Số liệu</h3><TaskNumbers data={task.data} /></section>}
+          <DraftFiles files={task.draftFiles} />
           <CreatedFiles files={task.createdFiles} workspace={data.workspace} />
           {/* Đặt cuối để đọc xong kết quả rồi mới quyết định. */}
           {pending && <section><h3>Quyết định của bạn</h3><ReviewForm key={pending.id} approval={pending} /></section>}

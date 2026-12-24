@@ -81,7 +81,7 @@ Sửa dòng `AI_PROVIDER` trong `.env`, rồi tắt và chạy lại web:
 - Google không công bố số lượt cố định, xem số của bạn ở https://aistudio.google.com/rate-limit. Các bài đo của bên thứ ba tháng 10/2026 ghi Flash-Lite khoảng 15 lượt mỗi phút và 500 lượt mỗi ngày, `gemini-3.8-flash` chỉ khoảng 20 lượt mỗi ngày. Vì vậy mặc định là Flash-Lite.
 - Hết lượt trong phút thì backend tự chờ rồi gọi lại, tối đa năm lần, nên việc có thể chạy lâu hơn vài phút.
 - Hết lượt trong ngày thì đầu trang có dải báo kèm giờ chạy tiếp, thường là 15 giờ Việt Nam (14 giờ vào mùa hè bên Mỹ). Các việc nằm ở cột Chờ làm và tự chạy tiếp từ chỗ dở, miễn là web đang mở. Google có khi tính lại trễ, khi đó web tự đợi thêm. Vừa bật thanh toán hoặc đổi model thì khởi động lại web để chạy ngay.
-- Mỗi agent làm một việc thường tốn 1 đến 6 lượt, một mục tiêu qua PM có thể tốn vài chục lượt.
+- Mỗi agent làm một việc thường tốn 1 đến 6 lượt, một lệnh qua Quản lý thường tốn khoảng 35 đến 60 lượt (ước tính, chưa đo với model thật).
 - API không cho biết key thuộc gói nào, nên trang Chi phí và hạn mức luôn tính theo giá trả phí. Dùng gói miễn phí thì Google không thu khoản đó.
 
 ## Sao lưu dữ liệu
@@ -129,9 +129,30 @@ Vai trò và tài liệu bạn sửa trong `agents` cũng chỉ có trên máy c
 - Hạn mức dựa trên bảng giá trong `server/llm/pricing.ts`. Nhà cung cấp đổi giá thì phải sửa ở đó. Nên đặt thêm giới hạn chi tiêu trong Claude Console hoặc Google AI Studio.
 - Không bật `fallbacks` (tự chuyển model khi Claude từ chối), vì mỗi lần sẽ phải giữ trước nhiều tiền hơn. Bị từ chối thì việc báo lỗi rõ ràng.
 
+## Ra lệnh cho Quản lý
+
+Mở trang **Lệnh**, bấm **Ra lệnh mới** và viết điều bạn muốn.
+
+1. Thiếu thông tin quan trọng thì Quản lý hỏi lại một lần, tối đa 3 câu.
+2. Quản lý trình kế hoạch: từng việc, agent phụ trách, thứ tự, đầu vào, file đầu ra, tiêu chí hoàn thành. Bạn đồng ý, yêu cầu sửa (tối đa 2 lần) hoặc từ chối. Chưa đồng ý thì chưa việc nào được giao.
+3. Việc đủ đầu vào được giao ngay, các việc độc lập chạy song song. Mỗi agent vẫn chỉ làm một việc một lúc. Việc sau nhận kết quả và file của việc trước.
+4. Quản lý chấm từng kết quả theo tiêu chí. Chưa đạt thì trả lại kèm lý do, tối đa 2 lần, sau đó hỏi bạn: nhận luôn, cho làm lại hay bỏ.
+5. Có file sản phẩm thì QA đọc và rà. Có lỗi thì Lập trình sửa, tối đa 2 vòng.
+6. Quản lý báo cáo: đã làm gì, file ở đâu, cách chạy, phần còn thiếu, chi phí.
+
+- File nằm ở `workspace/lenh-<số>/ban-1/`. File chỉ được ghi khi Quản lý chấm đạt. Mỗi vòng sửa tạo thư mục mới `ban-2/`, `ban-3/` gồm đủ mọi file, bản cũ giữ nguyên.
+- Agent chỉ tạo được đúng các file có trong kế hoạch bạn đã duyệt. Quản lý không thêm được việc hay file.
+- Vẫn phải chờ bạn: ghi đè hoặc xoá file có sẵn, và việc về tiền, quảng cáo, tài khoản, phát hành. Kế hoạch đánh dấu trước các việc này. Bộ từ khoá bắt rộng nên việc như "cửa hàng mua đồ" cũng có thể bị giữ lại. Đồng ý là nhận kết quả, agent không soạn thêm.
+- QA và Quản lý chỉ đọc file, không chạy được sản phẩm. Cách chạy trong báo cáo chưa được chạy thử.
+- Mỗi lượt trả lời dài tối đa `AI_MAX_OUTPUT_TOKENS`, nên luồng này hợp với bản mẫu nhỏ.
+- Giới hạn mỗi lệnh đặt trong `.env`: `ORDER_MAX_TASKS` (6 việc, chưa tính phần QA rà và sửa), `ORDER_MAX_CALLS` (80 lượt), `ORDER_LIMIT_USD` (0,7 USD). Chạm giới hạn thì lệnh kết thúc sớm và Quản lý báo cáo phần đã có. Với Claude Opus, nên tăng cả giới hạn này lẫn `DAILY_LIMIT_USD`.
+- Nút **Dừng** kết thúc hẳn lệnh. Lần gọi model đang dở vẫn bị tính tiền nhưng kết quả bị bỏ. File đã tạo được giữ lại.
+- Tắt web giữa chừng thì lần mở sau lệnh tự làm tiếp.
+- Mục tiêu PM còn dở từ bản web cũ sẽ được đóng lại, các việc đã giao vẫn duyệt được riêng.
+
 ## Phê duyệt
 
-Mọi kết quả của agent đều vào trang Chờ duyệt, kể cả từng việc con PM giao và báo cáo của PM.
+Việc bạn giao thẳng cho một agent, không qua Quản lý, thì mọi kết quả đều vào trang Chờ duyệt. Bảng dưới đây nói về các việc đó.
 
 | Nút | Kết quả thường | Việc về tiền, quảng cáo, tài khoản, phát hành |
 | --- | --- | --- |
@@ -141,7 +162,6 @@ Mọi kết quả của agent đều vào trang Chờ duyệt, kể cả từng 
 
 - Mỗi lần làm lại có 6 lượt gọi model mới, và vẫn nằm trong hạn mức ngày.
 - 10 ghi chú gần nhất của mỗi agent được gửi kèm khi agent đó làm việc mới. Dùng Gemini miễn phí thì ghi chú cũng được gửi tới Google, nên đừng ghi điều bí mật.
-- PM chỉ viết báo cáo khi mọi việc con đã được đồng ý, bị từ chối hoặc lỗi. Yêu cầu PM sửa thì chỉ viết lại báo cáo, không giao lại việc.
 - Tỷ lệ đồng ý, sửa, từ chối theo từng agent nằm ở cuối trang Chờ duyệt.
 
 Một việc thuộc nhóm nhạy cảm nếu một trong ba bên coi là nhạy cảm: người giao, model, hoặc bộ từ khoá trong `server/policy.ts`. Bộ từ khoá cố ý bắt rộng, nên việc chỉ nhắc tới tiền hay quảng cáo cũng tính là nhạy cảm.
@@ -154,7 +174,7 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 
 | Agent | Làm gì | Đọc được |
 | --- | --- | --- |
-| PM | Chia mục tiêu thành tối đa 6 việc, giao cho 10 agent còn lại, xong hết thì viết báo cáo | `agents/pm/tai-lieu/`, tài liệu của Game Design |
+| Quản lý (mã `pm`, trước là PM) | Lập kế hoạch, giao việc cho 10 agent còn lại, kiểm tra kết quả, viết báo cáo | `agents/pm/tai-lieu/`, tài liệu của Game Design |
 | Game Design | Hội thoại NPC, nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game | `agents/design/tai-lieu/` |
 | QA | Test case từ GDD, báo cáo bug từ mô tả được giao. Chưa chạy game | `agents/qa/tai-lieu/`, tài liệu của Game Design |
 | Marketing | Biến thể quảng cáo tiếng Việt, Anh, Trung giản thể, chỉ dùng tính năng có trong GDD | `agents/marketing/tai-lieu/`, tài liệu của Game Design |
@@ -171,8 +191,7 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 - Việc quảng cáo thuộc nhóm nhạy cảm: đồng ý xong thì Marketing soạn thêm bản hoàn chỉnh, tốn thêm lượt gọi model.
 - Phần mô phỏng kinh tế do code tính (`server/economy.ts`), không phải do model.
 - Mỗi việc có tối đa 6 lượt gọi model, tới lượt cuối phải trả kết quả. Duyệt, yêu cầu sửa hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì model quá tải không tính là một lượt.
-- Chỉ PM giao được việc, và không giao được cho chính mình.
-- Một mục tiêu qua PM tốn nhiều lần gọi model. Với Claude Opus, hạn mức 1 USD chỉ đủ khoảng một mục tiêu mỗi ngày (ước tính, chưa đo thật).
+- Chỉ Quản lý giao được việc, và không giao được cho chính mình.
 
 ## Support, Live Ops và UA dùng dữ liệu giả
 
@@ -203,12 +222,13 @@ Agent dùng file trong thư mục `workspace/`, tự được tạo khi chạy w
 | Việc | Ai | Khi nào có hiệu lực |
 | --- | --- | --- |
 | Liệt kê, đọc | Cả 11 agent, trừ `workspace/data/` | Ngay |
-| Tạo file mới | Lập trình, Marketing, Game Design, QA, Art | Ngay, có ghi Nhật ký |
+| Tạo file mới, việc giao thẳng | Lập trình, Marketing, Game Design, QA, Art | Ngay, có ghi Nhật ký |
+| Tạo file mới, việc trong lệnh | 5 agent trên, chỉ file có trong kế hoạch | Sau khi Quản lý chấm đạt |
 | Ghi đè, xoá | 5 agent trên đề xuất | Sau khi bạn bấm Đồng ý |
 
 - Thẻ ở trang Chờ duyệt hiện từng dòng thêm và bớt. Một lần Đồng ý áp dụng mọi thay đổi file của việc đó. Yêu cầu sửa hoặc Từ chối thì file cũ giữ nguyên.
 - File đã khác lúc agent đề xuất thì web không ghi đè mà báo lại.
-- File mới được tạo ngay, nên vẫn còn nếu bạn từ chối kết quả.
+- File mới của việc giao thẳng được tạo ngay, nên vẫn còn nếu bạn từ chối kết quả.
 - Bị chặn: `..`, đường dẫn tuyệt đối, symlink, junction, hard link, mọi tên `.env`, tên bắt đầu bằng dấu chấm (như `.git`), luồng dữ liệu ẩn và tên đặc biệt của Windows. Lần thử bị chặn được ghi vào Nhật ký, chọn loại "File" để xem.
 - Chỉ nhận file văn bản UTF-8, tối đa 60 KB. Không tạo được loại file bấm đúp là chạy trên Windows, như `.bat`, `.cmd`, `.ps1`, `.exe`.
 - Không có công cụ chạy lệnh. File agent viết cũng không được web hay `npm test` chạy.
@@ -231,8 +251,9 @@ Hạn mức, ghi chi phí và phê duyệt không phải sửa.
 ## Mã nguồn
 
 - `server/`: API, SQLite, hàng đợi việc, lớp gọi model. `server/testing/` là model giả, chỉ dùng cho `npm test`. Phần chặn đường dẫn ở `workspace.ts`, MCP server file ở `mcp/`.
+- `server/orders/`: luồng lệnh của Quản lý.
 - `server/insight/`: đọc dữ liệu, ẩn thông tin cá nhân, tính số liệu cho Support, Live Ops và UA. `server/sample-data/` là dữ liệu mẫu.
 - `agents/`: vai trò và tài liệu riêng của từng agent. Kinh doanh và IT chưa có.
 - `shared/types.ts`: kiểu dữ liệu, nhãn và màu trạng thái dùng chung.
 - `src/pages/`, `src/lib/`: các trang và phần nhận dữ liệu realtime. `useAgents()` trong `src/lib/live.ts` trả về trạng thái các agent.
-- `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. PM chia việc xong thì các agent được giao họp cùng PM 15 giây rồi mới bắt đầu làm (`BRIEFING_MS` ở `server/index.ts`). Nút Đo FPS trên trang đo trong 10 giây; máy vẽ dưới 45 FPS liền 3 giây thì trang tự giảm độ nét.
+- `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`. Quản lý lần lượt đi tới bàn từng agent vừa được giao việc, mỗi nơi 12 giây (`VISIT_MS` ở `server/store.ts`), rồi về phòng họp. Agent bắt đầu làm ngay, không đợi Quản lý tới. Nút Đo FPS trên trang đo trong 10 giây; máy vẽ dưới 45 FPS liền 3 giây thì trang tự giảm độ nét.

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { type Approval, DECISION, type Decision, type Handoff, type ReviewStats, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { count, time } from '../lib/format'
-import { CreatedFiles, FileChanges } from './FileChanges'
+import { CreatedFiles, DraftFiles, FileChanges } from './FileChanges'
 import { agentName, approvalMeta, Empty, FakeTag, type PageProps, ReviewForm, TaskLink, useAction } from './parts'
+import { Questions, Steps } from './Orders'
 import { TaskNumbers } from './TaskNumbers'
 
 export function ApprovalFacts({ approval }: { approval: Approval }) {
@@ -42,6 +43,7 @@ function Result({ taskId, approvalId, workspace }: { taskId: number; approvalId:
       <p className={long && !open ? 'pre draft closed' : 'pre draft'}>{text}</p>
       {long && <button type="button" className="link more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem toàn bộ kết quả'}</button>}
       <TaskNumbers data={task.data} />
+      <DraftFiles files={task.draftFiles} />
       <CreatedFiles files={task.createdFiles} workspace={workspace} />
       <FileChanges changes={task.fileChanges.filter((change) => change.approvalId === approvalId)} />
     </div>
@@ -49,12 +51,14 @@ function Result({ taskId, approvalId, workspace }: { taskId: number; approvalId:
 }
 
 function Request({ approval, data, now }: PageProps & { approval: Approval }) {
+  const plan = approval.purpose === 'plan' ? data.orders.find((order) => order.taskId === approval.taskId) : undefined
   return (
     <li className="request">
       <h2><TaskLink id={approval.taskId}>{approval.action}</TaskLink></h2>
       <small>{approvalMeta(data, approval, now)} <FakeTag agentId={approval.agentId} /></small>
-      {approval.group !== 'none' && <ApprovalFacts approval={approval} />}
-      <Result taskId={approval.taskId} approvalId={approval.id} workspace={data.workspace} />
+      {(approval.group !== 'none' || plan) && <ApprovalFacts approval={approval} />}
+      {approval.purpose === 'stuck' && <p className="form-error">Chưa đạt: {approval.reason}</p>}
+      {plan ? <Steps order={plan} data={data} /> : <Result taskId={approval.taskId} approvalId={approval.id} workspace={data.workspace} />}
       <ReviewForm approval={approval} />
     </li>
   )
@@ -118,14 +122,18 @@ function Rates({ data }: Pick<PageProps, 'data'>) {
 
 export function Approvals({ data, now }: PageProps) {
   const pending = data.approvals.filter((approval) => approval.status === 'pending')
-  const decided = data.approvals.filter((approval) => approval.status !== 'pending').sort((a, b) => (b.decidedAt ?? 0) - (a.decidedAt ?? 0))
+  const decided = data.approvals.filter((approval) => approval.status !== 'pending' && approval.status !== 'withdrawn').sort((a, b) => (b.decidedAt ?? 0) - (a.decidedAt ?? 0))
+  const asking = data.orders.filter((order) => order.questions.length)
   return (
     <>
       <h1>Chờ duyệt</h1>
-      <p className="lead">Mọi kết quả của agent đều chờ bạn ở đây. Việc về tiền, quảng cáo, tài khoản hoặc phát hành được đồng ý thì agent soạn tiếp bản hoàn chỉnh. Kết quả có kèm thay đổi file thì file chỉ bị ghi đè hoặc xoá sau khi bạn đồng ý. Web chưa nối với dịch vụ nào bên ngoài.</p>
+      <p className="lead">Ở đây có kế hoạch của Quản lý, việc Quản lý không được tự duyệt, và mọi kết quả của việc bạn giao thẳng. Việc giao thẳng về tiền, quảng cáo, tài khoản hoặc phát hành được đồng ý thì agent soạn tiếp bản hoàn chỉnh. Kết quả có kèm thay đổi file thì file chỉ bị ghi đè hoặc xoá sau khi bạn đồng ý. Web chưa nối với dịch vụ nào bên ngoài.</p>
       <Handoffs data={data} now={now} />
-      {!pending.length && <Empty>Không có kết quả nào đang chờ bạn.</Empty>}
-      <ul className="requests">{pending.map((approval) => <Request key={approval.id} approval={approval} data={data} now={now} />)}</ul>
+      {!pending.length && !asking.length && <Empty>Không có gì đang chờ bạn.</Empty>}
+      <ul className="requests">
+        {asking.map((order) => <li key={`q${order.id}`} className="request"><h2>Lệnh #{order.id}: {order.title}</h2><Questions order={order} /></li>)}
+        {pending.map((approval) => <Request key={approval.id} approval={approval} data={data} now={now} />)}
+      </ul>
       <Rates data={data} />
       {decided.length > 0 && (
         <section>

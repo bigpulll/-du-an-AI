@@ -4,7 +4,7 @@ import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { z } from 'zod'
 import { type ToolSpec, ProviderError } from '../llm/types'
-import { type Change, Workspace } from '../workspace'
+import { type Change, type NewFile, Workspace } from '../workspace'
 import { CHANGE_KEY } from './names'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
@@ -40,9 +40,21 @@ export class FileTools {
     return { text, failed: result.isError === true, ...(change !== undefined && { change: ChangeShape.parse(change) }) }
   }
 
-  /** Chỉ gọi khi Tổng giám đốc vừa đồng ý. */
-  apply(changes: Change[]) {
-    this.workspace.applyAll(changes)
+  /** changes chỉ được truyền khi Tổng giám đốc vừa đồng ý. created là file mới của lệnh, đã được chấm đạt. */
+  apply(changes: Change[], created: NewFile[] = []) {
+    this.workspace.applyAll(changes, created)
+  }
+
+  checkNew(path: string, content?: string): string {
+    return this.workspace.checkNew(path, content)
+  }
+
+  read(path: string): string {
+    return this.workspace.read(path)
+  }
+
+  exists(path: string): boolean {
+    return this.workspace.exists(path)
   }
 
   async close() {

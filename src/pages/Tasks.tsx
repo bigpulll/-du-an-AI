@@ -4,10 +4,10 @@ import { time } from '../lib/format'
 import { agentName, Empty, type PageProps, TaskBadge, TaskLink } from './parts'
 
 const COLUMNS: { title: string; statuses: TaskStatus[]; empty: string }[] = [
-  { title: 'Chờ làm', statuses: ['queued', 'paused'], empty: 'Không có việc nào đang chờ.' },
-  { title: 'Đang làm', statuses: ['running', 'delegating', 'failed'], empty: 'Không có agent nào đang làm.' },
+  { title: 'Chờ làm', statuses: ['queued', 'blocked', 'paused'], empty: 'Không có việc nào đang chờ.' },
+  { title: 'Đang làm', statuses: ['running', 'delegating', 'checking', 'failed'], empty: 'Không có agent nào đang làm.' },
   { title: 'Chờ duyệt', statuses: ['awaiting'], empty: 'Không có việc nào chờ bạn duyệt.' },
-  { title: 'Hoàn thành', statuses: ['done', 'rejected'], empty: 'Chưa có việc nào xong.' },
+  { title: 'Kết thúc', statuses: ['done', 'rejected', 'stopped'], empty: 'Chưa có việc nào xong.' },
 ]
 
 export function Tasks({ data, now }: PageProps) {
@@ -31,7 +31,7 @@ export function Tasks({ data, now }: PageProps) {
               {column.tasks.map((task) => (
                 <li key={task.id}>
                   <TaskLink id={task.id}>{task.title}</TaskLink>
-                  <small>{agentName(data, task.agentId)}{task.parentId !== null && ', PM giao'}, {time(task.updatedAt, now)}</small>
+                  <small>{agentName(data, task.agentId)}{task.parentId !== null && ', Quản lý giao'}, {time(task.updatedAt, now)}</small>
                   <TaskBadge status={task.status} />
                 </li>
               ))}

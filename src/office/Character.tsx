@@ -2,7 +2,7 @@ import { createPortal, useFrame } from '@react-three/fiber'
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Bone, Color, type Group, MathUtils, Matrix4, type Mesh, MeshBasicMaterial, MeshLambertMaterial, Skeleton, SkinnedMesh, type SpriteMaterial } from 'three'
 import { AGENT_STATUS, type AgentStatus } from '../../shared/types'
-import { CAST, type CastId, deskSeat, meetingSeat, type OfficeAgent, type Spot, visitorSpot } from './agents'
+import { CAST, type CastId, deskSeat, meetingSeat, type OfficeAgent, type Spot, visitorSpot, visitSpot } from './agents'
 import { claimCafeSpot, crowd, releaseCafeSpot } from './crowd'
 import { buildFigure, type Joint, JOINTS } from './figure'
 import { LiveScreen } from './LiveScreen'
@@ -160,9 +160,10 @@ const shortest = (a: number, b: number) => MathUtils.euclideanModulo(b - a + Mat
 
 const isSeated = (status: AgentStatus) => status !== 'idle' && status !== 'waiting'
 
-function destination(id: CastId, status: AgentStatus): Spot {
+function destination(id: CastId, status: AgentStatus, visiting: CastId | null): Spot {
   if (status === 'idle') return claimCafeSpot(id)
   releaseCafeSpot(id)
+  if (visiting) return visitSpot(visiting)
   if (status === 'meeting') return meetingSeat(id)
   return status === 'waiting' ? visitorSpot(id) : deskSeat(id)
 }
@@ -189,7 +190,10 @@ export function Character({ agent, index, selected, onSelect }: {
   selected: boolean
   onSelect: (id: CastId) => void
 }) {
-  const { id, status } = agent
+  const { id, visiting } = agent
+  // Đi giao việc thì đứng cầm tờ việc cạnh bàn, giống lúc chờ duyệt nhưng không có dấu chấm than.
+  const { status: actual } = agent
+  const status: AgentStatus = visiting ? 'waiting' : actual
   const root = useRef<Group>(null)
   const body = useRef<Group>(null)
   const rig = useRef<RigHandle>(null)
@@ -222,7 +226,7 @@ export function Character({ agent, index, selected, onSelect }: {
 
   // Lần đầu xuất hiện thì đứng sẵn ở chỗ của mình; sau đó đổi trạng thái là đi bộ tới.
   useLayoutEffect(() => {
-    const spot = destination(id, status)
+    const spot = destination(id, status, visiting)
     const first = !motion.current
     motion.current ??= {
       time: index * 1.7, travelled: 0, spot, path: [], speed: STROLL, rising: 0, settled: true, seated: isSeated(status), pause: 2 + index % 3, easing: 0,
@@ -238,7 +242,7 @@ export function Character({ agent, index, selected, onSelect }: {
       goTo(spot)
       if (!motion.current.path.length) motion.current.easing = 0.6
     }
-  }, [id, status])
+  }, [id, status, visiting])
 
   useEffect(() => () => {
     crowd.delete(id)
@@ -340,7 +344,7 @@ export function Character({ agent, index, selected, onSelect }: {
               <meshBasicMaterial color="#22d3ee" toneMapped={false} transparent depthWrite={false} />
             </mesh>
           )}
-          {status === 'waiting' && <Exclamation />}
+          {actual === 'waiting' && <Exclamation />}
           {status === 'error' && <Alarm />}
           {/* Vùng bấm vô hình, rộng hơn người một chút cho dễ trúng. */}
           <mesh

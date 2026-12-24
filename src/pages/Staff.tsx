@@ -5,7 +5,7 @@ export function Staff({ data }: PageProps) {
   return (
     <>
       <h1>Nhân sự AI</h1>
-      <p className="lead">PM chia mục tiêu của bạn cho các agent khác rồi tổng hợp báo cáo. Agent chỉ phân tích, soạn nháp và làm việc với file trong thư mục workspace/. Mọi kết quả đều chờ bạn duyệt.</p>
+      <p className="lead">Quản lý nhận lệnh, lập kế hoạch cho bạn duyệt rồi giao việc và kiểm tra kết quả thay bạn. Agent chỉ phân tích, soạn nháp và làm việc với file trong thư mục workspace/. Việc bạn giao thẳng cho agent thì kết quả chờ bạn duyệt.</p>
       {data.workspace && <p className="lead">File của agent nằm trên máy này, ở <code className="path">{data.workspace}</code></p>}
       <ul className="staff">
         {data.agents.map((agent) => (

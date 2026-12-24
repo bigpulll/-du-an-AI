@@ -6,12 +6,18 @@ export type AgentId = (typeof AGENT_IDS)[number]
 export const FAKE_DATA_AGENTS: readonly AgentId[] = ['support', 'liveops', 'ua']
 export const FAKE_DATA_LABEL = 'Dữ liệu giả'
 export type AgentStatus = 'working' | 'idle' | 'meeting' | 'waiting' | 'error'
-export type TaskStatus = 'queued' | 'running' | 'delegating' | 'awaiting' | 'done' | 'failed' | 'paused' | 'rejected'
+export type TaskStatus = 'queued' | 'running' | 'delegating' | 'awaiting' | 'done' | 'failed' | 'paused' | 'rejected' | 'blocked' | 'checking' | 'stopped'
 
 /** Số lần gọi model tối đa cho một việc, để agent không lặp mãi. */
 export const MAX_STEPS = 6
-/** Số việc tối đa PM được chia từ một mục tiêu. */
-export const MAX_CHILDREN = 6
+/** Số lần Quản lý được trả lại một việc trước khi phải hỏi Tổng giám đốc. */
+export const MAX_RETURNS = 2
+/** Số vòng Lập trình sửa lỗi sau khi QA rà sản phẩm cuối. */
+export const MAX_FIX_ROUNDS = 2
+/** Số câu Quản lý được hỏi lại, và chỉ hỏi một lần cho mỗi lệnh. */
+export const MAX_QUESTIONS = 3
+/** Mỗi lượt gọi chỉ viết được khoảng một file, mà mỗi việc có MAX_STEPS lượt. */
+export const MAX_OUTPUTS = 4
 /** Số lần Tổng giám đốc được yêu cầu agent làm lại một việc. */
 export const MAX_REVISIONS = 2
 
@@ -34,7 +40,8 @@ interface StatusStyle { label: string; color: string; icon: string }
 export const AGENT_STATUS: Record<AgentStatus, StatusStyle> = {
   working: { label: 'Đang làm', color: '#5fd68a', icon: '●' },
   idle: { label: 'Rảnh', color: '#a5bdc6', icon: '○' },
-  meeting: { label: 'Đang họp', color: '#b9a2ff', icon: '◆' },
+  /** Chỉ Quản lý: đang điều hành một lệnh. Trong Văn phòng 3D thì ở phòng họp hoặc đang đi giao việc. */
+  meeting: { label: 'Đang điều hành', color: '#b9a2ff', icon: '◆' },
   waiting: { label: 'Chờ duyệt', color: '#f5b942', icon: '!' },
   error: { label: 'Lỗi', color: '#ff7a6b', icon: '▲' },
 }
@@ -42,13 +49,17 @@ export const AGENT_STATUS: Record<AgentStatus, StatusStyle> = {
 export const TASK_STATUS: Record<TaskStatus, StatusStyle> = {
   queued: { ...AGENT_STATUS.idle, label: 'Chờ làm' },
   running: AGENT_STATUS.working,
-  /** Chỉ PM: đã giao việc, đang chờ các agent khác làm xong. */
-  delegating: { ...AGENT_STATUS.meeting, label: 'Chờ các agent khác' },
+  /** Chỉ Quản lý: đã giao việc, đang chờ các agent khác làm xong. */
+  delegating: { ...AGENT_STATUS.meeting, label: 'Đang thực hiện' },
+  /** Việc trong lệnh, chưa đủ đầu vào. */
+  blocked: { ...AGENT_STATUS.idle, label: 'Chờ việc trước' },
+  checking: { ...AGENT_STATUS.meeting, label: 'Quản lý đang kiểm tra' },
   awaiting: AGENT_STATUS.waiting,
   done: { label: 'Hoàn thành', color: AGENT_STATUS.working.color, icon: '✓' },
   failed: AGENT_STATUS.error,
   paused: { label: 'Tạm dừng vì hết ngân sách', color: AGENT_STATUS.waiting.color, icon: '‖' },
   rejected: { label: 'Đã từ chối', color: AGENT_STATUS.idle.color, icon: '✕' },
+  stopped: { label: 'Đã dừng', color: AGENT_STATUS.idle.color, icon: '■' },
 }
 
 export type LogType = 'task' | 'file' | 'approval' | 'call' | 'error' | 'budget' | 'system'
@@ -75,11 +86,13 @@ export interface Agent {
   currentTask: string | null
   currentTaskId: number | null
   costToday: number
+  /** Chỉ Quản lý: đang đi giao việc cho agent này. */
+  visiting: AgentId | null
 }
 
 export interface Task {
   id: number
-  /** Việc PM đã chia ra việc này. null khi Tổng giám đốc giao thẳng. */
+  /** Lệnh của Quản lý mà việc này thuộc về. null khi Tổng giám đốc giao thẳng. */
   parentId: number | null
   agentId: AgentId
   title: string
@@ -105,7 +118,66 @@ export interface TaskDetail extends Task {
   fileChanges: FileChange[]
   /** File việc này đã tạo, đường dẫn trong workspace/. */
   createdFiles: string[]
+  /** Việc này trong kế hoạch của lệnh. null khi được giao thẳng, hoặc là chính lệnh đó. */
+  step: Step | null
+  /** Các lần Quản lý kiểm tra, cũ nhất trước. */
+  checks: Check[]
+  /** File mới còn là bản nháp, chưa có trong workspace/. */
+  draftFiles: { path: string; content: string }[]
 }
+
+/** work: việc trong kế hoạch. qa: rà sản phẩm cuối. fix: sửa lỗi QA tìm ra. */
+export type StepKind = 'work' | 'qa' | 'fix'
+export interface Step {
+  /** Số thứ tự trong lệnh, từ 1. */
+  no: number
+  kind: StepKind
+  inputs: string
+  /** Tên file phải tạo, tính trong thư mục sản phẩm của lệnh. */
+  outputs: string[]
+  criteria: string[]
+  /** Số thứ tự các việc phải xong trước. */
+  dependsOn: number[]
+  /** Khác none: xong thì phải chờ Tổng giám đốc duyệt. */
+  group: Group
+}
+
+export interface Check { id: number; at: number; passed: boolean; reason: string }
+
+export interface OrderStep extends Step {
+  /** null khi kế hoạch chưa được duyệt. */
+  taskId: number | null
+  agentId: AgentId
+  title: string
+  detail: string
+  status: TaskStatus
+  returns: number
+  /** Lý do gần nhất Quản lý trả lại, hoặc lý do việc không chạy. */
+  problem: string | null
+}
+
+/** Một lệnh của Tổng giám đốc do Quản lý điều hành. */
+export interface Order {
+  id: number
+  /** Việc của Quản lý mang lệnh này. */
+  taskId: number
+  title: string
+  status: TaskStatus
+  /** plan: hỏi lại và lập kế hoạch. work: các agent đang làm. report: viết báo cáo hoặc đã xong. */
+  phase: 'plan' | 'work' | 'report'
+  /** Câu hỏi đang chờ trả lời. */
+  questions: string[]
+  steps: OrderStep[]
+  /** Thư mục bản mới nhất trong workspace/. null khi chưa có file nào. */
+  folder: string | null
+  files: string[]
+  calls: number
+  costUsd: number
+  createdAt: number
+  finishedAt: number | null
+}
+
+export interface OrderLimits { tasks: number; calls: number; usd: number }
 
 export interface DataTable { title: string; columns: string[]; rows: string[][] }
 export interface TaskData {
@@ -139,8 +211,11 @@ export interface FileChange {
   after: string | null
 }
 
-export type ApprovalStatus = 'pending' | 'approved' | 'revised' | 'rejected'
-export type Decision = Exclude<ApprovalStatus, 'pending'>
+/** withdrawn: lệnh bị dừng trước khi có quyết định. */
+export type ApprovalStatus = 'pending' | 'approved' | 'revised' | 'rejected' | 'withdrawn'
+export type Decision = Exclude<ApprovalStatus, 'pending' | 'withdrawn'>
+/** result: kết quả một việc. plan: kế hoạch của lệnh. stuck: việc Quản lý đã trả lại đủ số lần mà chưa đạt. */
+export type Purpose = 'result' | 'plan' | 'stuck'
 
 /** Tên gọi thống nhất cho ba quyết định. */
 export const DECISION: Record<Decision, { label: string; icon: string }> = {
@@ -154,6 +229,7 @@ export interface Approval {
   id: number
   taskId: number
   agentId: AgentId
+  purpose: Purpose
   /** none: kết quả thường, đồng ý là xong. Nhóm khác: đồng ý thì agent soạn tiếp bản hoàn chỉnh. */
   group: Group
   action: string
@@ -221,6 +297,9 @@ export interface Snapshot {
   }
   agents: Agent[]
   tasks: Task[]
+  /** Mới nhất trước. */
+  orders: Order[]
+  orderLimits: OrderLimits
   approvals: Approval[]
   /** Mọi quyết định từ trước tới nay, đủ cả agent chưa có quyết định nào. */
   reviews: ReviewStats[]

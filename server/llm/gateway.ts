@@ -1,3 +1,4 @@
+import type { OrderLimits } from '../../shared/types'
 import type { Store } from '../store'
 import { vnDay } from '../time'
 import { maskPatterns } from '../insight/privacy'
@@ -13,10 +14,20 @@ const RATE_LIMIT_DELAYS = [2000, 8000, 20_000, 40_000, 60_000]
 export const missingKeyMessage = (key: string) => `Chưa có ${key} trong tệp .env nên agent chưa làm việc được. Điền key rồi tắt và chạy lại web.`
 
 export class BudgetError extends Error {}
+/** Chạm giới hạn của riêng một lệnh. */
+export class OrderLimitError extends Error {}
+/** Lệnh đã bị dừng: bỏ kết quả, không làm gì thêm. */
+export class HaltedError extends Error {}
+
+export const ORDER_LIMITS: OrderLimits = { tasks: 6, calls: 80, usd: 0.7 }
+/** Phần chừa lại để báo cáo cuối vẫn viết được khi lệnh chạm giới hạn. */
+const REPORT_SHARE = 0.1
 
 export interface GatewayOptions {
   price: Price
   dailyLimitUsd: number
+  /** Giới hạn cho mỗi lệnh qua Quản lý. */
+  orderLimits?: OrderLimits
   /** Tên biến API key còn thiếu trong .env. Còn thiếu thì không gọi model. */
   missingKey?: string | null
   /** Thời gian chờ trước mỗi lần thử lại, mili giây. */
@@ -32,6 +43,10 @@ export class Gateway {
   private waiting: (() => void)[] = []
 
   constructor(private readonly store: Store, readonly provider: ModelProvider, readonly options: GatewayOptions) {}
+
+  get orderLimits() {
+    return this.options.orderLimits ?? ORDER_LIMITS
+  }
 
   /**
    * Ẩn thông tin cá nhân trong mọi thứ backend gửi đi. turns.raw là lời của chính model, phải gửi lại y nguyên,
@@ -117,6 +132,18 @@ export class Gateway {
   private reserve(request: ModelRequest, worstCase: number): number | null {
     const { store, provider, options } = this
     return store.transaction(() => {
+      if (request.order) {
+        const { taskId, final = false } = request.order
+        const { stopped, calls, spent, reserved } = store.orderUsage(taskId)
+        if (stopped) throw new HaltedError()
+        const limits = this.orderLimits
+        if (calls >= limits.calls - (final ? 0 : 1)) throw new OrderLimitError(`Lệnh đã dùng hết ${limits.calls} lượt gọi model.`)
+        const usd = limits.usd * (final ? 1 : 1 - REPORT_SHARE)
+        if (spent + reserved + worstCase > usd) {
+          if (this.inFlight > 0 && spent + worstCase <= usd) return null
+          throw new OrderLimitError(`Lần gọi tiếp theo có thể vượt trần ${String(limits.usd).replace('.', ',')} USD của lệnh.`)
+        }
+      }
       const { spent, reserved } = store.spentOn(vnDay(store.now()))
       if (spent + reserved + worstCase > options.dailyLimitUsd) {
         if (this.inFlight > 0 && spent + worstCase <= options.dailyLimitUsd) return null

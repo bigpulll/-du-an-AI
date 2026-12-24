@@ -7,7 +7,7 @@ import { ProviderError } from './llm/types'
 export interface AgentProfile {
   id: AgentId
   name: string
-  /** Mô tả ngắn, hiện trong Nhân sự AI và cho PM chọn người giao việc. */
+  /** Mô tả ngắn, hiện trong Nhân sự AI và cho Quản lý chọn người giao việc. */
   role: string
   /** Được tạo file mới và đề xuất ghi đè, xoá trong workspace/. Agent nào cũng được đọc. */
   writes?: true
@@ -28,7 +28,7 @@ export const AGENTS: AgentProfile[] = [
   { id: 'sales', name: 'Kinh doanh', role: 'Phân tích doanh thu, giá bán và cơ hội hợp tác' },
   { id: 'support', name: 'Support', role: 'Soạn câu trả lời ticket theo tài liệu game, phân loại mức độ, chuyển lỗi nghiêm trọng và hoàn tiền cho người thật, tóm tắt phản hồi', files: { reads: ['support', 'design'], words: 1500 } },
   { id: 'it', name: 'IT', role: 'Đọc nhật ký hệ thống, tìm nguyên nhân sự cố, đề xuất cách xử lý' },
-  { id: 'pm', name: 'PM', role: 'Chia mục tiêu thành việc nhỏ, giao đúng agent, tổng hợp báo cáo', files: { reads: ['pm', 'design'], words: 700 } },
+  { id: 'pm', name: 'Quản lý', role: 'Nhận lệnh, lập kế hoạch cho bạn duyệt, giao việc theo thứ tự, kiểm tra kết quả, báo cáo', files: { reads: ['pm', 'design'], words: 700 } },
   { id: 'design', name: 'Game Design', writes: true, role: 'Viết hội thoại NPC và nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game', files: { reads: ['design'], words: 1200 } },
   { id: 'qa', name: 'QA', writes: true, role: 'Viết test case từ GDD và báo cáo bug, chưa chạy game', files: { reads: ['qa', 'design'], words: 1200 } },
   { id: 'art', name: 'Art', writes: true, role: 'Viết mô tả phong cách và prompt tạo asset 2D, texture nháp. Chưa tạo ảnh', files: { reads: ['art', 'design'], words: 1200, format: 'Riêng prompt tạo ảnh viết bằng tiếng Anh.' } },

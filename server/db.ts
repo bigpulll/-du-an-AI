@@ -31,7 +31,7 @@ const tasksTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   declared_group TEXT,
   -- Không còn dùng, giữ lại để khỏi phải dựng lại bảng.
   demo INTEGER NOT NULL DEFAULT 0,
-  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'delegating', 'awaiting', 'done', 'failed', 'paused', 'rejected')),
+  status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'delegating', 'awaiting', 'done', 'failed', 'paused', 'rejected', 'blocked', 'checking', 'stopped')),
   summary TEXT,
   result TEXT,
   error TEXT,
@@ -40,6 +40,12 @@ const tasksTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   session TEXT,
   -- Số liệu đã tính cho việc này, dạng JSON.
   data TEXT,
+  -- Phần của việc này trong kế hoạch của lệnh, dạng JSON.
+  spec TEXT,
+  -- Số lần Quản lý đã trả lại kể từ quyết định gần nhất của Tổng giám đốc.
+  returns INTEGER NOT NULL DEFAULT 0,
+  -- Lúc Quản lý giao, để Văn phòng 3D hiện Quản lý đi giao việc.
+  handed_at INTEGER,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   finished_at INTEGER
@@ -50,17 +56,19 @@ const approvalsTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   task_id INTEGER NOT NULL REFERENCES tasks(id),
   agent_id TEXT NOT NULL REFERENCES agents(id),
   kind TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT 'result' CHECK (purpose IN ('result', 'plan', 'stuck')),
   action TEXT NOT NULL,
   reason TEXT NOT NULL,
   cost TEXT NOT NULL,
   impact TEXT NOT NULL,
   reversible TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'revised', 'rejected')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'revised', 'rejected', 'withdrawn')),
   note TEXT,
   created_at INTEGER NOT NULL,
   decided_at INTEGER
 );`
 
+const VERSION = 5
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS agents (
   id TEXT PRIMARY KEY,
@@ -128,7 +136,36 @@ CREATE TABLE IF NOT EXISTS handoffs (
 );
 -- Ngày dữ liệu đã có bản tóm tắt phản hồi.
 CREATE TABLE IF NOT EXISTS digests (day TEXT PRIMARY KEY, task_id INTEGER NOT NULL REFERENCES tasks(id));
-PRAGMA user_version = 4;
+-- Lệnh do Quản lý điều hành. task_id là việc của Quản lý, các việc con trỏ về nó qua parent_id.
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL UNIQUE REFERENCES tasks(id),
+  phase TEXT NOT NULL DEFAULT 'plan' CHECK (phase IN ('plan', 'work', 'report')),
+  questions TEXT NOT NULL DEFAULT '[]',
+  -- Trống khi chưa trả lời. Đã trả lời thì không được hỏi thêm.
+  answers TEXT,
+  plan TEXT,
+  folder TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  -- Lý do lệnh phải kết thúc sớm vì chạm giới hạn.
+  limited TEXT
+);
+CREATE TABLE IF NOT EXISTS checks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  at INTEGER NOT NULL,
+  passed INTEGER NOT NULL,
+  reason TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS checks_by_task ON checks(task_id);
+-- File mới của việc trong lệnh, chờ Quản lý chấm đạt mới được ghi vào workspace/.
+CREATE TABLE IF NOT EXISTS draft_files (
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  path TEXT NOT NULL,
+  content TEXT NOT NULL,
+  PRIMARY KEY (task_id, path)
+);
+PRAGMA user_version = ${VERSION};
 `
 
 export function openDb(path: string): Db {
@@ -140,35 +177,23 @@ export function openDb(path: string): Db {
   // Đổi bảng phải làm khi chưa bật khoá ngoại, theo hướng dẫn của SQLite.
   db.exec('PRAGMA foreign_keys = OFF')
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
-  if (version === 1) transaction(db, () => migrateTasks(db))
-  if (version === 1 || version === 2) transaction(db, () => migrateApprovals(db))
-  // Bản 1 vừa được dựng lại bảng nên đã có cột này.
-  if (version === 2 || version === 3) transaction(db, () => db.exec('ALTER TABLE tasks ADD COLUMN data TEXT; PRAGMA user_version = 4;'))
+  if (version > 0 && version < VERSION) {
+    transaction(db, () => {
+      rebuild(db, 'tasks', tasksTable)
+      rebuild(db, 'approvals', approvalsTable)
+    })
+  }
   db.exec(SCHEMA)
   db.exec('PRAGMA foreign_keys = ON')
   return db
 }
 
-/** Bản 1 chưa có việc con, đếm bước và trạng thái "delegating". SQLite không sửa được CHECK nên phải dựng lại bảng. */
-function migrateTasks(db: Db) {
-  const kept = 'id, agent_id, title, detail, declared_group, demo, status, summary, result, error, created_at, updated_at, finished_at'
-  db.exec(`
-    ${tasksTable('tasks_new')}
-    INSERT INTO tasks_new (${kept}) SELECT ${kept} FROM tasks;
-    DROP TABLE tasks;
-    ALTER TABLE tasks_new RENAME TO tasks;
-    PRAGMA user_version = 2;
-  `)
-}
-
-/** Bản 2 chưa có quyết định "revised" (yêu cầu sửa). */
-function migrateApprovals(db: Db) {
-  const kept = 'id, task_id, agent_id, kind, action, reason, cost, impact, reversible, status, note, created_at, decided_at'
-  db.exec(`
-    ${approvalsTable('approvals_new')}
-    INSERT INTO approvals_new (${kept}) SELECT ${kept} FROM approvals;
-    DROP TABLE approvals;
-    ALTER TABLE approvals_new RENAME TO approvals;
-    PRAGMA user_version = 3;
-  `)
+/** SQLite không sửa được CHECK nên phải dựng lại bảng, giữ mọi cột mà bản cũ có. */
+function rebuild(db: Db, name: string, create: (name: string) => string) {
+  const next = `${name}_new`
+  db.exec(create(next))
+  const columns = (table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((column) => column.name)
+  const old = columns(name)
+  const kept = columns(next).filter((column) => old.includes(column)).join(', ')
+  db.exec(`INSERT INTO ${next} (${kept}) SELECT ${kept} FROM ${name}; DROP TABLE ${name}; ALTER TABLE ${next} RENAME TO ${name};`)
 }

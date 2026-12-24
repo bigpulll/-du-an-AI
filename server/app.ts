@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import fastifyStatic from '@fastify/static'
 import Fastify from 'fastify'
 import { z } from 'zod'
-import { AGENT_IDS, GROUPS, LOG_LABEL, type LogType, type Snapshot } from '../shared/types'
+import { AGENT_IDS, GROUPS, LOG_LABEL, type LogType, MAX_QUESTIONS, type Snapshot } from '../shared/types'
 import type { Gateway } from './llm/gateway'
 import { ActionError, type Runner } from './runner'
 import type { Store } from './store'
@@ -19,6 +19,7 @@ const NewTask = z.object({
 const Id = z.object({ id: z.coerce.number().int().positive() })
 const Note = z.object({ note: z.string().trim().max(500, 'Ghi chú dài tối đa 500 ký tự.').default('') }).default({ note: '' })
 const RevisionNote = z.object({ note: z.string('Hãy ghi rõ cần sửa gì.').trim().min(1, 'Hãy ghi rõ cần sửa gì.').max(500, 'Ghi chú dài tối đa 500 ký tự.') }, 'Hãy ghi rõ cần sửa gì.')
+const Answers = z.object({ answers: z.array(z.string().max(1000, 'Mỗi câu trả lời dài tối đa 1.000 ký tự.')).max(MAX_QUESTIONS) }, 'Thiếu câu trả lời.')
 const LogQuery = z.object({
   agentId: z.enum(AGENT_IDS).optional(),
   type: z.enum(LOG_TYPES).optional(),
@@ -42,7 +43,7 @@ export function createApp(deps: { store: Store; runner: Runner; gateway: Gateway
   const viewers = new Set<(data: string) => void>()
 
   const snapshot = (): Snapshot =>
-    store.snapshot({ provider: provider.name, model: provider.model, missingKey: options.missingKey ?? null, quotaResetAt: runner.quotaResetAt }, options.dailyLimitUsd, runner.workspaceDir)
+    store.snapshot({ provider: provider.name, model: provider.model, missingKey: options.missingKey ?? null, quotaResetAt: runner.quotaResetAt }, options.dailyLimitUsd, runner.workspaceDir, gateway.orderLimits)
 
   // Gộp các thay đổi sát nhau thành một lần gửi.
   let pending: NodeJS.Timeout | undefined
@@ -116,6 +117,16 @@ export function createApp(deps: { store: Store; runner: Runner; gateway: Gateway
       return { ok: true }
     })
   }
+
+  app.post('/api/orders/:id/answer', async (request) => {
+    runner.answerOrder(Id.parse(request.params).id, Answers.parse(request.body).answers)
+    return { ok: true }
+  })
+
+  app.post('/api/orders/:id/stop', async (request) => {
+    runner.stopOrder(Id.parse(request.params).id)
+    return { ok: true }
+  })
 
   app.post('/api/handoffs/:id/done', async (request) => {
     runner.closeHandoff(Id.parse(request.params).id)
