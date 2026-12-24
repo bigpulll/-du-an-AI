@@ -1,9 +1,11 @@
+import { useContext } from 'react'
 import { count, time, usd } from '../lib/format'
 import { href } from '../lib/route'
-import { agentName, approvalMeta, DecideButtons, Empty, type PageProps, RetryButton, Status, TaskLink } from './parts'
+import { agentName, approvalMeta, Empty, OpenTask, type PageProps, RetryButton, Status, TaskLink } from './parts'
 import { TASK_STATUS } from '../../shared/types'
 
 export function Overview({ data, now }: PageProps) {
+  const open = useContext(OpenTask)
   const working = data.agents.filter((agent) => agent.status === 'working').length
   const pending = data.approvals.filter((approval) => approval.status === 'pending')
   const stuck = data.tasks.filter((task) => task.status === 'failed' || task.status === 'paused')
@@ -15,7 +17,7 @@ export function Overview({ data, now }: PageProps) {
       <h1>Tổng quan</h1>
       <dl className="figures">
         <div><dt>Agent đang làm</dt><dd>{working} / {data.agents.length}</dd></div>
-        <div><dt>Việc chờ duyệt</dt><dd>{count(pending.length)}</dd></div>
+        <div><dt>Kết quả chờ duyệt</dt><dd>{count(pending.length)}</dd></div>
         <div><dt>Việc xong hôm nay</dt><dd>{count(data.doneToday)}</dd></div>
         <div><dt>Chi phí hôm nay{data.mode.simulated && ' (giả lập)'}</dt><dd>{usd(data.costs.spentUsd)}</dd></div>
       </dl>
@@ -27,7 +29,7 @@ export function Overview({ data, now }: PageProps) {
             {pending.map((approval) => (
               <li key={`a${approval.id}`}>
                 <div className="grow"><TaskLink id={approval.taskId}>{approval.action}</TaskLink><small>{approvalMeta(data, approval, now)}</small></div>
-                <DecideButtons approval={approval} />
+                <div className="decide"><button type="button" className="button" aria-label={`Xem và duyệt: ${approval.action}`} onClick={() => open(approval.taskId)}>Xem và duyệt</button></div>
               </li>
             ))}
             {stuck.map((task) => (

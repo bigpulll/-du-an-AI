@@ -89,17 +89,22 @@ function resultFor(request: ModelRequest): AgentOutput {
   const title = titleOf(request)
   const approved = prompt.includes('ĐÃ ĐƯỢC DUYỆT')
   const group = approved ? 'none' : classify(title, agentId)
+  const revision = /^TỔNG GIÁM ĐỐC YÊU CẦU SỬA, lần (\d+):\n([\s\S]*?)\n\n/m.exec(prompt)
+  const oldNotes = prompt.match(/^- (?:Đồng ý|Yêu cầu sửa|Từ chối), việc "/gm)?.length ?? 0
   const children = [...prompt.matchAll(/^=== Việc \d+: (.*)\nNgười làm: (.*)\nTình trạng: (.*)$/gm)].map(([, name, agent, status]) => `- ${agent}: ${name}. ${status}`)
   // Kết quả mô phỏng kinh tế là số tính thật, phần còn lại là văn mẫu.
   const computed = turns.flatMap((turn) => turn.results).filter((result) => result.text.startsWith('Mô phỏng')).map((result) => result.text)
   return {
     summary: approved
       ? 'Đã hoàn thiện nội dung theo đúng phần được duyệt.'
+      : revision ? `Đã làm lại lần ${revision[1]} theo ghi chú của Tổng giám đốc.`
       : group !== 'none' ? 'Đã soạn đề xuất, chờ Tổng giám đốc duyệt.'
       : children.length ? `Đã tổng hợp ${children.length} việc từ các agent.` : 'Đã phân tích và soạn xong bản nháp.',
     result: [
       'Đây là câu trả lời mẫu của chế độ giả lập, không phải kết quả thật.',
       `Việc: ${title}`,
+      ...(revision ? [`Đã sửa lần ${revision[1]} theo ghi chú:\n${revision[2]}`] : []),
+      ...(oldNotes ? [`Đã tham khảo ${oldNotes} ghi chú cũ của Tổng giám đốc.`] : []),
       ...(children.length ? [`Các việc đã giao:\n${children.join('\n')}`] : []),
       ...computed,
       'Khi dùng model thật, phần này là phân tích, bản nháp hoặc đề xuất do model viết.',

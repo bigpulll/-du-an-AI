@@ -18,6 +18,7 @@ const NewTask = z.object({
 })
 const Id = z.object({ id: z.coerce.number().int().positive() })
 const Note = z.object({ note: z.string().trim().max(500, 'Ghi chú dài tối đa 500 ký tự.').default('') }).default({ note: '' })
+const RevisionNote = z.object({ note: z.string('Hãy ghi rõ cần sửa gì.').trim().min(1, 'Hãy ghi rõ cần sửa gì.').max(500, 'Ghi chú dài tối đa 500 ký tự.') }, 'Hãy ghi rõ cần sửa gì.')
 const LogQuery = z.object({
   agentId: z.enum(AGENT_IDS).optional(),
   type: z.enum(LOG_TYPES).optional(),
@@ -108,9 +109,10 @@ export function createApp(deps: { store: Store; runner: Runner; gateway: Gateway
     return { ok: true }
   })
 
-  for (const [path, decision] of [['approve', 'approved'], ['reject', 'rejected']] as const) {
+  for (const [path, decision] of [['approve', 'approved'], ['revise', 'revised'], ['reject', 'rejected']] as const) {
     app.post(`/api/approvals/:id/${path}`, async (request) => {
-      runner.decide(Id.parse(request.params).id, decision, Note.parse(request.body ?? undefined).note || null)
+      const { note } = (decision === 'revised' ? RevisionNote : Note).parse(request.body ?? undefined)
+      runner.decide(Id.parse(request.params).id, decision, note || null)
       return { ok: true }
     })
   }

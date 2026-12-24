@@ -53,11 +53,24 @@ Thử tính năng tự dừng mà không tốn tiền: đặt `MOCK_ENFORCE_LIMI
 
 ## Phê duyệt
 
-Việc phải chờ duyệt nếu một trong ba bên coi là nhạy cảm: người giao, model, hoặc bộ từ khoá trong `server/policy.ts`. Bộ từ khoá cố ý bắt rộng, nên việc chỉ nhắc tới tiền hay quảng cáo cũng phải duyệt.
+Mọi kết quả của agent đều vào trang Chờ duyệt, kể cả từng việc con PM giao và báo cáo của PM.
+
+| Nút | Kết quả thường | Việc về tiền, quảng cáo, tài khoản, phát hành |
+| --- | --- | --- |
+| Đồng ý | Xong, không gọi thêm model | Agent soạn bản hoàn chỉnh theo phần đã duyệt. Nội dung thay đổi thì hỏi lại |
+| Yêu cầu sửa | Agent làm lại từ bản cũ và ghi chú, tối đa 2 lần mỗi việc | Như bên trái, rồi chờ duyệt lại |
+| Từ chối | Dừng | Dừng |
+
+- Mỗi lần làm lại có 6 lượt gọi model mới, và vẫn nằm trong hạn mức ngày.
+- 10 ghi chú gần nhất của mỗi agent được gửi kèm khi agent đó làm việc mới. Dùng Gemini miễn phí thì ghi chú cũng được gửi tới Google, nên đừng ghi điều bí mật.
+- PM chỉ viết báo cáo khi mọi việc con đã được đồng ý, bị từ chối hoặc lỗi. Yêu cầu PM sửa thì chỉ viết lại báo cáo, không giao lại việc.
+- Tỷ lệ đồng ý, sửa, từ chối theo từng agent nằm ở cuối trang Chờ duyệt.
+
+Một việc thuộc nhóm nhạy cảm nếu một trong ba bên coi là nhạy cảm: người giao, model, hoặc bộ từ khoá trong `server/policy.ts`. Bộ từ khoá cố ý bắt rộng, nên việc chỉ nhắc tới tiền hay quảng cáo cũng tính là nhạy cảm.
 
 Agent không có công cụ nào để thực hiện hành động. Duyệt xong, agent chỉ soạn bản hoàn chỉnh.
 
-Riêng Game Design và QA, từ về tiền không tính khi việc đang nói về tiền trong game, ví dụ vàng hoặc NPC. Có dấu hiệu tiền thật thì vẫn chờ duyệt.
+Riêng Game Design và QA, từ về tiền không tính khi việc đang nói về tiền trong game, ví dụ vàng hoặc NPC. Có dấu hiệu tiền thật thì vẫn tính.
 
 ## PM, Game Design và QA
 
@@ -71,7 +84,7 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 - Khi dùng model thật, nội dung tài liệu agent đọc được gửi tới Anthropic hoặc Google. Đừng để bí mật trong đó.
 - `agents/design/tai-lieu/gdd-mau.md` là GDD mẫu, cố ý có vài chỗ mâu thuẫn để thử.
 - Phần mô phỏng kinh tế do code tính (`server/economy.ts`), kể cả ở chế độ giả lập.
-- Mỗi việc có tối đa 6 lượt gọi model, tới lượt cuối phải trả kết quả. Duyệt hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì model quá tải không tính là một lượt.
+- Mỗi việc có tối đa 6 lượt gọi model, tới lượt cuối phải trả kết quả. Duyệt, yêu cầu sửa hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì model quá tải không tính là một lượt.
 - Chỉ PM giao được việc, và không giao được cho chính mình.
 - Một mục tiêu qua PM tốn nhiều lần gọi model. Với Claude Opus, hạn mức 1 USD chỉ đủ khoảng một mục tiêu mỗi ngày (ước tính, chưa đo thật).
 

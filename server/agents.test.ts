@@ -34,7 +34,13 @@ function setup(answer: Answer, dailyLimitUsd = 100) {
   // Mỗi lần gọi giữ 0,2 USD, thật tốn 0,04 USD.
   const runner = new Runner(store, new Gateway(store, provider, { price: { input: 0, output: 40 }, dailyLimitUsd, enforceBudget: true }), 5000)
   const assign = (agentId: AgentId, title: string, group: 'ads' | null = null) => runner.assign({ agentId, title, detail: '', group })
-  return { store, runner, requests, clock, assign }
+  /** Đồng ý mọi kết quả cho tới khi không còn gì chờ. */
+  const approveAll = async () => {
+    for (await runner.settled(); store.tasksWith('awaiting').length; await runner.settled()) {
+      for (const task of store.tasksWith('awaiting')) runner.decide(store.approvalsOf(task.id).at(-1)!.id, 'approved', null)
+    }
+  }
+  return { store, runner, requests, clock, assign, approveAll }
 }
 
 describe('giới hạn số lượt', () => {
@@ -55,7 +61,7 @@ describe('giới hạn số lượt', () => {
     runner.retry(id)
     await runner.settled()
     expect(requests.at(-1)?.turns).toEqual([])
-    expect(store.task(id)).toMatchObject({ status: 'done', steps: 1 })
+    expect(store.task(id)).toMatchObject({ status: 'awaiting', steps: 1 })
   })
 
   it('hết ngân sách giữa chừng: hôm sau làm tiếp, không trả tiền lại cho các lượt đã xong', async () => {
@@ -69,7 +75,7 @@ describe('giới hạn số lượt', () => {
     expect(requests).toHaveLength(3)
     expect(requests[2]?.turns).toHaveLength(2)
     expect(requests[2]?.system).toBe(requests[0]?.system)
-    expect(store.task(id)).toMatchObject({ status: 'done', steps: 3 })
+    expect(store.task(id)).toMatchObject({ status: 'awaiting', steps: 3 })
   })
 })
 
@@ -78,9 +84,9 @@ describe('PM', () => {
   const answering = (tasks: PlanOutput, child: (request: ModelRequest) => object = () => done): Answer => (request) => reply(request.output === 'plan' ? tasks : request.agentId === 'pm' ? done : child(request))
 
   it('chia việc, chờ, rồi tổng hợp báo cáo đúng một lần', async () => {
-    const { store, runner, requests, assign } = setup(answering(plan('design', 'qa')))
+    const { store, approveAll, requests, assign } = setup(answering(plan('design', 'qa')))
     const id = assign('pm', 'Hoàn thiện chương 1')
-    await runner.settled()
+    await approveAll()
     expect(requests.map((request) => request.agentId)).toEqual(['pm', 'design', 'qa', 'pm'])
     expect(requests[3]?.prompt).toContain('=== Việc 2: Việc 2')
     expect(store.taskDetail(id)).toMatchObject({ status: 'done', steps: 2, children: [{ status: 'done' }, { status: 'done' }] })
@@ -88,22 +94,24 @@ describe('PM', () => {
   })
 
   it('đang chờ thì hiện là đang họp, chờ cả việc cần duyệt, việc bị từ chối vẫn vào báo cáo', async () => {
-    const { store, runner, requests, assign } = setup(answering(plan('design', 'marketing'), (request) => (request.agentId === 'marketing' ? { ...done, group: 'ads' } : done)))
+    const { store, runner, approveAll, requests, assign } = setup(answering(plan('design', 'marketing'), (request) => (request.agentId === 'marketing' ? { ...done, group: 'ads' } : done)))
     const id = assign('pm', 'Hoàn thiện chương 1')
     await runner.settled()
     expect(store.task(id)?.status).toBe('delegating')
     expect(store.agents().find((agent) => agent.id === 'pm')).toMatchObject({ status: 'meeting', currentTaskId: id })
+    runner.decide(store.approvalsOf(store.childrenOf(id)[0]!.id)[0]!.id, 'approved', null)
     const [approval] = store.approvalsOf(store.childrenOf(id)[1]!.id)
     runner.decide(approval!.id, 'rejected', null)
     await runner.settled()
     expect(requests.at(-1)?.prompt).toContain('Tình trạng: Đã từ chối')
+    await approveAll()
     expect(store.task(id)?.status).toBe('done')
   })
 
   it('việc con lỗi không làm PM chờ mãi', async () => {
-    const { store, runner, assign } = setup(answering(plan('design'), () => ({ hỏng: true })))
+    const { store, approveAll, assign } = setup(answering(plan('design'), () => ({ hỏng: true })))
     const id = assign('pm', 'Hoàn thiện chương 1')
-    await runner.settled()
+    await approveAll()
     expect(store.childrenOf(id)[0]?.status).toBe('failed')
     expect(store.task(id)?.status).toBe('done')
   })
@@ -132,14 +140,14 @@ describe('PM', () => {
   })
 
   it('backend tắt khi việc con đang chạy: khởi động lại thì PM viết báo cáo', async () => {
-    const { store, runner, assign } = setup(answering(plan('design')))
+    const { store, runner, approveAll, assign } = setup(answering(plan('design')))
     const id = assign('pm', 'Hoàn thiện chương 1')
     await runner.settled()
     store.db.prepare("UPDATE tasks SET status = 'delegating' WHERE id = ?").run(id)
     store.db.prepare("UPDATE tasks SET status = 'running' WHERE parent_id = ?").run(id)
     runner.recover()
     runner.pump()
-    await runner.settled()
+    await approveAll()
     expect(store.task(id)?.status).toBe('done')
   })
 })
@@ -237,6 +245,7 @@ it('dữ liệu bản cũ được giữ nguyên khi nâng cấp', () => {
   openDb(path).close()
   const store = new Store(openDb(path))
   expect(store.taskDetail(7)).toMatchObject({ title: 'Việc cũ', status: 'awaiting', steps: 0, parent: null, approvals: [{ id: 3 }] })
+  expect(store.decideApproval(3, 'revised', 'Viết lại')).toBe(true)
   expect(store.db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   expect(store.agents()).toHaveLength(8)
   const parentId = store.createTask({ agentId: 'pm', title: 'Mới', detail: '', group: null })
@@ -282,8 +291,11 @@ it('giả lập chạy trọn một mục tiêu của PM', async () => {
   const runner = new Runner(store, new Gateway(store, new MockProvider(() => 0), { price: { input: 4, output: 20 }, dailyLimitUsd: 1, enforceBudget: false }), 6000)
   const id = runner.assign({ agentId: 'pm', title: 'Hoàn thiện GDD chương 1', detail: '', group: null })
   await runner.settled()
+  for (const child of store.childrenOf(id)) runner.decide(store.approvalsOf(child.id)[0]!.id, child.agentId === 'marketing' ? 'rejected' : 'approved', null)
+  await runner.settled()
+  runner.decide(store.approvalsOf(id)[0]!.id, 'approved', null)
   const task = store.taskDetail(id)!
   expect(task.status).toBe('done')
-  expect(task.children.map((child) => child.status)).toEqual(['done', 'done', 'done'])
+  expect(task.children.map((child) => child.status)).toEqual(['done', 'done', 'rejected'])
   expect(store.task(task.children[0]!.id)?.result).toContain('Kéo tốt: mua lần đầu ngày 7')
 })

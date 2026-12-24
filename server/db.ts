@@ -42,6 +42,22 @@ const tasksTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   finished_at INTEGER
 );`
 
+const approvalsTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  agent_id TEXT NOT NULL REFERENCES agents(id),
+  kind TEXT NOT NULL,
+  action TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  cost TEXT NOT NULL,
+  impact TEXT NOT NULL,
+  reversible TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'revised', 'rejected')),
+  note TEXT,
+  created_at INTEGER NOT NULL,
+  decided_at INTEGER
+);`
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS agents (
   id TEXT PRIMARY KEY,
@@ -54,21 +70,7 @@ CREATE TABLE IF NOT EXISTS agents (
 );
 ${tasksTable('tasks')}
 CREATE INDEX IF NOT EXISTS tasks_by_status ON tasks(status, agent_id);
-CREATE TABLE IF NOT EXISTS approvals (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  task_id INTEGER NOT NULL REFERENCES tasks(id),
-  agent_id TEXT NOT NULL REFERENCES agents(id),
-  kind TEXT NOT NULL,
-  action TEXT NOT NULL,
-  reason TEXT NOT NULL,
-  cost TEXT NOT NULL,
-  impact TEXT NOT NULL,
-  reversible TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected')),
-  note TEXT,
-  created_at INTEGER NOT NULL,
-  decided_at INTEGER
-);
+${approvalsTable('approvals')}
 CREATE INDEX IF NOT EXISTS approvals_by_task ON approvals(task_id);
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_approval ON approvals(task_id) WHERE status = 'pending';
 CREATE TABLE IF NOT EXISTS logs (
@@ -94,7 +96,7 @@ CREATE TABLE IF NOT EXISTS costs (
 );
 CREATE INDEX IF NOT EXISTS costs_by_day ON costs(day);
 CREATE INDEX IF NOT EXISTS tasks_by_parent ON tasks(parent_id);
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 `
 
 export function openDb(path: string): Db {
@@ -107,6 +109,7 @@ export function openDb(path: string): Db {
   db.exec('PRAGMA foreign_keys = OFF')
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
   if (version === 1) transaction(db, () => migrateTasks(db))
+  if (version === 1 || version === 2) transaction(db, () => migrateApprovals(db))
   db.exec(SCHEMA)
   db.exec('PRAGMA foreign_keys = ON')
   return db
@@ -121,5 +124,17 @@ function migrateTasks(db: Db) {
     DROP TABLE tasks;
     ALTER TABLE tasks_new RENAME TO tasks;
     PRAGMA user_version = 2;
+  `)
+}
+
+/** Bản 2 chưa có quyết định "revised" (yêu cầu sửa). */
+function migrateApprovals(db: Db) {
+  const kept = 'id, task_id, agent_id, kind, action, reason, cost, impact, reversible, status, note, created_at, decided_at'
+  db.exec(`
+    ${approvalsTable('approvals_new')}
+    INSERT INTO approvals_new (${kept}) SELECT ${kept} FROM approvals;
+    DROP TABLE approvals;
+    ALTER TABLE approvals_new RENAME TO approvals;
+    PRAGMA user_version = 3;
   `)
 }

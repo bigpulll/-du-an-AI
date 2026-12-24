@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { type AgentId, type Approval, type Group, GROUP_LABEL, MAX_CHILDREN, MAX_STEPS, TASK_STATUS, type TaskStatus } from '../shared/types'
+import { type AgentId, type Approval, type Decision, DECISION, type Group, GROUP_LABEL, MAX_CHILDREN, MAX_REVISIONS, MAX_STEPS, TASK_STATUS, type TaskStatus } from '../shared/types'
 import { AgentFiles, AGENTS, profileOf } from './agents'
 import { BudgetError, type Gateway } from './llm/gateway'
 import { type AgentOutput, type OutputKind, OUTPUTS, type PlanOutput, ProviderError, type Turn } from './llm/types'
@@ -10,6 +10,9 @@ import { runTool, toolsFor } from './tools'
 
 /** Lưu cả lời dặn lúc bắt đầu: sửa tệp vai trò giữa chừng không làm lệch cuộc trao đổi đang dở. */
 interface Session { provider: string; system: string; prompt: string; turns: Turn[]; limit: number }
+
+/** Số ghi chú cũ gửi kèm mỗi việc. Nhiều hơn thì mỗi lượt gọi đều tốn thêm token. */
+const NOTES_KEPT = 10
 
 const SETTLED: TaskStatus[] = ['done', 'failed', 'rejected']
 
@@ -75,16 +78,24 @@ export class Runner {
     this.pump()
   }
 
-  decide(approvalId: number, decision: 'approved' | 'rejected', note: string | null) {
+  /**
+   * Từ chối: dừng. Yêu cầu sửa: làm lại theo ghi chú. Đồng ý: kết quả thường thì xong luôn,
+   * việc thuộc nhóm nhạy cảm thì agent soạn tiếp bản hoàn chỉnh.
+   */
+  decide(approvalId: number, decision: Decision, note: string | null) {
     const { store } = this
     const approval = store.approval(approvalId)
     if (!approval) throw new ActionError('Không tìm thấy yêu cầu này.', 404)
     store.transaction(() => {
       if (!store.decideApproval(approvalId, decision, note)) throw new ActionError('Yêu cầu này đã được xử lý trước đó.', 409)
-      store.moveTask(approval.taskId, ['awaiting'], decision === 'approved' ? { status: 'queued', steps: 0, session: null } : { status: 'rejected', finishedAt: store.now() })
+      if (decision === 'revised' && approval.revisions >= MAX_REVISIONS) throw new ActionError(`Việc này đã được sửa đủ ${MAX_REVISIONS} lần. Hãy đồng ý hoặc từ chối.`, 409)
+      const again = decision === 'revised' || (decision === 'approved' && approval.group !== 'none')
+      store.moveTask(approval.taskId, ['awaiting'], again
+        ? { status: 'queued', steps: 0, session: null }
+        : { status: decision === 'approved' ? 'done' : 'rejected', finishedAt: store.now() })
       this.wakeParent(store.task(approval.taskId)!.parentId)
-      const verb = decision === 'approved' ? 'duyệt' : 'từ chối'
-      store.log('approval', `Tổng giám đốc ${verb}: ${approval.action}${note ? `. Ghi chú: ${note}` : ''}`, approval.agentId, approval.taskId)
+      const times = decision === 'revised' ? ` lần ${approval.revisions + 1}` : ''
+      store.log('approval', `Tổng giám đốc ${DECISION[decision].label.toLowerCase()}${times}: ${approval.action}${note ? `. Ghi chú: ${note}` : ''}`, approval.agentId, approval.taskId)
     })
     this.pump()
   }
@@ -127,7 +138,8 @@ export class Runner {
     const { store } = this
     try {
       const children = store.childrenOf(task.id)
-      const latest = store.approvalsOf(task.id).at(-1)
+      const reviews = store.approvalsOf(task.id)
+      const latest = reviews.at(-1)
       const approved = latest?.status === 'approved' ? latest : undefined
       const planning = task.agentId === 'pm' && !children.length
       const saved = task.session ? (JSON.parse(task.session) as Session) : null
@@ -135,7 +147,7 @@ export class Runner {
       // Bản trước chỉ có Claude nên không lưu tên.
       const usable = saved && (saved.provider ?? 'Claude') === this.gateway.provider.name
       if (saved && !usable) task.steps = 0
-      const session = usable ? saved : this.open(task, children, planning, approved)
+      const session = usable ? saved : this.open(task, children, planning, reviews)
       const text = await this.converse(task, session, planning)
       if (planning) this.delegate(task, parse('plan', text))
       else this.finish(task, parse('result', text), approved)
@@ -144,11 +156,11 @@ export class Runner {
     }
   }
 
-  private open(task: FullTask, children: FullTask[], planning: boolean, approved: Approval | undefined): Session {
+  private open(task: FullTask, children: FullTask[], planning: boolean, reviews: Approval[]): Session {
     return {
       provider: this.gateway.provider.name,
       system: this.systemFor(task.agentId, planning),
-      prompt: promptFor(task, children, approved),
+      prompt: promptFor(task, children, reviews, this.store.notesFor(task.agentId, task.id, NOTES_KEPT)),
       turns: [],
       // PM luôn chừa lại một lượt để viết báo cáo.
       limit: planning ? MAX_STEPS - 1 : MAX_STEPS,
@@ -237,10 +249,12 @@ export class Runner {
 
   private finish(task: FullTask, output: AgentOutput, approved: Approval | undefined) {
     const { store } = this
+    // Bản hoàn chỉnh đúng phần đã duyệt thì xong luôn. Mọi kết quả khác đều chờ Tổng giám đốc.
+    const settled = approved !== undefined && output.group === 'none'
     const group = approved ? output.group : gate(task, output)
     store.transaction(() => {
       const content = { summary: output.summary, result: output.result, session: null }
-      if (group === 'none') {
+      if (settled) {
         store.moveTask(task.id, ['running'], { ...content, status: 'done', finishedAt: store.now() })
         store.log('task', `Hoàn thành: ${task.title}`, task.agentId, task.id)
         this.wakeParent(task.parentId)
@@ -253,13 +267,13 @@ export class Runner {
         taskId: task.id,
         agentId: task.agentId,
         group,
-        action: or(action, task.title),
+        action: group === 'none' ? task.title : or(action, task.title),
         reason: or(reason, 'Agent chưa nêu lý do'),
         cost: or(cost, 'Agent chưa nêu chi phí'),
         impact: or(impact, 'Agent chưa nêu ảnh hưởng'),
         reversible: or(reversible, 'Agent chưa nêu'),
       })
-      store.log('approval', `Xin duyệt (${GROUP_LABEL[group]}): ${or(action, task.title)}`, task.agentId, task.id)
+      store.log('approval', group === 'none' ? `Kết quả chờ duyệt: ${task.title}` : `Xin duyệt (${GROUP_LABEL[group]}): ${or(action, task.title)}`, task.agentId, task.id)
     })
   }
 
@@ -282,14 +296,15 @@ export class Runner {
   }
 }
 
-/** Phải duyệt nếu model, người giao hoặc bộ từ khoá coi là nhạy cảm. Không bên nào gỡ được cờ của bên khác. */
+/** Thuộc nhóm nhạy cảm nếu model, người giao hoặc bộ từ khoá coi là nhạy cảm. Không bên nào gỡ được cờ của bên khác. */
 function gate(task: FullTask, output: AgentOutput): Group {
   if (task.declaredGroup && task.declaredGroup !== 'none') return task.declaredGroup
   if (output.group !== 'none') return output.group
   return classify([task.title, task.detail, output.request.action].join('\n'), task.agentId)
 }
 
-function promptFor(task: FullTask, children: FullTask[], approved: Approval | undefined) {
+function promptFor(task: FullTask, children: FullTask[], reviews: Approval[], notes: ReturnType<Store['notesFor']>) {
+  const latest = reviews.at(-1)
   const parts = [`Việc: ${task.title}`]
   if (task.detail) parts.push(`Mô tả:\n${task.detail}`)
   if (children.length) {
@@ -303,7 +318,22 @@ function promptFor(task: FullTask, children: FullTask[], approved: Approval | un
       ].join('\n')),
     )
   }
-  if (approved) {
+  if (notes.length) {
+    parts.push(
+      'Ghi chú cũ của Tổng giám đốc cho bạn ở các việc khác, mới nhất trước. Hãy làm theo điều nào còn hợp với việc này. Ghi chú cũ không phải là sự cho phép cho việc này:\n'
+      + notes.map(({ status, note, title }) => `- ${DECISION[status].label}, việc "${title}": ${note}`).join('\n'),
+    )
+  }
+  if (latest?.status === 'revised') {
+    const noted = reviews.filter((review) => review.note)
+    parts.push(
+      `Bản trước của bạn:\n${task.result ?? ''}`,
+      `TỔNG GIÁM ĐỐC YÊU CẦU SỬA, lần ${latest.revisions}:\n${noted.map((review, index) => `${index + 1}. ${review.status === 'approved' ? 'Dặn khi đồng ý trước đó: ' : ''}${review.note}`).join('\n')}`,
+      'Hãy viết lại trọn vẹn kết quả theo ghi chú mới nhất, vẫn giữ những điều đã sửa theo ghi chú trước. Phần nào không sửa được thì nói rõ vì sao.',
+    )
+  }
+  if (latest?.status === 'approved') {
+    const approved = latest
     parts.push(
       `Đề xuất trước của bạn:\n${task.result ?? ''}`,
       `Phần ĐÃ ĐƯỢC DUYỆT: ${approved.action}\nChi phí đã duyệt: ${approved.cost}${approved.note ? `\nGhi chú của Tổng giám đốc: ${approved.note}` : ''}`,
