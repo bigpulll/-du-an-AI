@@ -65,6 +65,8 @@ export interface Agent {
   department: string
   role: string
   permission: string
+  /** Được tạo file và đề xuất sửa file. false: chỉ đọc. */
+  writes: boolean
   status: AgentStatus
   /** Tên việc đang làm, đang chờ duyệt, đang chờ agent khác hoặc vừa lỗi. null khi rảnh. */
   currentTask: string | null
@@ -96,6 +98,8 @@ export interface TaskDetail extends Task {
   approvals: Approval[]
   /** Đề xuất ghi đè, xoá file đi kèm từng lần xin duyệt. */
   fileChanges: FileChange[]
+  /** File việc này đã tạo, đường dẫn trong workspace/. */
+  createdFiles: string[]
 }
 
 /** Một thay đổi file trong workspace/. Chỉ được áp dụng khi lần xin duyệt đi kèm được đồng ý. */
@@ -191,4 +195,6 @@ export interface Snapshot {
   recentLogs: LogEntry[]
   costs: Costs
   doneToday: number
+  /** Đường dẫn đầy đủ của workspace/ trên máy đang chạy backend. null khi công cụ file chưa được bật. */
+  workspace: string | null
 }

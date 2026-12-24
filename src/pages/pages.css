@@ -103,6 +103,7 @@ textarea[aria-invalid='true'] { border-color: var(--danger); }
 .changes-title { margin-top: 14px; font-size: 16px; }
 .task-detail .changes-title { margin-top: 4px; }
 .changes { display: grid; gap: 14px; margin: 8px 0 0; padding: 0; list-style: none; }
+code.path { overflow-wrap: anywhere; user-select: all; }
 .changes h4 { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .changes h4 b { color: var(--warn); }
 .changes h4 b.delete { color: var(--danger); }

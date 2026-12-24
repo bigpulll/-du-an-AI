@@ -319,6 +319,53 @@ describe('chờ duyệt thay đổi file', () => {
     expect(latest(id).fileChanges).toBe(0)
   })
 
+  describe('giả lập với tên file được giao', () => {
+    const TITLE = 'Lưu 5 nhiệm vụ phụ vào file quests.md'
+    async function give(agentId: AgentId, title: string, detail = '') {
+      const own = project()
+      const ownTools = new FileTools(own.dir)
+      const store = new Store(openDb(':memory:'))
+      const runner = new Runner(store, new Gateway(store, new MockProvider(() => 0), { price: { input: 1, output: 1 }, dailyLimitUsd: 1, enforceBudget: false }), 6000, undefined, ownTools)
+      const id = runner.assign({ agentId, title, detail, group: null })
+      await runner.settled()
+      await ownTools.close()
+      return { ...own, store, task: store.taskDetail(id)! }
+    }
+
+    it('Game Design tạo đúng quests.md với 5 nhiệm vụ, thẻ duyệt biết file nào', async () => {
+      const { path: at, task, store, dir: folder } = await give('design', TITLE)
+      expect(readFileSync(at('quests.md'), 'utf8').match(/^\d+\. /gm)).toHaveLength(5)
+      expect(task.createdFiles).toEqual(['quests.md'])
+      expect(store.logs({ type: 'file', limit: 9 })[0]?.message).toBe('Tạo file mới workspace/quests.md')
+      expect(readdirSync(folder).sort()).toEqual(['ghi-chu', 'quests.md'])
+    })
+
+    it('tên file nằm trong mô tả, có thư mục con hoặc workspace/ ở đầu', async () => {
+      const { path: at } = await give('design', 'Viết nhiệm vụ phụ', 'Bối cảnh Làng Đèn Lồng.\n\nLưu vào workspace/quests/chuong-1.json giúp mình')
+      expect(JSON.parse(readFileSync(at('quests/chuong-1.json'), 'utf8')).items).toHaveLength(5)
+    })
+
+    it('PM giao cho đúng một agent tạo file', async () => {
+      const { path: at, task, store } = await give('pm', TITLE)
+      expect(task.children.map((child) => child.agentId)).toEqual(['design'])
+      expect(existsSync(at('quests.md'))).toBe(true)
+      expect(store.taskDetail(task.children[0]!.id)?.createdFiles).toEqual(['quests.md'])
+    })
+
+    it.each(['sales', 'support', 'it'] as const)('%s chỉ đọc: không tạo file và nói rõ', async (agentId) => {
+      const { path: at, task, store } = await give(agentId, TITLE)
+      expect(existsSync(at('quests.md'))).toBe(false)
+      expect(task).toMatchObject({ createdFiles: [], result: expect.stringContaining('CHƯA tạo hay sửa file nào') })
+      expect(store.agents().find((agent) => agent.id === agentId)?.writes).toBe(false)
+    })
+
+    it('tên file trỏ ra ngoài vẫn bị chặn', async () => {
+      const { root, task } = await give('dev', 'Lưu ghi chú vào file ../ngoai.md')
+      expect(readdirSync(root).sort()).toEqual(['.env', 'workspace'])
+      expect(task).toMatchObject({ createdFiles: [], result: expect.stringContaining('Đường dẫn bị chặn') })
+    })
+  })
+
   it('giả lập: tạo file, lần sau đề xuất ghi đè, rồi đề xuất xoá', async () => {
     const store = new Store(openDb(':memory:'))
     const runner = new Runner(store, new Gateway(store, new MockProvider(() => 0), { price: { input: 1, output: 1 }, dailyLimitUsd: 1, enforceBudget: false }), 6000, undefined, tools)

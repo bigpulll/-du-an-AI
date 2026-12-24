@@ -26,9 +26,10 @@ export class ActionError extends Error {
 }
 
 const CAN_READ = `Bạn chỉ có quyền đọc. Công cụ, nếu có, chỉ để đọc và tính toán. Bạn không thực hiện được hành động nào: chỉ phân tích, soạn nháp và đề xuất.
-Các công cụ workspace_ đọc được file trong thư mục chung workspace/. Chỉ dùng khi việc cần tới file.`
+Các công cụ workspace_ đọc được file trong thư mục chung workspace/. Chỉ dùng khi việc cần tới file.
+Bạn không tạo hay sửa được file. Nếu việc yêu cầu lưu hoặc sửa file thì nói rõ điều đó ở câu đầu của kết quả, vẫn viết nội dung cần lưu, và nhắc giao lại cho agent tạo được file: ${AGENTS.filter((agent) => agent.writes).map((agent) => agent.name).join(', ')}.`
 const CAN_WRITE = `Bạn chỉ phân tích, soạn nháp, đề xuất, và làm việc với file trong thư mục chung workspace/ bằng các công cụ workspace_. Chỉ dùng khi việc cần tới file. Bạn không chạy được lệnh hay code.
-Tạo file mới có hiệu lực ngay. Ghi đè và xoá chỉ là đề xuất, chờ Tổng giám đốc đồng ý: không nói là đã sửa hay đã xoá. Chỉ đề xuất ghi đè hoặc xoá file mà việc này yêu cầu. Trong kết quả, nêu tên các file đã tạo và các đề xuất.
+Việc yêu cầu lưu vào file thì phải tạo file đó thật, đúng tên được giao, chứ không chỉ viết nội dung trong kết quả. Tạo file mới có hiệu lực ngay. Ghi đè và xoá chỉ là đề xuất, chờ Tổng giám đốc đồng ý: không nói là đã sửa hay đã xoá. Chỉ đề xuất ghi đè hoặc xoá file mà việc này yêu cầu. Trong kết quả, nêu tên các file đã tạo và các đề xuất.
 Chỉ làm việc với file thì group vẫn là none.`
 
 const rulesFor = (writes: boolean, words: number, format = '') => `${writes ? CAN_WRITE : CAN_READ}
@@ -51,6 +52,10 @@ export class Runner {
   private stopped = false
 
   constructor(private readonly store: Store, private readonly gateway: Gateway, private readonly maxOutputTokens: number, private readonly files = new AgentFiles(), private readonly fileTools: FileTools | null = null) {}
+
+  get workspaceDir() {
+    return this.fileTools?.dir ?? null
+  }
 
   /** Gọi một lần khi khởi động, trước khi nhận việc mới. */
   recover() {
@@ -238,6 +243,7 @@ export class Runner {
       for (const call of reply.toolCalls) {
         const outcome = await runTool(task.agentId, tools, call, files, fileTools)
         if (outcome.change) store.draftChange(task.id, outcome.change)
+        if (outcome.created) store.recordCreated(task.id, outcome.created)
         store.log(outcome.logType, outcome.log, task.agentId, task.id)
         outcomes.push(outcome)
       }

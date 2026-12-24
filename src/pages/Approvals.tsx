@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { type Approval, DECISION, type Decision, type ReviewStats, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { count, time } from '../lib/format'
-import { FileChanges } from './FileChanges'
+import { CreatedFiles, FileChanges } from './FileChanges'
 import { agentName, approvalMeta, Empty, type PageProps, ReviewForm, TaskLink } from './parts'
 
 export function ApprovalFacts({ approval }: { approval: Approval }) {
@@ -19,7 +19,7 @@ export function ApprovalFacts({ approval }: { approval: Approval }) {
 /** Dài hơn mức này thì thu gọn, để hàng chờ còn lướt được. */
 const isLong = (text: string) => text.length > 700 || text.split('\n').length > 12
 
-function Result({ taskId, approvalId }: { taskId: number; approvalId: number }) {
+function Result({ taskId, approvalId, workspace }: { taskId: number; approvalId: number; workspace: string | null }) {
   const [task, setTask] = useState<TaskDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -40,6 +40,7 @@ function Result({ taskId, approvalId }: { taskId: number; approvalId: number }) 
     <div>
       <p className={long && !open ? 'pre draft closed' : 'pre draft'}>{text}</p>
       {long && <button type="button" className="link more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem toàn bộ kết quả'}</button>}
+      <CreatedFiles files={task.createdFiles} workspace={workspace} />
       <FileChanges changes={task.fileChanges.filter((change) => change.approvalId === approvalId)} />
     </div>
   )
@@ -51,7 +52,7 @@ function Request({ approval, data, now }: PageProps & { approval: Approval }) {
       <h2><TaskLink id={approval.taskId}>{approval.action}</TaskLink></h2>
       <small>{approvalMeta(data, approval, now)}</small>
       {approval.group !== 'none' && <ApprovalFacts approval={approval} />}
-      <Result taskId={approval.taskId} approvalId={approval.id} />
+      <Result taskId={approval.taskId} approvalId={approval.id} workspace={data.workspace} />
       <ReviewForm approval={approval} />
     </li>
   )

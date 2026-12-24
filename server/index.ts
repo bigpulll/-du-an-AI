@@ -53,6 +53,7 @@ async function main() {
 
   console.log(`Backend Công ty AI: http://localhost:${config.port}`)
   console.log(provider.simulated ? 'Chế độ giả lập, không gọi model thật.' : `Dùng ${provider.name} (${provider.model}), tối đa ${config.dailyLimitUsd} USD/ngày.`)
+  console.log(`File của agent nằm ở: ${fileTools.dir}`)
   if (config.unusedKeys.length) console.log(`.env đã có API key. Muốn dùng model thật thì đặt AI_PROVIDER=${config.unusedKeys.join(' hoặc AI_PROVIDER=')}.`)
 
   let closing = false

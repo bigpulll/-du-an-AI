@@ -106,6 +106,11 @@ CREATE TABLE IF NOT EXISTS file_changes (
   before TEXT NOT NULL,
   after TEXT
 );
+CREATE TABLE IF NOT EXISTS created_files (
+  task_id INTEGER NOT NULL REFERENCES tasks(id),
+  path TEXT NOT NULL,
+  PRIMARY KEY (task_id, path)
+);
 CREATE INDEX IF NOT EXISTS file_changes_by_task ON file_changes(task_id, approval_id);
 PRAGMA user_version = 3;
 `
