@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import Anthropic from '@anthropic-ai/sdk'
-import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
 import { type AgentId, MAX_STEPS } from '../shared/types'
 import { AgentFiles } from './agents'
@@ -155,10 +155,11 @@ describe('tài liệu của agent', () => {
   })
 
   it('không đọc được gì ngoài danh sách, kể cả qua liên kết', () => {
+    // Windows chỉ cho tạo liên kết khi có quyền quản trị.
     const dir = mkdtempSync(join(tmpdir(), 'agents-'))
     mkdirSync(join(dir, 'design/tai-lieu'), { recursive: true })
     writeFileSync(join(dir, 'bi-mat.md'), 'mật')
-    symlinkSync(join(dir, 'bi-mat.md'), join(dir, 'design/tai-lieu/lien-ket.md'))
+    if (process.platform !== 'win32') symlinkSync(join(dir, 'bi-mat.md'), join(dir, 'design/tai-lieu/lien-ket.md'))
     const files = new AgentFiles(dir)
     expect(files.list('design')).toEqual([])
     for (const path of ['design/lien-ket.md', 'design/../../bi-mat.md', '../.env', '/etc/passwd', 'pm/cach-chia-viec.md']) {
@@ -201,9 +202,26 @@ describe('tiền trong game và tiền thật', () => {
   ] as const)('%s, %s: %s', (agentId, text, group) => expect(classify(text, agentId)).toBe(group))
 })
 
+it('giao dịch lỗi thì không ghi gì, và giao dịch sau vẫn chạy được', () => {
+  const store = new Store(openDb(':memory:'))
+  const add = () => store.createTask({ agentId: 'it', title: 'Việc', detail: '', group: null })
+  expect(() => store.transaction(() => {
+    add()
+    throw new Error('hỏng')
+  })).toThrow('hỏng')
+  expect(store.tasksWith('queued')).toHaveLength(0)
+  store.transaction(add)
+  expect(store.tasksWith('queued')).toHaveLength(1)
+})
+
+it('khoá ngoại vẫn được kiểm tra', () => {
+  const store = new Store(openDb(':memory:'))
+  expect(() => store.createTask({ agentId: 'la' as AgentId, title: 'Việc', detail: '', group: null })).toThrow('FOREIGN KEY')
+})
+
 it('dữ liệu bản cũ được giữ nguyên khi nâng cấp', () => {
   const path = join(mkdtempSync(join(tmpdir(), 'db-')), 'cu.db')
-  const old = new Database(path)
+  const old = new DatabaseSync(path)
   old.exec(`
     CREATE TABLE agents (id TEXT PRIMARY KEY, name TEXT NOT NULL, department TEXT NOT NULL, role TEXT NOT NULL, permission TEXT NOT NULL, mood TEXT NOT NULL DEFAULT 'idle', position INTEGER NOT NULL);
     CREATE TABLE tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, agent_id TEXT NOT NULL REFERENCES agents(id), title TEXT NOT NULL, detail TEXT NOT NULL, declared_group TEXT, demo INTEGER NOT NULL DEFAULT 0,
@@ -219,7 +237,7 @@ it('dữ liệu bản cũ được giữ nguyên khi nâng cấp', () => {
   openDb(path).close()
   const store = new Store(openDb(path))
   expect(store.taskDetail(7)).toMatchObject({ title: 'Việc cũ', status: 'awaiting', steps: 0, parent: null, approvals: [{ id: 3 }] })
-  expect(store.db.pragma('foreign_key_check')).toEqual([])
+  expect(store.db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
   expect(store.agents()).toHaveLength(8)
   const parentId = store.createTask({ agentId: 'pm', title: 'Mới', detail: '', group: null })
   expect(parentId).toBe(8)

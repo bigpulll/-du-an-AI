@@ -4,7 +4,7 @@ Web điều hành các AI agent của một công ty game: giao việc, duyệt,
 
 ## Chạy
 
-Cần Node.js 22 trở lên.
+Cần Node.js 22.13 trở lên (riêng dòng 23 thì từ 23.4). Xem bản đang dùng bằng `node -v`. Dữ liệu lưu bằng SQLite có sẵn trong Node.js, nên không cần Visual Studio hay công cụ biên dịch nào. Node.js 22 có thể in dòng "SQLite is an experimental feature", không ảnh hưởng gì.
 
 ```bash
 npm install

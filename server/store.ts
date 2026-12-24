@@ -3,7 +3,7 @@ import type {
   Agent, AgentId, Approval, CallStatus, Costs, Group, LogEntry, LogType, ModelCall, Snapshot, Task, TaskDetail, TaskStatus,
 } from '../shared/types'
 import { AGENTS } from './agents'
-import type { Db } from './db'
+import { type Db, transaction } from './db'
 import { vnDay, vnDayStart } from './time'
 
 const TASK_COLUMNS = 'id, parent_id AS parentId, agent_id AS agentId, title, status, summary, error, created_at AS createdAt, updated_at AS updatedAt, finished_at AS finishedAt'
@@ -37,7 +37,7 @@ export class Store extends EventEmitter {
 
   /** Gộp nhiều lệnh ghi: hoặc xong hết, hoặc không ghi gì. */
   transaction<T>(work: () => T): T {
-    return this.db.transaction(work)()
+    return transaction(this.db, work)
   }
 
   private changed() {
@@ -56,13 +56,13 @@ export class Store extends EventEmitter {
       SELECT ${LOG_COLUMNS} FROM logs
       WHERE (@agentId IS NULL OR agent_id = @agentId) AND (@type IS NULL OR type = @type) AND (@before IS NULL OR id < @before)
       ORDER BY id DESC LIMIT @limit
-    `).all({ agentId: null, type: null, before: null, ...definedOnly(filter) }) as LogEntry[]
+    `).all({ agentId: null, type: null, before: null, ...definedOnly(filter) }) as unknown[] as LogEntry[]
   }
 
   // --- Agent
 
   agentIds(): AgentId[] {
-    return this.db.prepare('SELECT id FROM agents ORDER BY position').pluck().all() as AgentId[]
+    return (this.db.prepare('SELECT id FROM agents ORDER BY position').all() as { id: AgentId }[]).map((row) => row.id)
   }
 
   setMood(id: AgentId, mood: 'idle' | 'meeting' | 'error') {
@@ -73,7 +73,7 @@ export class Store extends EventEmitter {
     const rows = this.db.prepare('SELECT id, name, department, role, permission, mood FROM agents ORDER BY position').all() as
       (Omit<Agent, 'status' | 'currentTask' | 'currentTaskId' | 'costToday'> & { mood: 'idle' | 'meeting' | 'error' })[]
     const latest = this.db.prepare('SELECT id, title FROM tasks WHERE agent_id = ? AND status = ? ORDER BY updated_at DESC, id DESC LIMIT 1')
-    const cost = this.db.prepare("SELECT COALESCE(SUM(cost_usd), 0) FROM costs WHERE day = ? AND agent_id = ? AND status <> 'reserved'").pluck()
+    const cost = this.db.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS total FROM costs WHERE day = ? AND agent_id = ? AND status <> 'reserved'")
     const day = vnDay(this.now())
 
     return rows.map(({ mood, ...agent }) => {
@@ -88,7 +88,7 @@ export class Store extends EventEmitter {
         status,
         currentTask: task?.title ?? null,
         currentTaskId: task?.id ?? null,
-        costToday: cost.get(day, agent.id) as number,
+        costToday: (cost.get(day, agent.id) as { total: number }).total,
       }
     })
   }
@@ -116,17 +116,17 @@ export class Store extends EventEmitter {
     return {
       ...rest,
       parent: parent ? { id: parent.id, title: parent.title } : null,
-      children: this.db.prepare(`SELECT ${TASK_COLUMNS} FROM tasks WHERE parent_id = ? ORDER BY id`).all(id) as Task[],
+      children: this.db.prepare(`SELECT ${TASK_COLUMNS} FROM tasks WHERE parent_id = ? ORDER BY id`).all(id) as unknown[] as Task[],
       approvals: this.approvalsOf(id),
     }
   }
 
   childrenOf(id: number) {
-    return this.db.prepare(`SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE parent_id = ? ORDER BY id`).all(id) as FullTask[]
+    return this.db.prepare(`SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE parent_id = ? ORDER BY id`).all(id) as unknown[] as FullTask[]
   }
 
   tasksWith(status: TaskStatus) {
-    return this.db.prepare(`SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE status = ? ORDER BY id`).all(status) as FullTask[]
+    return this.db.prepare(`SELECT ${FULL_TASK_COLUMNS} FROM tasks WHERE status = ? ORDER BY id`).all(status) as unknown[] as FullTask[]
   }
 
   /** Việc cũ nhất đang chờ của mỗi agent chưa bận. */
@@ -136,7 +136,7 @@ export class Store extends EventEmitter {
         SELECT MIN(id) FROM tasks WHERE status = 'queued'
         AND agent_id NOT IN (SELECT agent_id FROM tasks WHERE status = 'running') GROUP BY agent_id
       ) ORDER BY id
-    `).all() as FullTask[]
+    `).all() as unknown[] as FullTask[]
   }
 
   /** Chỉ ghi khi việc đang đúng trạng thái `from`. Trả về false nếu không phải. */
@@ -165,7 +165,7 @@ export class Store extends EventEmitter {
   }
 
   approvalsOf(taskId: number) {
-    return this.db.prepare(`SELECT ${APPROVAL_COLUMNS} FROM approvals WHERE task_id = ? ORDER BY id`).all(taskId) as Approval[]
+    return this.db.prepare(`SELECT ${APPROVAL_COLUMNS} FROM approvals WHERE task_id = ? ORDER BY id`).all(taskId) as unknown[] as Approval[]
   }
 
   decideApproval(id: number, status: 'approved' | 'rejected', note: string | null): boolean {
@@ -202,7 +202,7 @@ export class Store extends EventEmitter {
 
   /** Các lần gọi dở dang khi backend tắt đột ngột: giữ nguyên mức tối đa vì có thể đã bị tính tiền. */
   settleInterruptedCalls(): number {
-    return this.db.prepare("UPDATE costs SET status = 'unknown' WHERE status = 'reserved'").run().changes
+    return this.db.prepare("UPDATE costs SET status = 'unknown' WHERE status = 'reserved'").run().changes as number
   }
 
   costs(limitUsd: number, enforced: boolean): Costs {
@@ -224,7 +224,7 @@ export class Store extends EventEmitter {
         FROM agents a LEFT JOIN costs c ON c.agent_id = a.id AND c.day = ? AND c.status <> 'reserved'
         GROUP BY a.id ORDER BY a.position
       `).all(day) as Costs['byAgent'],
-      recentCalls: this.db.prepare(`SELECT ${CALL_COLUMNS} FROM costs ORDER BY id DESC LIMIT 30`).all() as ModelCall[],
+      recentCalls: this.db.prepare(`SELECT ${CALL_COLUMNS} FROM costs ORDER BY id DESC LIMIT 30`).all() as unknown[] as ModelCall[],
     }
   }
 
@@ -238,15 +238,15 @@ export class Store extends EventEmitter {
         SELECT ${TASK_COLUMNS} FROM tasks WHERE status NOT IN ('done', 'rejected')
           OR id IN (SELECT id FROM tasks WHERE status IN ('done', 'rejected') ORDER BY finished_at DESC, id DESC LIMIT 60)
         ORDER BY updated_at DESC, id DESC
-      `).all() as Task[],
+      `).all() as unknown[] as Task[],
       approvals: this.db.prepare(`
         SELECT ${APPROVAL_COLUMNS} FROM approvals WHERE status = 'pending'
           OR id IN (SELECT id FROM approvals WHERE status <> 'pending' ORDER BY decided_at DESC, id DESC LIMIT 30)
         ORDER BY created_at, id
-      `).all() as Approval[],
+      `).all() as unknown[] as Approval[],
       recentLogs: this.logs({ limit: 40 }),
       costs: this.costs(limitUsd, enforced),
-      doneToday: this.db.prepare("SELECT COUNT(*) FROM tasks WHERE status = 'done' AND finished_at >= ?").pluck().get(vnDayStart(this.now())) as number,
+      doneToday: (this.db.prepare("SELECT COUNT(*) AS total FROM tasks WHERE status = 'done' AND finished_at >= ?").get(vnDayStart(this.now())) as { total: number }).total,
     }
   }
 }

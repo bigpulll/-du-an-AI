@@ -55,6 +55,8 @@ async function main() {
     clearInterval(daily)
     runner.stop()
     await app.close()
+    // Dồn mọi thay đổi vào tệp .db chính, để chép riêng tệp đó đi sao lưu là đủ.
+    store.db.close()
     process.exit(0)
   }
   process.on('SIGINT', close)

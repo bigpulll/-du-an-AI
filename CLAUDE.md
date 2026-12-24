@@ -40,6 +40,7 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 
 - Vite, React, TypeScript, React Three Fiber.
 - Backend Node.js (Fastify) và SQLite trong `server/`, kiểu dữ liệu dùng chung trong `shared/types.ts`. Giao diện nhận dữ liệu qua `src/lib/live.ts`, không tự giữ bản riêng.
+- SQLite dùng `node:sqlite` có sẵn trong Node.js. Không thêm thư viện cần biên dịch native: máy của Tổng giám đốc chạy Windows, không có Visual Studio.
 - Mọi lần gọi model đi qua `server/llm/gateway.ts`: giữ tiền trước, ghi token và chi phí, dừng khi có thể vượt hạn mức ngày. Không gọi SDK ở chỗ khác.
 - Vai trò và tài liệu của agent nằm trong `agents/<mã>/`. Công cụ của agent ở `server/tools.ts` chỉ được đọc hoặc tính toán.
 - Mỗi việc tối đa `MAX_STEPS` lượt gọi model. Chỉ PM giao được việc cho agent khác, tối đa `MAX_CHILDREN` việc.

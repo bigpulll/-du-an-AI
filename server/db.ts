@@ -1,8 +1,26 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
-import Database from 'better-sqlite3'
+import { DatabaseSync } from 'node:sqlite'
 
-export type Db = Database.Database
+export type Db = DatabaseSync
+
+/** Hoặc ghi xong hết, hoặc không ghi gì. work phải chạy đồng bộ, và không được lồng nhau. */
+export function transaction<T>(db: Db, work: () => T): T {
+  // IMMEDIATE: giữ quyền ghi ngay từ đầu, nên số liệu đọc để quyết định không bị đổi giữa chừng.
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = work()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK')
+    } catch {
+      // SQLite có thể đã tự huỷ giao dịch, ví dụ khi đầy ổ đĩa. Lỗi gốc mới là lỗi cần báo.
+    }
+    throw error
+  }
+}
 
 const tasksTable = (name: string) => `CREATE TABLE IF NOT EXISTS ${name} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,13 +99,16 @@ PRAGMA user_version = 2;
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
-  const db = new Database(path)
-  db.pragma('journal_mode = WAL')
+  const db = new DatabaseSync(path)
+  // Đợi tối đa 5 giây nếu bản backend cũ chưa tắt hẳn.
+  db.exec('PRAGMA busy_timeout = 5000')
+  db.exec('PRAGMA journal_mode = WAL')
   // Đổi bảng phải làm khi chưa bật khoá ngoại, theo hướng dẫn của SQLite.
-  db.pragma('foreign_keys = OFF')
-  if (db.pragma('user_version', { simple: true }) === 1) db.transaction(() => migrateTasks(db))()
+  db.exec('PRAGMA foreign_keys = OFF')
+  const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
+  if (version === 1) transaction(db, () => migrateTasks(db))
   db.exec(SCHEMA)
-  db.pragma('foreign_keys = ON')
+  db.exec('PRAGMA foreign_keys = ON')
   return db
 }
 
