@@ -26,6 +26,7 @@ function Dialog({ title, onClose, children }: { title: string; onClose: () => vo
 const KEY_SOURCE: Record<string, { url: string; note: string }> = {
   GEMINI_API_KEY: { url: 'https://aistudio.google.com/apikey', note: 'Gói miễn phí không tốn tiền, nhưng giới hạn số lượt mỗi ngày và Google được dùng nội dung gửi lên. Đừng giao việc có thông tin bí mật.' },
   ANTHROPIC_API_KEY: { url: 'https://platform.claude.com', note: 'Claude tính tiền theo lượng dùng. Web dừng khi chạm hạn mức ngày.' },
+  OPENAI_API_KEY: { url: 'https://platform.openai.com/api-keys', note: 'OpenAI tính tiền API theo lượng dùng, tách riêng với gói ChatGPT Plus hay Pro. Web dừng khi chạm hạn mức ngày.' },
 }
 
 /** Hiện thay cho hộp Giao việc khi .env chưa có key. Không có ô nhập key: key chỉ nằm trong .env. */
@@ -45,7 +46,7 @@ export function KeyDialog({ missingKey, workspace, onClose }: { missingKey: stri
           <li>Ở cửa sổ đang chạy web, bấm Ctrl+C rồi chạy lại <code>npm run dev</code>.</li>
         </ol>
         {source && <p className="hint-text">{source.note}</p>}
-        <p className="hint-text">Key chỉ để trong <code>.env</code>. Đừng dán vào việc giao cho agent, tin nhắn hay ảnh chụp.{missingKey === 'GEMINI_API_KEY' && ' Muốn dùng Claude thì đặt AI_PROVIDER=anthropic và điền ANTHROPIC_API_KEY.'}</p>
+        <p className="hint-text">Key chỉ để trong <code>.env</code>. Đừng dán vào việc giao cho agent, tin nhắn hay ảnh chụp.{missingKey === 'GEMINI_API_KEY' && ' Muốn dùng Claude thì đặt AI_PROVIDER=anthropic và điền ANTHROPIC_API_KEY. Muốn dùng ChatGPT thì đặt AI_PROVIDER=openai và điền OPENAI_API_KEY.'}</p>
       </div>
     </Dialog>
   )

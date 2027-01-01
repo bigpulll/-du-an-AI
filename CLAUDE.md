@@ -71,7 +71,7 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 - Sửa lỗi sau QA thì tạo thư mục `ban-2/`, `ban-3/` mới, không ghi đè bản cũ. Không chạy được sản phẩm nên cách chạy trong báo cáo luôn ghi là chưa được chạy thử.
 - Mỗi lệnh có giới hạn số việc, số lượt và số tiền (`ORDER_*` trong `.env`), do `Gateway` giữ, ngoài hạn mức ngày. Lệnh đã Dừng thì không gọi thêm model và không chạy tiếp được.
 - Mỗi việc tối đa `MAX_STEPS` lượt gọi model, mỗi lần làm lại được đếm lại từ đầu. Ghi chú duyệt cũ được gửi kèm việc mới của agent, nhưng không bao giờ được coi là sự cho phép. Chỉ Quản lý giao được việc cho agent khác.
-- `AI_PROVIDER` trong `.env` chọn nhà cung cấp: `gemini` (mặc định) hoặc `anthropic`. Không có chế độ giả lập. Chưa có API key thì web vẫn mở, hướng dẫn cách đặt key và không nhận việc.
+- `AI_PROVIDER` trong `.env` chọn nhà cung cấp: `gemini` (mặc định), `anthropic` hoặc `openai`. Không có chế độ giả lập. Chưa có API key thì web vẫn mở, hướng dẫn cách đặt key và không nhận việc.
 - Model giả ở `server/testing/` chỉ dùng trong `*.test.ts`. Không import nó từ mã chạy thật, không thêm lựa chọn nào trong `.env` hay trên web để bật nó. Kiểm tra tự động không được gọi mạng.
 - Hết lượt gọi trong ngày (gói Gemini miễn phí) thì việc quay về hàng chờ và tự chạy tiếp khi có lượt mới, không báo lỗi từng việc. Hết ngân sách ngày thì việc tạm dừng.
 - Ngoài model, web chưa nối với dịch vụ thật nào: duyệt chỉ ghi quyết định, áp dụng thay đổi file nếu có, và cho agent soạn tiếp.

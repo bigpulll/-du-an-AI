@@ -163,7 +163,7 @@ describe('chọn nhà cung cấp trong .env', () => {
     expect(readConfig({ AI_PROVIDER: 'anthropic', GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: ' ' })).toMatchObject({ provider: 'anthropic', apiKey: null, keyName: 'ANTHROPIC_API_KEY' })
   })
   it('báo rõ khi sai tên hoặc model của bên khác', () => {
-    expect(() => readConfig({ AI_PROVIDER: 'openai' })).toThrow('gemini hoặc anthropic')
+    expect(() => readConfig({ AI_PROVIDER: 'chatgpt' })).toThrow('gemini, anthropic hoặc openai')
     expect(() => readConfig({ AI_PROVIDER: 'gemini', GEMINI_API_KEY: 'g', AI_MODEL: 'claude-opus-5-6' })).toThrow('để trống AI_MODEL')
     expect(() => readConfig({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'a', AI_MODEL: 'gemini-3.5-flash-lite' })).toThrow('để trống AI_MODEL')
   })
