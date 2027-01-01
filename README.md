@@ -143,6 +143,7 @@ Mở trang **Lệnh**, bấm **Ra lệnh mới** và viết điều bạn muốn
 6. Quản lý báo cáo: đã làm gì, file ở đâu, cách chạy, phần còn thiếu, chi phí.
 
 - File nằm ở `workspace/lenh-<số>/ban-1/`. File chỉ được ghi khi Quản lý chấm đạt. Mỗi vòng sửa tạo thư mục mới `ban-2/`, `ban-3/` gồm đủ mọi file, bản cũ giữ nguyên.
+- Việc giao cho agent tạo được file thì kế hoạch phải có file sản phẩm. Thiếu thì backend bắt Quản lý lập lại. Ngoại lệ: việc sửa hoặc xoá file đã có, và việc của agent chỉ đọc (kết quả là chữ).
 - Agent chỉ tạo được đúng các file có trong kế hoạch bạn đã duyệt. Quản lý không thêm được việc hay file.
 - Vẫn phải chờ bạn: ghi đè hoặc xoá file có sẵn, và việc về tiền, quảng cáo, tài khoản, phát hành. Kế hoạch đánh dấu trước các việc này. Bộ từ khoá bắt rộng nên việc như "cửa hàng mua đồ" cũng có thể bị giữ lại. Đồng ý là nhận kết quả, agent không soạn thêm.
 - QA và Quản lý chỉ đọc file, không chạy được sản phẩm. Cách chạy trong báo cáo chưa được chạy thử.

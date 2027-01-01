@@ -57,7 +57,7 @@ export class Manager {
         problems = planProblems(steps, this.gateway.orderLimits.tasks, (path) => {
           if (!this.fileTools) throw new Error('Công cụ file chưa được bật.')
           this.fileTools.checkNew(`lenh-0/ban-1/${path}`)
-        })
+        }, (text) => this.fileTools?.mentions(text) ?? false)
         if (!problems.length) {
           const summary = plan.summary.trim()
           return store.transaction(() => {
@@ -487,7 +487,7 @@ export class Manager {
     const items = (lines: string[]) => lines.map((line) => `- ${line}`).join('\n')
     const report = [
       `ĐÃ LÀM GÌ\n${words?.done.trim() || `Quản lý chưa viết được phần này: ${problem}`}\n${items(children.map((child) => `${profileOf(child.agentId).name}: ${child.title}. ${TASK_STATUS[child.status].label}`))}`,
-      `FILE Ở ĐÂU\n${files.length ? `${folder}\n${items(files)}` : 'Lệnh này không tạo file nào.'}`,
+      `FILE Ở ĐÂU\n${files.length ? `${folder}\n${items(files)}` : 'Lệnh này không tạo file nào. Kết quả là chữ: bấm vào tên từng việc đã giao để đọc trọn vẹn.'}`,
       `CÁCH CHẠY (chưa được chạy thử)\n${words?.howToRun.trim() || 'Chưa có hướng dẫn.'}`,
       `PHẦN CÒN THIẾU\n${[unfinished.length ? items(unfinished) : '', extra].filter(Boolean).join('\n') || 'Không có việc nào dở dang.'}`,
       `CHI PHÍ\n${calls} lượt gọi model, ${usd(spent)} tính theo giá trả phí.`,

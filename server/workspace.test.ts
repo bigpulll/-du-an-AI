@@ -374,3 +374,11 @@ describe('chờ duyệt thay đổi file', () => {
     expect(store.logs({ type: 'file', limit: 50 }).filter((entry) => entry.message.startsWith('Không thực hiện được: đọc file'))).toHaveLength(5)
   })
 })
+
+it('nhận ra tên file đã có trong đoạn chữ, kể cả tên có dấu cách và dấu \\ của Windows', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nhac-ten-'))
+  for (const folder of ['nhap', 'lenh-1/ban-1']) mkdirSync(join(dir, folder), { recursive: true })
+  for (const path of ['a.md', 'nhap/kế hoạch.md', 'lenh-1/ban-1/cu.md']) writeFileSync(join(dir, path), 'x')
+  const tools = new FileTools(dir)
+  expect(['Sửa a.md', 'Xoá workspace\\nhap\\Kế hoạch.md.', 'Sửa data.md', 'Sửa cu.md', 'Viết bài'].map((text) => tools.mentions(text))).toEqual([true, true, false, false, false])
+})

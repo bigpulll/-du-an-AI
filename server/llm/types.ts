@@ -26,7 +26,7 @@ export const PlanOutput = z.object({
     detail: z.string().describe('Bối cảnh và việc cần làm. Phải tự đủ thông tin'),
     inputs: z.string().describe('Đầu vào: thông tin, tài liệu hoặc file của việc nào'),
     dependsOn: z.array(z.number().int()).describe('Số thứ tự các việc phải xong trước, tính từ 1. Chỉ được là việc đứng trước trong danh sách. Để trống nếu làm được ngay'),
-    outputs: z.array(z.string()).describe(`Tên các file phải tạo, ví dụ index.html hoặc docs/luat-choi.md. Tối đa ${MAX_OUTPUTS}. Để trống nếu kết quả chỉ là chữ`),
+    outputs: z.array(z.string()).describe(`Tên các file phải tạo, ví dụ index.html hoặc docs/luat-choi.md. Tối đa ${MAX_OUTPUTS}. Agent tạo được file thì phải có. Chỉ để trống khi agent chỉ đọc, hoặc việc là sửa hay xoá file đã có`),
     criteria: z.array(z.string()).describe('1 đến 6 tiêu chí hoàn thành, kiểm tra được bằng cách đọc kết quả'),
   })).describe('Các việc theo thứ tự làm'),
 })

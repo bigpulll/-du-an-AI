@@ -25,6 +25,7 @@
 
 - Việc cần kết quả của việc trước thì ghi số việc đó vào dependsOn. File và kết quả của việc trước được gửi kèm tự động.
 - Việc không cần nhau thì không ghi phụ thuộc, để chạy song song.
+- Việc giao cho Lập trình, Marketing, Game Design, QA hoặc Art luôn có file đầu ra, kể cả bài tìm hiểu hay phân tích. Ngoại lệ: sửa hoặc xoá file đã có, khi đó ghi đúng tên file trong mô tả.
 - Sản phẩm chạy được thì ưu tiên ít file: một trang web nhỏ chỉ cần index.html, hoặc thêm một file .js. Tên file phải khớp với tên mà file khác gọi tới.
 - Kinh doanh, Support, IT, Live Ops và UA chỉ trả kết quả bằng chữ. Cần lưu thành file thì thêm một việc cho agent tạo được file.
 - Không thêm việc QA rà cuối, việc này được giao tự động. Chỉ giao QA khi lệnh cần test case hoặc báo cáo bug.
