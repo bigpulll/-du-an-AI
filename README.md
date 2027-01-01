@@ -19,6 +19,12 @@ npm install
 
 ## Chạy
 
+**Cách nhanh:** bấm đúp `mo-web.bat` trong thư mục dự án. Tệp này tự cài thư viện và đóng gói giao diện khi cần, chạy web rồi mở trình duyệt ở http://localhost:8787. Giữ cửa sổ đen mở khi dùng web, muốn tắt thì bấm `Ctrl+C` trong đó. Web đang chạy sẵn thì bấm đúp chỉ mở trình duyệt.
+
+Muốn có biểu tượng ngoài màn hình: bấm chuột phải vào `mo-web.bat`, chọn **Send to > Desktop (create shortcut)**. Đừng chép tệp ra ngoài, vì nó phải nằm trong thư mục dự án.
+
+Hoặc gõ lệnh:
+
 ```bat
 cd /d "D:\du an hoan thien\cong-ty-ai"
 npm run dev

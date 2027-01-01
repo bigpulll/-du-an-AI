@@ -1,0 +1,2 @@
+# cmd của Windows đọc sai tệp .bat có kiểu xuống dòng của Linux, nên giữ nguyên CRLF trong kho.
+/mo-web.bat -text
