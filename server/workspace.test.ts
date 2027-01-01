@@ -245,7 +245,16 @@ describe('chờ duyệt thay đổi file', () => {
   function setup(answers: ModelReply[]) {
     writeFileSync(path('ghi-chu/a.md'), 'cũ')
     const requests: ModelRequest[] = []
-    const provider: ModelProvider = { name: 'Thử', model: 'm', maxInputTokens: () => 1, call: async (request) => { requests.push(request); return answers.shift()! } }
+    let last: ModelReply
+    const provider: ModelProvider = {
+      name: 'Thử', model: 'm', maxInputTokens: () => 1,
+      // Lượt tự rà thì gửi lại kết quả vừa nộp.
+      call: async (request) => {
+        if (request.turns.at(-1)?.note?.includes('tự rà')) return last
+        requests.push(request)
+        return (last = answers.shift()!)
+      },
+    }
     const store = new Store(openDb(':memory:'))
     const runner = new Runner(store, new Gateway(store, provider, { price: { input: 1, output: 1 }, dailyLimitUsd: 100 }), 100, undefined, tools)
     const latest = (id: number) => store.approvalsOf(id).at(-1)!

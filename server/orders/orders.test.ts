@@ -60,7 +60,7 @@ function setup(script: Script = {}, orderLimits?: OrderLimits, provider?: ModelP
   // Mỗi lần gọi giữ 0,2 USD, thật tốn 0,04 USD.
   const gateway = new Gateway(store, provider ?? scripted, { price: { input: 0, output: 40 }, dailyLimitUsd: 100, retryDelays: [], orderLimits: orderLimits ?? { tasks: 6, calls: 80, usd: 50 } })
   const runner = new Runner(store, gateway, 5000, new AgentFiles(), fileTools)
-  const pending = () => store.snapshot({ provider: '', model: '', missingKey: null, quotaResetAt: null }, 1, dir, gateway.orderLimits).approvals.filter(({ status }) => status === 'pending')
+  const pending = () => store.snapshot({ provider: '', model: '', strongModel: '', missingKey: null, quotaResetAt: null }, 1, dir, gateway.orderLimits).approvals.filter(({ status }) => status === 'pending')
   const order = () => store.orderOf(root)!
   const steps = () => store.childrenOf(root).map(({ agentId, status }) => [agentId, status])
   let root = 0
@@ -218,6 +218,24 @@ describe('giao việc theo thứ tự', () => {
 })
 
 describe('Quản lý kiểm tra', () => {
+  it('chấm theo cả tiêu chí của việc lẫn tiêu chí chất lượng cố định của người làm', async () => {
+    const { command, approve, of } = setup({ plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] })) })
+    await command()
+    await approve()
+    expect(of('check')[0]?.prompt).toContain('- Đúng yêu cầu')
+    expect(of('check')[0]?.prompt).toContain('Tiêu chí chất lượng của Game Design')
+  })
+
+  it('trong lệnh, lượt tự rà sửa được file nháp trước khi nộp', async () => {
+    const { command, approve, read } = setup({
+      plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] })),
+      result: (request) => (request.turns.at(-1)?.note?.includes('tự rà') ? [create('luat.md', 'bản kỹ hơn')] : DEFAULTS.result(request)),
+    })
+    await command()
+    await approve()
+    expect(read('lenh-1/ban-1/luat.md')).toBe('bản kỹ hơn')
+  })
+
   it('trả lại kèm lý do, đạt rồi mới ghi file', async () => {
     let checks = 0
     const seen: boolean[] = []

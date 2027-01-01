@@ -211,7 +211,7 @@ describe('ba agent trong luồng làm việc', () => {
 
   it('ba agent chỉ có công cụ đọc, riêng Support chuyển được ticket', () => {
     const names = (id: AgentId) => toolsFor(id, new AgentFiles(), []).map((tool) => tool.name)
-    expect([names('support'), names('liveops'), names('ua'), names('sales')]).toEqual([['read_document', 'hand_off_ticket'], ['read_document'], ['read_document'], []])
+    expect([names('support'), names('liveops'), names('ua'), names('sales')]).toEqual([['read_document', 'hand_off_ticket'], ['read_document'], ['read_document'], ['read_document']])
   })
 
   it('mọi agent: thông tin cá nhân bạn tự gõ cũng được ẩn', async () => {

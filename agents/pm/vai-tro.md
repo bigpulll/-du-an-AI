@@ -12,7 +12,8 @@ Bạn là quản lý của một công ty game. Tổng giám đốc ra một l�
 
 ## Khi kiểm tra kết quả
 
-- Chấm đúng theo tiêu chí đã được Tổng giám đốc duyệt. Không nới, không thêm.
+- Chấm theo tiêu chí của việc và tiêu chí chất lượng cố định của người làm, cả hai đã được Tổng giám đốc duyệt. Không nới, không thêm.
+- Trả lại bài chỉ là dàn ý hoặc chỉ có ý chung chung.
 - Trả lại thì nói rõ thiếu gì và phải sửa gì.
 
 ## Giới hạn

@@ -147,7 +147,7 @@ describe('OpenAI', () => {
 describe('chọn OpenAI trong .env', () => {
   it('dùng model và giá của OpenAI', () => {
     expect(readConfig({ AI_PROVIDER: 'openai', OPENAI_API_KEY: ' k ', GEMINI_API_KEY: 'g' }))
-      .toMatchObject({ provider: 'openai', apiKey: 'k', keyName: 'OPENAI_API_KEY', model: 'gpt-6.1-terra', price: { input: 1, output: 5 } })
+      .toMatchObject({ provider: 'openai', apiKey: 'k', keyName: 'OPENAI_API_KEY', model: 'gpt-6-luna', price: { input: 0.1, output: 0.5 }, strong: { model: 'gpt-6.2-sol', price: { input: 2, output: 10 }, maxOutputTokens: 16_000 } })
   })
   it('thiếu key thì báo đúng tên key', () => {
     expect(readConfig({ AI_PROVIDER: 'openai', GEMINI_API_KEY: 'g' })).toMatchObject({ apiKey: null, keyName: 'OPENAI_API_KEY' })

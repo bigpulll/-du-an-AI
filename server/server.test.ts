@@ -327,7 +327,14 @@ it('tiền chỉ đang được giữ trước thì chờ lần gọi khác xong
 
 describe('cấu hình', () => {
   it('chọn Claude thì dùng model và giá của Claude', () => {
-    expect(readConfig({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' })).toMatchObject({ provider: 'anthropic', apiKey: 'k', model: 'claude-opus-5-6', price: { input: 4, output: 20 }, dailyLimitUsd: 1 })
+    expect(readConfig({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k' })).toMatchObject({ provider: 'anthropic', apiKey: 'k', model: 'claude-haiku-5-5', price: { input: 0.1, output: 0.5 }, strong: { model: 'claude-sonnet-5-6', price: { input: 2, output: 10 }, maxOutputTokens: 16_000 }, dailyLimitUsd: 1 })
+  })
+  it('hai mức model đặt riêng được, và nhóm tạo file không bao giờ kém AI_MODEL', () => {
+    const claude = (env: object) => readConfig({ AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'k', ...env })
+    expect(claude({ AI_MODEL: 'claude-opus-5-6' })).toMatchObject({ model: 'claude-opus-5-6', strong: { model: 'claude-opus-5-6' } })
+    expect(claude({ AI_MODEL_STRONG: 'claude-haiku-5-5' })).toMatchObject({ strong: { model: 'claude-haiku-5-5', price: { output: 0.5 } } })
+    expect(() => claude({ AI_MODEL_STRONG: 'gpt-6.2-sol' })).toThrow('để trống AI_MODEL_STRONG')
+    expect(() => claude({ AI_MODEL_STRONG: 'la' })).toThrow('AI_PRICE_STRONG_INPUT')
   })
   it('từ chối model chưa có giá và hạn mức sai', () => {
     expect(() => readConfig({ AI_MODEL: 'la' })).toThrow('Chưa có giá')
