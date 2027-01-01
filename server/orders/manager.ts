@@ -57,7 +57,7 @@ export class Manager {
         problems = planProblems(steps, this.gateway.orderLimits.tasks, (path) => {
           if (!this.fileTools) throw new Error('Công cụ file chưa được bật.')
           this.fileTools.checkNew(`lenh-0/ban-1/${path}`)
-        })
+        }, (text) => this.fileTools?.mentions(text) ?? false)
         if (!problems.length) {
           const summary = plan.summary.trim()
           return store.transaction(() => {
@@ -313,7 +313,7 @@ export class Manager {
     const step = stepOf(task)!
     const root = store.task(task.parentId!)!
     const system = `${this.files.role('pm')}\n\n${CHECK_RULES}`
-    const prompt = checkPrompt(root, task, step, store.draftFiles(task.id), store.pendingChanges(task.id))
+    const prompt = checkPrompt(root, task, step, store.draftFiles(task.id), store.pendingChanges(task.id), this.files.criteria(task.agentId))
     const text = await this.once(task, 'pm', 'check', system, prompt)
     const { passed, reason } = parseOutput('check', text)
     const why = reason.trim().slice(0, 1500) || (passed ? 'Đạt mọi tiêu chí.' : 'Quản lý không nêu lý do.')
@@ -487,7 +487,7 @@ export class Manager {
     const items = (lines: string[]) => lines.map((line) => `- ${line}`).join('\n')
     const report = [
       `ĐÃ LÀM GÌ\n${words?.done.trim() || `Quản lý chưa viết được phần này: ${problem}`}\n${items(children.map((child) => `${profileOf(child.agentId).name}: ${child.title}. ${TASK_STATUS[child.status].label}`))}`,
-      `FILE Ở ĐÂU\n${files.length ? `${folder}\n${items(files)}` : 'Lệnh này không tạo file nào.'}`,
+      `FILE Ở ĐÂU\n${files.length ? `${folder}\n${items(files)}` : 'Lệnh này không tạo file nào. Kết quả là chữ: bấm vào tên từng việc đã giao để đọc trọn vẹn.'}`,
       `CÁCH CHẠY (chưa được chạy thử)\n${words?.howToRun.trim() || 'Chưa có hướng dẫn.'}`,
       `PHẦN CÒN THIẾU\n${[unfinished.length ? items(unfinished) : '', extra].filter(Boolean).join('\n') || 'Không có việc nào dở dang.'}`,
       `CHI PHÍ\n${calls} lượt gọi model, ${usd(spent)} tính theo giá trả phí.`,
@@ -520,7 +520,9 @@ export class Manager {
   /** Một lượt gọi model không có công cụ, tính vào giới hạn của lệnh. */
   private async once(task: FullTask, agentId: AgentId, output: OutputKind, system: string, prompt: string, final = false): Promise<string> {
     const reply = await this.gateway.call({
-      agentId, taskId: task.id, order: { taskId: task.parentId ?? task.id, final }, maxOutputTokens: this.maxOutputTokens,
+      agentId, taskId: task.id, order: { taskId: task.parentId ?? task.id, final }, 
+      // Chấm và báo cáo thì ngắn. Chỉ kế hoạch mới cần viết dài.
+      maxOutputTokens: output === 'plan' ? this.gateway.outputLimit(agentId, this.maxOutputTokens) : this.maxOutputTokens,
       output, system, prompt, turns: [], tools: [], lastStep: true,
     })
     if (reply.problem) throw new ProviderError(reply.problem, { maybeBilled: true, retryable: false })

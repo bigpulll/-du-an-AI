@@ -1,4 +1,4 @@
-import type { OrderLimits } from '../../shared/types'
+import { type AgentId, type OrderLimits, STRONG_AGENTS } from '../../shared/types'
 import type { Store } from '../store'
 import { vnDay } from '../time'
 import { maskPatterns } from '../insight/privacy'
@@ -21,10 +21,12 @@ export class HaltedError extends Error {}
 
 export const ORDER_LIMITS: OrderLimits = { tasks: 6, calls: 80, usd: 0.7 }
 /** Phần chừa lại để báo cáo cuối vẫn viết được khi lệnh chạm giới hạn. */
-const REPORT_SHARE = 0.1
+const REPORT_SHARE = 0.2
 
 export interface GatewayOptions {
   price: Price
+  /** Model riêng cho STRONG_AGENTS. Không có thì mọi agent dùng chung một model. */
+  strong?: { provider: ModelProvider; price: Price; maxOutputTokens: number }
   dailyLimitUsd: number
   /** Giới hạn cho mỗi lệnh qua Quản lý. */
   orderLimits?: OrderLimits
@@ -46,6 +48,20 @@ export class Gateway {
 
   get orderLimits() {
     return this.options.orderLimits ?? ORDER_LIMITS
+  }
+
+  private tierOf(agentId: AgentId) {
+    const { strong, price } = this.options
+    return strong && STRONG_AGENTS.includes(agentId) ? strong : { provider: this.provider, price, maxOutputTokens: null }
+  }
+
+  modelOf(agentId: AgentId) {
+    return this.tierOf(agentId).provider.model
+  }
+
+  /** Số token ra tối đa cho việc viết sản phẩm. fallback: mức chung trong .env. */
+  outputLimit(agentId: AgentId, fallback: number) {
+    return this.tierOf(agentId).maxOutputTokens ?? fallback
   }
 
   /**
@@ -78,8 +94,7 @@ export class Gateway {
   }
 
   private async once(request: ModelRequest): Promise<ModelReply> {
-    const { provider } = this
-    const { price } = this.options
+    const { provider, price } = this.tierOf(request.agentId)
     const worstCase = costOf(price, provider.maxInputTokens(request), request.maxOutputTokens)
     let callId = this.reserve(request, worstCase)
     while (callId === null) {
@@ -96,8 +111,8 @@ export class Gateway {
   }
 
   private async send(request: ModelRequest, callId: number, worstCase: number): Promise<ModelReply> {
-    const { provider, store } = this
-    const { price } = this.options
+    const { store } = this
+    const { provider, price } = this.tierOf(request.agentId)
     let reply: ModelReply
     try {
       reply = await provider.call(request)
@@ -130,7 +145,8 @@ export class Gateway {
    * null: tiền còn đủ nhưng đang được giữ cho lần gọi khác. Lần đó thường tốn ít hơn mức giữ, nên hãy đợi nó xong.
    */
   private reserve(request: ModelRequest, worstCase: number): number | null {
-    const { store, provider, options } = this
+    const { store, options } = this
+    const { provider } = this.tierOf(request.agentId)
     return store.transaction(() => {
       if (request.order) {
         const { taskId, final = false } = request.order

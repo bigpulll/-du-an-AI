@@ -35,20 +35,24 @@ export function stepsOf(plan: PlanOutput, declared: Group | null): PlannedStep[]
 
 /**
  * Kế hoạch sai luật thì trả lại cho Quản lý, không tự sửa: Tổng giám đốc phải duyệt đúng bản sẽ chạy.
- * checkPath báo lỗi nếu tên file không được phép.
+ * checkPath báo lỗi nếu tên file không được phép. namesExisting cho biết việc có nhắc tới file đã có trong workspace/ không.
  */
-export function planProblems(steps: PlannedStep[], maxTasks: number, checkPath: (path: string) => void): string[] {
+export function planProblems(steps: PlannedStep[], maxTasks: number, checkPath: (path: string) => void, namesExisting: (text: string) => boolean = () => false): string[] {
   const problems: string[] = []
   if (!steps.length) problems.push('Kế hoạch chưa có việc nào.')
   if (steps.length > maxTasks) problems.push(`Có ${steps.length} việc, tối đa ${maxTasks}.`)
   const owners = new Map<string, number>()
-  for (const { no, agentId, title, outputs, criteria, dependsOn } of steps) {
+  for (const { no, agentId, title, detail, inputs, outputs, criteria, dependsOn } of steps) {
     const at = `Việc ${no}`
     if (title.length < 3) problems.push(`${at}: thiếu tên việc.`)
     if (!criteria.length || criteria.length > MAX_CRITERIA) problems.push(`${at}: cần 1 đến ${MAX_CRITERIA} tiêu chí hoàn thành.`)
     if (dependsOn.some((before) => before < 1 || before >= no)) problems.push(`${at}: dependsOn chỉ được ghi số của việc đứng trước.`)
     if (outputs.length && !profileOf(agentId).writes) {
       problems.push(`${at}: ${profileOf(agentId).name} chỉ được đọc nên không có file đầu ra. Giao việc tạo file cho ${AGENTS.filter((agent) => agent.writes).map((agent) => agent.name).join(', ')}, hoặc để outputs trống.`)
+    }
+    // Sửa hay xoá file đã có đi bằng đề xuất chờ duyệt, nên không có file mới.
+    if (!outputs.length && profileOf(agentId).writes && !namesExisting(`${title}\n${detail}\n${inputs}`)) {
+      problems.push(`${at}: chưa có file sản phẩm. ${profileOf(agentId).name} tạo được file, nên hãy ghi tên file vào outputs, ví dụ .md cho tài liệu. Chỉ để trống khi việc là sửa hoặc xoá file đã có, và phải ghi rõ tên file đó trong mô tả.`)
     }
     if (outputs.length > MAX_OUTPUTS) problems.push(`${at}: có ${outputs.length} file, tối đa ${MAX_OUTPUTS}.`)
     for (const path of outputs) {

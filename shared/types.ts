@@ -10,13 +10,17 @@ export type TaskStatus = 'queued' | 'running' | 'delegating' | 'awaiting' | 'don
 
 /** Số lần gọi model tối đa cho một việc, để agent không lặp mãi. */
 export const MAX_STEPS = 6
+/** Quản lý và các agent tạo được file: dùng model mạnh, được nhiều lượt hơn và viết dài hơn. */
+export const STRONG_AGENTS: readonly AgentId[] = ['pm', 'dev', 'marketing', 'design', 'qa', 'art']
+export const STRONG_STEPS = 10
+export const maxSteps = (agentId: AgentId) => (STRONG_AGENTS.includes(agentId) ? STRONG_STEPS : MAX_STEPS)
 /** Số lần Quản lý được trả lại một việc trước khi phải hỏi Tổng giám đốc. */
 export const MAX_RETURNS = 2
 /** Số vòng Lập trình sửa lỗi sau khi QA rà sản phẩm cuối. */
 export const MAX_FIX_ROUNDS = 2
 /** Số câu Quản lý được hỏi lại, và chỉ hỏi một lần cho mỗi lệnh. */
 export const MAX_QUESTIONS = 3
-/** Mỗi lượt gọi chỉ viết được khoảng một file, mà mỗi việc có MAX_STEPS lượt. */
+/** Mỗi lượt gọi chỉ viết được khoảng một file, mà mỗi việc có STRONG_STEPS lượt. */
 export const MAX_OUTPUTS = 4
 /** Số lần Tổng giám đốc được yêu cầu agent làm lại một việc. */
 export const MAX_REVISIONS = 2
@@ -290,6 +294,8 @@ export interface Snapshot {
   mode: {
     provider: string
     model: string
+    /** Model của STRONG_AGENTS. Trùng model khi chỉ dùng một. */
+    strongModel: string
     /** Tên biến API key còn thiếu trong .env. Còn thiếu thì không giao việc được. */
     missingKey: string | null
     /** Đã hết lượt gọi hôm nay, tới lúc này các việc tự chạy tiếp. null khi còn lượt. */

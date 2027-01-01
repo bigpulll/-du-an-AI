@@ -30,7 +30,7 @@ function contentsOf(turn: Turn): unknown[] {
     const { id, name } = calls[index]!
     return { functionResponse: { ...(id && { id }), name, response: result.failed ? { error: text } : { output: text } } }
   })
-  return [turn.raw, { role: 'user', parts }]
+  return [turn.raw, { role: 'user', parts: parts.length ? parts : [{ text: turn.note ?? '' }] }]
 }
 
 const toFunction = (tool: ToolSpec) => ({ name: tool.name, description: tool.description, parametersJsonSchema: tool.input })

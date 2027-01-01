@@ -43,7 +43,7 @@ export function createApp(deps: { store: Store; runner: Runner; gateway: Gateway
   const viewers = new Set<(data: string) => void>()
 
   const snapshot = (): Snapshot =>
-    store.snapshot({ provider: provider.name, model: provider.model, missingKey: options.missingKey ?? null, quotaResetAt: runner.quotaResetAt }, options.dailyLimitUsd, runner.workspaceDir, gateway.orderLimits)
+    store.snapshot({ provider: provider.name, model: provider.model, strongModel: gateway.modelOf('pm'), missingKey: options.missingKey ?? null, quotaResetAt: runner.quotaResetAt }, options.dailyLimitUsd, runner.workspaceDir, gateway.orderLimits)
 
   // Gộp các thay đổi sát nhau thành một lần gửi.
   let pending: NodeJS.Timeout | undefined

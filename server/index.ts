@@ -16,15 +16,15 @@ import { Store } from './store'
 
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url))
 
-function createProvider(config: Config): ModelProvider {
-  if (config.provider === 'anthropic') return new AnthropicProvider(config.apiKey ?? '', config.model, config.effort)
-  if (config.provider === 'openai') return new OpenAIProvider(config.apiKey ?? '', config.model, config.effort)
-  return new GeminiProvider(config.apiKey ?? '', config.model, config.effort)
+function createProvider(config: Config, model: string): ModelProvider {
+  if (config.provider === 'anthropic') return new AnthropicProvider(config.apiKey ?? '', model, config.effort)
+  if (config.provider === 'openai') return new OpenAIProvider(config.apiKey ?? '', model, config.effort)
+  return new GeminiProvider(config.apiKey ?? '', model, config.effort)
 }
 
 async function main() {
   const config = readConfig(loadEnvFile(root('.env')))
-  const provider = createProvider(config)
+  const provider = createProvider(config, config.model)
 
   const store = new Store(openDb(root('data/cong-ty-ai.db')))
   // Trước khi bật MCP server, để thư mục workspace/ luôn có sẵn.
@@ -32,6 +32,7 @@ async function main() {
   const copied = dataset.seed()
   const gateway = new Gateway(store, provider, {
     price: config.price,
+    strong: { ...config.strong, provider: createProvider(config, config.strong.model) },
     dailyLimitUsd: config.dailyLimitUsd,
     orderLimits: config.orderLimits,
     missingKey: config.apiKey ? null : config.keyName,
@@ -59,7 +60,7 @@ async function main() {
   }, 60_000)
 
   console.log(`Backend Công ty AI: http://localhost:${config.port}`)
-  console.log(config.apiKey ? `Dùng ${provider.name} (${provider.model}), tối đa ${config.dailyLimitUsd} USD/ngày.` : `CHƯA CÓ API KEY: mở tệp ${root('.env')}, điền ${config.keyName}, rồi tắt và chạy lại. Chưa có key thì không giao việc được.`)
+  console.log(config.apiKey ? `Dùng ${provider.name}: ${config.strong.model} cho Quản lý và nhóm tạo file, ${config.model} cho nhóm chỉ đọc, tối đa ${config.dailyLimitUsd} USD/ngày.` : `CHƯA CÓ API KEY: mở tệp ${root('.env')}, điền ${config.keyName}, rồi tắt và chạy lại. Chưa có key thì không giao việc được.`)
   if (existsSync(root('data/gia-lap.db'))) console.log('Web không còn chế độ giả lập. Dữ liệu giả lập cũ vẫn nằm ở data/gia-lap.db nhưng không hiện nữa.')
   if (copied.length) console.log(`Đã chép ${copied.length} file dữ liệu giả vào workspace/data.`)
   console.log(`File của agent nằm ở: ${fileTools.dir}`)

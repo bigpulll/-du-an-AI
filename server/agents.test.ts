@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import Anthropic from '@anthropic-ai/sdk'
 import { describe, expect, it } from 'vitest'
-import { type AgentId, MAX_STEPS } from '../shared/types'
-import { AgentFiles } from './agents'
+import { AGENT_IDS, type AgentId, MAX_STEPS, STRONG_AGENTS, STRONG_STEPS } from '../shared/types'
+import { AgentFiles, AGENTS } from './agents'
 import { openDb } from './db'
 import { economyReport, simulateEconomy } from './economy'
 import { AnthropicProvider } from './llm/anthropic'
 import { Gateway } from './llm/gateway'
-import type { AgentOutput, ModelProvider, ModelReply, ModelRequest, ToolCall } from './llm/types'
+import { type AgentOutput, type ModelProvider, type ModelReply, type ModelRequest, ProviderError, type ToolCall } from './llm/types'
 import { classify } from './policy'
 import { Runner } from './runner'
 import { Store } from './store'
@@ -39,7 +39,7 @@ function setup(answer: Answer, dailyLimitUsd = 100) {
 describe('giới hạn số lượt', () => {
   it('agent gọi công cụ mãi thì dừng đúng ở lượt cuối', async () => {
     const { store, runner, requests, assign } = setup(() => using(readGdd))
-    const id = assign('qa', 'Viết test case')
+    const id = assign('liveops', 'Đọc số liệu')
     await runner.settled()
     expect(requests).toHaveLength(MAX_STEPS)
     expect(requests.map((request) => request.lastStep)).toEqual([false, false, false, false, false, true])
@@ -49,7 +49,7 @@ describe('giới hạn số lượt', () => {
 
   it('chạy lại việc lỗi thì đếm lại từ đầu', async () => {
     const { store, runner, requests, assign } = setup((_request, index) => (index < MAX_STEPS ? using(readGdd) : reply(done)))
-    const id = assign('qa', 'Viết test case')
+    const id = assign('liveops', 'Đọc số liệu')
     await runner.settled()
     runner.retry(id)
     await runner.settled()
@@ -59,7 +59,7 @@ describe('giới hạn số lượt', () => {
 
   it('hết ngân sách giữa chừng: hôm sau làm tiếp, không trả tiền lại cho các lượt đã xong', async () => {
     const { store, runner, requests, clock, assign } = setup((_request, index) => (index < 2 ? using(readGdd) : reply(done)), 0.27)
-    const id = assign('qa', 'Viết test case')
+    const id = assign('liveops', 'Đọc số liệu')
     await runner.settled()
     expect(store.task(id)).toMatchObject({ status: 'paused', steps: 2 })
     clock.now += 86_400_000
@@ -69,6 +69,68 @@ describe('giới hạn số lượt', () => {
     expect(requests[2]?.turns).toHaveLength(2)
     expect(requests[2]?.system).toBe(requests[0]?.system)
     expect(store.task(id)).toMatchObject({ status: 'awaiting', steps: 3 })
+  })
+})
+
+describe('nhóm tạo file', () => {
+  const draft = { ...done, result: 'Bản đầu' }
+
+  it('đúng là Quản lý và các agent ghi được file, ai cũng có vai trò và tiêu chí', () => {
+    expect([...STRONG_AGENTS].sort()).toEqual(['pm', ...AGENTS.filter((agent) => agent.writes).map(({ id }) => id)].sort())
+    const files = new AgentFiles()
+    for (const id of AGENT_IDS) {
+      expect(files.role(id)).toMatch(/^# /)
+      expect(files.criteria(id)).toContain('Tiêu chí chất lượng')
+    }
+  })
+
+  it('tự rà đúng một lần rồi nộp bản đã sửa, nhóm chỉ đọc thì nộp luôn', async () => {
+    const strong = setup((_request, index) => reply(index ? done : draft))
+    const id = strong.assign('design', 'Viết bài')
+    await strong.runner.settled()
+    expect(strong.requests).toHaveLength(2)
+    expect(strong.requests[0]?.system).toContain('Tiêu chí chất lượng của Game Design')
+    expect(strong.requests[1]?.turns).toMatchObject([{ results: [], note: expect.stringContaining('tự rà') }])
+    expect(strong.store.task(id)).toMatchObject({ status: 'awaiting', result: 'Nội dung' })
+    const basic = setup(() => reply(done))
+    basic.assign('it', 'Đọc nhật ký')
+    await basic.runner.settled()
+    expect(basic.requests).toHaveLength(1)
+  })
+
+  it('rà không xong thì vẫn nộp bản đã có', async () => {
+    const broken: Answer[] = [
+      () => ({ ...reply(done), problem: 'bị cắt' }), () => ({ ...reply(done), text: 'hỏng' }), () => using(readGdd),
+      () => { throw new ProviderError('mất mạng', { maybeBilled: true, retryable: false }) },
+    ]
+    for (const answer of broken) {
+      const { store, runner, requests, assign } = setup((request, index) => (index ? answer(request, index) : reply(draft)))
+      const id = assign('design', 'Viết bài')
+      await runner.settled()
+      expect(store.task(id)).toMatchObject({ status: 'awaiting', result: 'Bản đầu' })
+      expect(requests.length).toBeLessThanOrEqual(STRONG_STEPS)
+    }
+  })
+
+  it('dùng model, giá và độ dài riêng', async () => {
+    const used: [string, number][] = []
+    const provider = (model: string): ModelProvider => ({
+      name: 'Thử', model, maxInputTokens: () => 1000,
+      call: async (request) => {
+        used.push([model, request.maxOutputTokens])
+        return { ...reply(done), model }
+      },
+    })
+    const store = new Store(openDb(':memory:'))
+    const runner = new Runner(store, new Gateway(store, provider('re'), { price: { input: 0, output: 1 }, dailyLimitUsd: 100, strong: { provider: provider('manh'), price: { input: 0, output: 10 }, maxOutputTokens: 9000 } }), 5000)
+    runner.assign({ agentId: 'it', title: 'Đọc nhật ký', detail: '', group: null })
+    await runner.settled()
+    runner.assign({ agentId: 'art', title: 'Tả hình', detail: '', group: null })
+    await runner.settled()
+    expect(used).toEqual([['re', 5000], ['manh', 9000], ['manh', 9000]])
+    const cost = (id: AgentId) => store.agents().find((agent) => agent.id === id)?.costToday
+    expect(cost('it')).toBeCloseTo(0.001)
+    expect(cost('art')).toBeCloseTo(0.02)
   })
 })
 

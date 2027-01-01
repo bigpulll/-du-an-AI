@@ -25,9 +25,9 @@ export interface AgentProfile {
 export const AGENTS: AgentProfile[] = [
   { id: 'dev', name: 'Lập trình', writes: true, role: 'Viết code mẫu, gợi ý tối ưu shader, phân tích lỗi, đề xuất tính năng. Chưa chạy được code', files: { reads: ['dev', 'design'], words: 1200, format: 'Riêng code viết theo ngôn ngữ lập trình, giữ thụt dòng, đặt giữa hai dòng "--- code" và "--- hết code".' } },
   { id: 'marketing', name: 'Marketing', writes: true, role: 'Viết biến thể quảng cáo Việt, Anh, Trung theo GDD, soạn nội dung sự kiện', files: { reads: ['marketing', 'design'], words: 1200, format: 'Riêng các bản quảng cáo viết bằng đúng ngôn ngữ của bản đó.' } },
-  { id: 'sales', name: 'Kinh doanh', role: 'Phân tích doanh thu, giá bán và cơ hội hợp tác' },
+  { id: 'sales', name: 'Kinh doanh', role: 'Phân tích doanh thu, giá bán và cơ hội hợp tác', files: { reads: ['sales', 'design'], words: 900 } },
   { id: 'support', name: 'Support', role: 'Soạn câu trả lời ticket theo tài liệu game, phân loại mức độ, chuyển lỗi nghiêm trọng và hoàn tiền cho người thật, tóm tắt phản hồi', files: { reads: ['support', 'design'], words: 1500 } },
-  { id: 'it', name: 'IT', role: 'Đọc nhật ký hệ thống, tìm nguyên nhân sự cố, đề xuất cách xử lý' },
+  { id: 'it', name: 'IT', role: 'Đọc nhật ký hệ thống, tìm nguyên nhân sự cố, đề xuất cách xử lý', files: { reads: ['it'], words: 900 } },
   { id: 'pm', name: 'Quản lý', role: 'Nhận lệnh, lập kế hoạch cho bạn duyệt, giao việc theo thứ tự, kiểm tra kết quả, báo cáo', files: { reads: ['pm', 'design'], words: 700 } },
   { id: 'design', name: 'Game Design', writes: true, role: 'Viết hội thoại NPC và nhiệm vụ phụ, soát GDD, mô phỏng kinh tế game', files: { reads: ['design'], words: 1200 } },
   { id: 'qa', name: 'QA', writes: true, role: 'Viết test case từ GDD và báo cáo bug, chưa chạy game', files: { reads: ['qa', 'design'], words: 1200 } },
@@ -47,6 +47,11 @@ export class AgentFiles {
 
   role(id: AgentId): string {
     return this.read(join(this.dir, id, 'vai-tro.md'), `agents/${id}/vai-tro.md`)
+  }
+
+  /** Thế nào là đủ tốt. Agent tự rà theo bản này và Quản lý chấm theo bản này. */
+  criteria(id: AgentId): string {
+    return this.read(join(this.dir, id, 'tieu-chi.md'), `agents/${id}/tieu-chi.md`)
   }
 
   /** Mã tài liệu có dạng design/gdd-mau.md. */

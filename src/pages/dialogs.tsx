@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
-import { type AgentId, DECISION, FAKE_DATA_AGENTS, type Group, GROUP_LABEL, GROUPS, MAX_STEPS, type Snapshot, type TaskDetail } from '../../shared/types'
+import { type AgentId, DECISION, FAKE_DATA_AGENTS, type Group, GROUP_LABEL, GROUPS, maxSteps, type Snapshot, type TaskDetail } from '../../shared/types'
 import { api } from '../lib/api'
 import { time } from '../lib/format'
 import { ApprovalFacts } from './Approvals'
@@ -115,7 +115,7 @@ export function TaskDialog({ id, data, now, onClose }: { id: number; data: Snaps
       {!task && !error && <p role="status">Đang tải…</p>}
       {task && (
         <div className="task-detail">
-          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, {task.parent ? 'Quản lý giao' : 'giao'} lúc {time(task.createdAt, now)}{task.steps > 0 && `, đã dùng ${task.steps}/${MAX_STEPS} lượt`} <FakeTag agentId={task.agentId} /></p>
+          <p><TaskBadge status={task.status} />, {agentName(data, task.agentId)}, {task.parent ? 'Quản lý giao' : 'giao'} lúc {time(task.createdAt, now)}{task.steps > 0 && `, đã dùng ${task.steps}/${maxSteps(task.agentId)} lượt`} <FakeTag agentId={task.agentId} /></p>
           {task.parent && <p>Thuộc lệnh: <TaskLink id={task.parent.id}>{task.parent.title}</TaskLink></p>}
           {task.error && <p className="form-error">{task.error}</p>}
           {(task.status === 'failed' || task.status === 'paused') && <div><RetryButton taskId={task.id} /></div>}

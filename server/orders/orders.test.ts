@@ -29,7 +29,7 @@ type Script = Partial<Record<ModelRequest['output'], (request: ModelRequest) => 
 
 /** Mặc định: agent tạo đủ file được giao rồi nộp, Quản lý chấm đạt, QA không thấy lỗi. */
 const DEFAULTS: Required<Script> = {
-  plan: () => plan(job('design', 'Viết luật')),
+  plan: () => plan(job('it', 'Đọc nhật ký')),
   result: ({ prompt, turns }) => {
     const names = /^(?:File đầu ra|Chỉ được sửa các file)[^\n]*\n((?:- .*\n?)+)/m.exec(prompt)?.[1]?.trim().split('\n').map((line) => line.slice(2)) ?? []
     return names.length && !turns.length ? names.map((name) => create(name)) : result()
@@ -60,7 +60,7 @@ function setup(script: Script = {}, orderLimits?: OrderLimits, provider?: ModelP
   // Mỗi lần gọi giữ 0,2 USD, thật tốn 0,04 USD.
   const gateway = new Gateway(store, provider ?? scripted, { price: { input: 0, output: 40 }, dailyLimitUsd: 100, retryDelays: [], orderLimits: orderLimits ?? { tasks: 6, calls: 80, usd: 50 } })
   const runner = new Runner(store, gateway, 5000, new AgentFiles(), fileTools)
-  const pending = () => store.snapshot({ provider: '', model: '', missingKey: null, quotaResetAt: null }, 1, dir, gateway.orderLimits).approvals.filter(({ status }) => status === 'pending')
+  const pending = () => store.snapshot({ provider: '', model: '', strongModel: '', missingKey: null, quotaResetAt: null }, 1, dir, gateway.orderLimits).approvals.filter(({ status }) => status === 'pending')
   const order = () => store.orderOf(root)!
   const steps = () => store.childrenOf(root).map(({ agentId, status }) => [agentId, status])
   let root = 0
@@ -80,7 +80,7 @@ function setup(script: Script = {}, orderLimits?: OrderLimits, provider?: ModelP
 
 describe('kế hoạch', () => {
   it('chỉ trình kế hoạch, chưa giao việc nào cho tới khi được đồng ý', async () => {
-    const { store, command, pending, approve, requests } = setup({ plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] }), job('marketing', 'Viết quảng cáo')) })
+    const { store, command, pending, approve, requests } = setup({ plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] }), job('marketing', 'Viết quảng cáo', { outputs: ['quang-cao.md'] })) })
     const id = await command()
     expect(pending()).toMatchObject([{ purpose: 'plan', group: 'none', impact: expect.stringContaining('1 việc vẫn phải chờ') }])
     expect(store.childrenOf(id)).toEqual([])
@@ -91,7 +91,7 @@ describe('kế hoạch', () => {
   })
 
   it('hỏi lại đúng một lần, trả lời xong thì lập kế hoạch theo câu trả lời', async () => {
-    const { store, runner, command, order, pending, of } = setup({ plan: ({ prompt }) => (prompt.includes('Trả lời: Điện thoại') ? plan(job('design', 'Viết luật')) : { summary: '', questions: ['Chơi trên máy nào?', 'Mấy câu?'], tasks: [] }) })
+    const { store, runner, command, order, pending, of } = setup({ plan: ({ prompt }) => (prompt.includes('Trả lời: Điện thoại') ? plan(job('it', 'Đọc nhật ký')) : { summary: '', questions: ['Chơi trên máy nào?', 'Mấy câu?'], tasks: [] }) })
     const id = await command()
     expect(store.task(id)?.status).toBe('awaiting')
     expect(order().questions).toEqual(['Chơi trên máy nào?', 'Mấy câu?'])
@@ -142,6 +142,37 @@ describe('kế hoạch', () => {
     expect(planProblems(stepsOf(plan(...tasks), null), 6, (path) => tools.checkNew(`lenh-0/ban-1/${path}`)).join(' ')).toContain(reason)
   })
 
+  it('agent tạo được file thì việc phải có file sản phẩm, trừ việc sửa hay xoá file đã có', () => {
+    const problems = (...tasks: Planned[]) => planProblems(stepsOf(plan(...tasks), null), 6, () => {}, (text) => text.includes('nhap/luat.md')).join(' ')
+    expect(problems(job('design', 'Tổng hợp lịch sử Việt Nam'))).toContain('chưa có file sản phẩm')
+    expect(problems(job('design', 'Tổng hợp lịch sử Việt Nam', { detail: 'Theo khung trong gdd-mau.md' }))).toContain('chưa có file sản phẩm')
+    expect(problems(job('design', 'Tổng hợp lịch sử Việt Nam', { outputs: ['lich-su.md'] }))).toBe('')
+    expect(problems(job('design', 'Sửa luật', { detail: 'Sửa file workspace/nhap/luat.md.' }))).toBe('')
+    expect(problems(job('support', 'Tóm tắt phản hồi'))).toBe('')
+  })
+
+  it('kế hoạch thiếu file sản phẩm thì Quản lý phải viết lại, rồi báo cáo có file', async () => {
+    const { store, command, approve, of, read } = setup({ plan: ({ prompt }) => plan(job('design', 'Tổng hợp lịch sử', { outputs: prompt.includes('chưa có file sản phẩm') ? ['lich-su.md'] : [] })) })
+    const id = await command('tìm hiểu về lịch sử vn')
+    expect(of('plan')).toHaveLength(2)
+    await approve()
+    expect(read('lenh-1/ban-1/lich-su.md')).toBe('nội dung lich-su.md')
+    expect(store.task(id)?.result).toMatch(/FILE Ở ĐÂU\n.*ban-1\n- lich-su\.md/)
+  })
+
+  it('kết quả dài được gửi đủ cho báo cáo và việc sau', async () => {
+    const long = `${'Một đoạn lịch sử. '.repeat(500)}HẾT BÀI`
+    const { command, approve, of } = setup({
+      plan: () => plan(job('support', 'Tóm tắt phản hồi'), job('it', 'Đọc tiếp', { dependsOn: [1] })),
+      result: ({ agentId }) => result(agentId === 'support' ? { result: long } : {}),
+    })
+    await command()
+    await approve()
+    for (const request of [of('report')[0]!, of('result').find(({ agentId }) => agentId === 'it')!]) {
+      expect(request.prompt).toContain('HẾT BÀI')
+    }
+  })
+
   it('nhóm nhạy cảm do code gắn, và nhóm chọn cho cả lệnh áp dụng cho mọi việc', () => {
     const tasks = plan(job('marketing', 'Viết quảng cáo'), job('ua', 'Đọc số liệu'), job('it', 'Đọc nhật ký'))
     expect(stepsOf(tasks, null).map(({ group }) => group)).toEqual(['ads', 'ads', 'none'])
@@ -153,7 +184,7 @@ describe('giao việc theo thứ tự', () => {
   it('việc độc lập chạy song song, việc sau chờ và nhận file của việc trước', async () => {
     const waiting: (() => void)[] = []
     const { store, runner, command, pending, steps, of, read } = setup({
-      plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] }), job('art', 'Tả hình'), job('dev', 'Viết code', { dependsOn: [1, 2], outputs: ['game.js'] })),
+      plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] }), job('art', 'Tả hình', { outputs: ['hinh.md'] }), job('dev', 'Viết code', { dependsOn: [1, 2], outputs: ['game.js'] })),
       result: async (request) => {
         if (request.agentId !== 'dev' && !request.turns.length) await new Promise<void>((resolve) => waiting.push(resolve))
         return DEFAULTS.result(request)
@@ -174,19 +205,37 @@ describe('giao việc theo thứ tự', () => {
 
   it('việc bị bỏ thì việc phụ thuộc cũng dừng, việc khác vẫn chạy, và báo cáo nêu rõ', async () => {
     const { store, runner, command, approve, pending, steps } = setup({
-      plan: () => plan(job('marketing', 'Viết quảng cáo'), job('art', 'Tả hình', { dependsOn: [1] }), job('design', 'Viết luật')),
+      plan: () => plan(job('sales', 'Viết quảng cáo'), job('it', 'Tả hình', { dependsOn: [1] }), job('support', 'Viết luật')),
     })
     const id = await command()
     await approve()
-    expect(steps()).toEqual([['marketing', 'awaiting'], ['art', 'blocked'], ['design', 'done']])
+    expect(steps()).toEqual([['sales', 'awaiting'], ['it', 'blocked'], ['support', 'done']])
     runner.decide(pending()[0]!.id, 'rejected', null)
     await runner.settled()
-    expect(steps()).toEqual([['marketing', 'rejected'], ['art', 'stopped'], ['design', 'done']])
+    expect(steps()).toEqual([['sales', 'rejected'], ['it', 'stopped'], ['support', 'done']])
     expect(store.task(id)?.result).toMatch(/PHẦN CÒN THIẾU[\s\S]*Viết quảng cáo: đã từ chối[\s\S]*Tả hình: đã dừng/)
   })
 })
 
 describe('Quản lý kiểm tra', () => {
+  it('chấm theo cả tiêu chí của việc lẫn tiêu chí chất lượng cố định của người làm', async () => {
+    const { command, approve, of } = setup({ plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] })) })
+    await command()
+    await approve()
+    expect(of('check')[0]?.prompt).toContain('- Đúng yêu cầu')
+    expect(of('check')[0]?.prompt).toContain('Tiêu chí chất lượng của Game Design')
+  })
+
+  it('trong lệnh, lượt tự rà sửa được file nháp trước khi nộp', async () => {
+    const { command, approve, read } = setup({
+      plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] })),
+      result: (request) => (request.turns.at(-1)?.note?.includes('tự rà') ? [create('luat.md', 'bản kỹ hơn')] : DEFAULTS.result(request)),
+    })
+    await command()
+    await approve()
+    expect(read('lenh-1/ban-1/luat.md')).toBe('bản kỹ hơn')
+  })
+
   it('trả lại kèm lý do, đạt rồi mới ghi file', async () => {
     let checks = 0
     const seen: boolean[] = []
@@ -268,6 +317,7 @@ describe('quyền', () => {
   it('ghi đè file có sẵn thì chờ Tổng giám đốc, từ chối thì file giữ nguyên', async () => {
     for (const decision of ['approved', 'rejected'] as const) {
       const { dir, runner, command, approve, pending, read } = setup({
+        plan: () => plan(job('design', 'Sửa file co-san.md')),
         result: ({ turns }) => (turns.length ? result() : [{ id: '1', name: 'workspace_propose_overwrite', input: { path: 'co-san.md', content: 'mới' } }]),
       })
       writeFileSync(join(dir, 'co-san.md'), 'cũ')
@@ -349,7 +399,7 @@ describe('QA rà cuối', () => {
 
 describe('giới hạn và nút Dừng', () => {
   it('không bao giờ vượt số lượt của lệnh, và vẫn có báo cáo', async () => {
-    const { store, command, approve, requests } = setup({ plan: () => plan(...(['design', 'art', 'dev', 'it'] as const).map((id) => job(id, 'Làm việc này'))) }, { tasks: 6, calls: 5, usd: 50 })
+    const { store, command, approve, requests } = setup({ plan: () => plan(...(['sales', 'support', 'liveops', 'it'] as const).map((id) => job(id, 'Làm việc này'))) }, { tasks: 6, calls: 5, usd: 50 })
     const id = await command()
     await approve()
     expect(requests).toHaveLength(5)
@@ -358,7 +408,7 @@ describe('giới hạn và nút Dừng', () => {
   })
 
   it('không bao giờ vượt số tiền của lệnh', async () => {
-    const { store, command, approve } = setup({ plan: () => plan(...(['design', 'art', 'dev', 'it'] as const).map((id) => job(id, 'Làm việc này'))) }, { tasks: 6, calls: 80, usd: 0.4 })
+    const { store, command, approve } = setup({ plan: () => plan(...(['sales', 'support', 'liveops', 'it'] as const).map((id) => job(id, 'Làm việc này'))) }, { tasks: 6, calls: 80, usd: 0.4 })
     const id = await command()
     await approve()
     const { spent, reserved } = store.orderUsage(id)
@@ -369,7 +419,7 @@ describe('giới hạn và nút Dừng', () => {
   it('Dừng: bỏ kết quả đang dở, không gọi thêm model, rút thẻ duyệt, giữ file đã tạo', async () => {
     let release = () => {}
     const { dir, store, runner, command, pending, order, steps, requests } = setup({
-      plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] }), job('marketing', 'Viết quảng cáo'), job('dev', 'Viết code', { dependsOn: [1] }), job('it', 'Việc cuối', { dependsOn: [3] })),
+      plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] }), job('marketing', 'Viết quảng cáo', { outputs: ['quang-cao.md'] }), job('dev', 'Viết code', { dependsOn: [1], outputs: ['code.js'] }), job('it', 'Việc cuối', { dependsOn: [3] })),
       result: async (request) => {
         if (request.agentId === 'dev') await new Promise<void>((resolve) => { release = resolve })
         return DEFAULTS.result(request)
@@ -394,20 +444,20 @@ describe('giới hạn và nút Dừng', () => {
 
 describe('dừng giữa chừng rồi chạy tiếp', () => {
   it('backend tắt khi đang làm và đang kiểm tra: mở lại thì tự làm tiếp', async () => {
-    const { store, runner, command, approve, pending } = setup({ plan: () => plan(job('design', 'Viết luật'), job('marketing', 'Viết quảng cáo')) })
+    const { store, runner, command, approve, pending } = setup({ plan: () => plan(job('support', 'Viết luật'), job('sales', 'Viết quảng cáo')) })
     const id = await command()
     await approve()
     expect(pending()).toHaveLength(1)
-    const [design] = store.childrenOf(id)
-    store.db.prepare("UPDATE tasks SET status = 'running' WHERE id = ?").run(design!.id)
+    const [first] = store.childrenOf(id)
+    store.db.prepare("UPDATE tasks SET status = 'running' WHERE id = ?").run(first!.id)
     runner.recover()
     runner.pump()
     await runner.settled()
-    expect(store.task(design!.id)?.status).toBe('done')
-    store.db.prepare("UPDATE tasks SET status = 'checking' WHERE id = ?").run(design!.id)
+    expect(store.task(first!.id)?.status).toBe('done')
+    store.db.prepare("UPDATE tasks SET status = 'checking' WHERE id = ?").run(first!.id)
     runner.pump()
     await runner.settled()
-    expect(store.task(design!.id)?.status).toBe('done')
+    expect(store.task(first!.id)?.status).toBe('done')
   })
 
   it('hết lượt trong ngày lúc kiểm tra: đợi rồi kiểm tra tiếp, không coi là trả lại', async () => {
@@ -444,7 +494,7 @@ describe('dừng giữa chừng rồi chạy tiếp', () => {
 })
 
 it('Quản lý lần lượt đi tới từng agent vừa được giao, rồi về phòng họp', async () => {
-  const { clock, store, runner, command, pending } = setup({ plan: () => plan(job('design', 'Viết luật'), job('art', 'Tả hình')), result: () => new Promise(() => {}) })
+  const { clock, store, runner, command, pending } = setup({ plan: () => plan(job('design', 'Viết luật', { outputs: ['luat.md'] }), job('art', 'Tả hình', { outputs: ['hinh.md'] })), result: () => new Promise(() => {}) })
   await command()
   runner.decide(pending()[0]!.id, 'approved', null)
   const visiting = () => store.agents().find((agent) => agent.id === 'pm')?.visiting

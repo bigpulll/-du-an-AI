@@ -245,7 +245,16 @@ describe('chờ duyệt thay đổi file', () => {
   function setup(answers: ModelReply[]) {
     writeFileSync(path('ghi-chu/a.md'), 'cũ')
     const requests: ModelRequest[] = []
-    const provider: ModelProvider = { name: 'Thử', model: 'm', maxInputTokens: () => 1, call: async (request) => { requests.push(request); return answers.shift()! } }
+    let last: ModelReply
+    const provider: ModelProvider = {
+      name: 'Thử', model: 'm', maxInputTokens: () => 1,
+      // Lượt tự rà thì gửi lại kết quả vừa nộp.
+      call: async (request) => {
+        if (request.turns.at(-1)?.note?.includes('tự rà')) return last
+        requests.push(request)
+        return (last = answers.shift()!)
+      },
+    }
     const store = new Store(openDb(':memory:'))
     const runner = new Runner(store, new Gateway(store, provider, { price: { input: 1, output: 1 }, dailyLimitUsd: 100 }), 100, undefined, tools)
     const latest = (id: number) => store.approvalsOf(id).at(-1)!
@@ -373,4 +382,12 @@ describe('chờ duyệt thay đổi file', () => {
     await run('Thử chặn đọc file bí mật')
     expect(store.logs({ type: 'file', limit: 50 }).filter((entry) => entry.message.startsWith('Không thực hiện được: đọc file'))).toHaveLength(5)
   })
+})
+
+it('nhận ra tên file đã có trong đoạn chữ, kể cả tên có dấu cách và dấu \\ của Windows', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nhac-ten-'))
+  for (const folder of ['nhap', 'lenh-1/ban-1']) mkdirSync(join(dir, folder), { recursive: true })
+  for (const path of ['a.md', 'nhap/kế hoạch.md', 'lenh-1/ban-1/cu.md']) writeFileSync(join(dir, path), 'x')
+  const tools = new FileTools(dir)
+  expect(['Sửa a.md', 'Xoá workspace\\nhap\\Kế hoạch.md.', 'Sửa data.md', 'Sửa cu.md', 'Viết bài'].map((text) => tools.mentions(text))).toEqual([true, true, false, false, false])
 })

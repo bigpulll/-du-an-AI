@@ -63,11 +63,12 @@ Sửa dòng `AI_PROVIDER` trong `.env`, rồi tắt và chạy lại web:
 | `AI_PROVIDER` | Key cần có | Model mặc định |
 | --- | --- | --- |
 | `gemini` (mặc định) | `GEMINI_API_KEY`, lấy ở https://aistudio.google.com/apikey | `gemini-3.5-flash-lite` |
-| `anthropic` | `ANTHROPIC_API_KEY`, lấy ở https://platform.claude.com | `claude-opus-5-6`, Anthropic lưu dữ liệu 30 ngày |
-| `openai` (ChatGPT) | `OPENAI_API_KEY`, lấy ở https://platform.openai.com/api-keys | `gpt-6.1-terra`, OpenAI lưu nhật ký chống lạm dụng tới 30 ngày |
+| `anthropic` | `ANTHROPIC_API_KEY`, lấy ở https://platform.claude.com | `claude-sonnet-5-6` và `claude-haiku-5-5`, Anthropic có thể lưu dữ liệu tới 30 ngày |
+| `openai` (ChatGPT) | `OPENAI_API_KEY`, lấy ở https://platform.openai.com/api-keys | `gpt-6.2-sol` và `gpt-6-luna`, OpenAI lưu nhật ký chống lạm dụng tới 30 ngày |
 
-- Để trống `AI_MODEL` khi đổi nhà cung cấp, trừ khi muốn một model cụ thể. Các model dùng được ghi trong `.env.example`.
-- Tiền gọi OpenAI API tách riêng với gói ChatGPT Plus hay Pro: phải nạp ở https://platform.openai.com. Muốn rẻ hơn thì đặt `AI_MODEL=gpt-6-luna`, rẻ hơn `gpt-6.1-terra` 10 lần.
+- Có hai mức model. `AI_MODEL_STRONG` cho Quản lý và 5 agent tạo file, `AI_MODEL` cho 5 agent chỉ đọc. Trang Nhân sự AI ghi ai đang dùng model nào.
+- Để trống cả hai khi đổi nhà cung cấp, trừ khi muốn một model cụ thể. Các model dùng được ghi trong `.env.example`.
+- Tiền gọi OpenAI API tách riêng với gói ChatGPT Plus hay Pro: phải nạp ở https://platform.openai.com. Muốn rẻ hơn thì đặt `AI_MODEL_STRONG=gpt-6.1-terra` (rẻ bằng nửa) hoặc `gpt-6-luna` (rẻ hơn 20 lần, bài sơ sài hơn).
 - Lúc khởi động, cửa sổ cmd ghi rõ đang dùng model nào, hoặc đang thiếu key nào.
 - Việc đang tạm dừng lúc đổi nhà cung cấp sẽ làm lại từ đầu.
 
@@ -83,7 +84,7 @@ Sửa dòng `AI_PROVIDER` trong `.env`, rồi tắt và chạy lại web:
 - Google không công bố số lượt cố định, xem số của bạn ở https://aistudio.google.com/rate-limit. Các bài đo của bên thứ ba tháng 10/2026 ghi Flash-Lite khoảng 15 lượt mỗi phút và 500 lượt mỗi ngày, `gemini-3.8-flash` chỉ khoảng 20 lượt mỗi ngày. Vì vậy mặc định là Flash-Lite.
 - Hết lượt trong phút thì backend tự chờ rồi gọi lại, tối đa năm lần, nên việc có thể chạy lâu hơn vài phút.
 - Hết lượt trong ngày thì đầu trang có dải báo kèm giờ chạy tiếp, thường là 15 giờ Việt Nam (14 giờ vào mùa hè bên Mỹ). Các việc nằm ở cột Chờ làm và tự chạy tiếp từ chỗ dở, miễn là web đang mở. Google có khi tính lại trễ, khi đó web tự đợi thêm. Vừa bật thanh toán hoặc đổi model thì khởi động lại web để chạy ngay.
-- Mỗi agent làm một việc thường tốn 1 đến 6 lượt, một lệnh qua Quản lý thường tốn khoảng 35 đến 60 lượt (ước tính, chưa đo với model thật).
+- Mỗi agent làm một việc thường tốn 1 đến 10 lượt, một lệnh qua Quản lý thường tốn khoảng 35 đến 60 lượt (ước tính, chưa đo với model thật).
 - API không cho biết key thuộc gói nào, nên trang Chi phí và hạn mức luôn tính theo giá trả phí. Dùng gói miễn phí thì Google không thu khoản đó.
 
 ## Sao lưu dữ liệu
@@ -143,11 +144,12 @@ Mở trang **Lệnh**, bấm **Ra lệnh mới** và viết điều bạn muốn
 6. Quản lý báo cáo: đã làm gì, file ở đâu, cách chạy, phần còn thiếu, chi phí.
 
 - File nằm ở `workspace/lenh-<số>/ban-1/`. File chỉ được ghi khi Quản lý chấm đạt. Mỗi vòng sửa tạo thư mục mới `ban-2/`, `ban-3/` gồm đủ mọi file, bản cũ giữ nguyên.
+- Việc giao cho agent tạo được file thì kế hoạch phải có file sản phẩm. Thiếu thì backend bắt Quản lý lập lại. Ngoại lệ: việc sửa hoặc xoá file đã có, và việc của agent chỉ đọc (kết quả là chữ).
 - Agent chỉ tạo được đúng các file có trong kế hoạch bạn đã duyệt. Quản lý không thêm được việc hay file.
 - Vẫn phải chờ bạn: ghi đè hoặc xoá file có sẵn, và việc về tiền, quảng cáo, tài khoản, phát hành. Kế hoạch đánh dấu trước các việc này. Bộ từ khoá bắt rộng nên việc như "cửa hàng mua đồ" cũng có thể bị giữ lại. Đồng ý là nhận kết quả, agent không soạn thêm.
 - QA và Quản lý chỉ đọc file, không chạy được sản phẩm. Cách chạy trong báo cáo chưa được chạy thử.
-- Mỗi lượt trả lời dài tối đa `AI_MAX_OUTPUT_TOKENS`, nên luồng này hợp với bản mẫu nhỏ.
-- Giới hạn mỗi lệnh đặt trong `.env`: `ORDER_MAX_TASKS` (6 việc, chưa tính phần QA rà và sửa), `ORDER_MAX_CALLS` (80 lượt), `ORDER_LIMIT_USD` (0,7 USD). Chạm giới hạn thì lệnh kết thúc sớm và Quản lý báo cáo phần đã có. Với Claude Opus, nên tăng cả giới hạn này lẫn `DAILY_LIMIT_USD`.
+- Mỗi lượt viết file dài tối đa `AI_MAX_OUTPUT_TOKENS_STRONG`, nên luồng này hợp với bản mẫu nhỏ.
+- Giới hạn mỗi lệnh đặt trong `.env`: `ORDER_MAX_TASKS` (6 việc, chưa tính phần QA rà và sửa), `ORDER_MAX_CALLS` (80 lượt), `ORDER_LIMIT_USD` (0,7 USD). Chạm giới hạn thì lệnh kết thúc sớm và Quản lý báo cáo phần đã có. Với model mạnh mặc định (Claude Sonnet hoặc `gpt-6.2-sol`), 0,7 USD chỉ đủ cho lệnh ra một file dài: đo bằng model giả tốn khoảng 0,4 USD. Lệnh từ 2 file dài trở lên nên tăng cả giới hạn này lẫn `DAILY_LIMIT_USD`.
 - Nút **Dừng** kết thúc hẳn lệnh. Lần gọi model đang dở vẫn bị tính tiền nhưng kết quả bị bỏ. File đã tạo được giữ lại.
 - Tắt web giữa chừng thì lần mở sau lệnh tự làm tiếp.
 - Mục tiêu PM còn dở từ bản web cũ sẽ được đóng lại, các việc đã giao vẫn duyệt được riêng.
@@ -162,7 +164,7 @@ Việc bạn giao thẳng cho một agent, không qua Quản lý, thì mọi k�
 | Yêu cầu sửa | Agent làm lại từ bản cũ và ghi chú, tối đa 2 lần mỗi việc | Như bên trái, rồi chờ duyệt lại |
 | Từ chối | Dừng | Dừng |
 
-- Mỗi lần làm lại có 6 lượt gọi model mới, và vẫn nằm trong hạn mức ngày.
+- Mỗi lần làm lại được đếm lượt gọi model lại từ đầu, và vẫn nằm trong hạn mức ngày.
 - 10 ghi chú gần nhất của mỗi agent được gửi kèm khi agent đó làm việc mới. Dùng Gemini miễn phí thì ghi chú cũng được gửi tới Google, nên đừng ghi điều bí mật.
 - Tỷ lệ đồng ý, sửa, từ chối theo từng agent nằm ở cuối trang Chờ duyệt.
 
@@ -192,7 +194,9 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 - Engine trong `agents/dev/tai-lieu/quy-uoc-ky-thuat.md` đang tạm ghi là Unity. Hãy sửa theo dự án thật.
 - Việc quảng cáo thuộc nhóm nhạy cảm: đồng ý xong thì Marketing soạn thêm bản hoàn chỉnh, tốn thêm lượt gọi model.
 - Phần mô phỏng kinh tế do code tính (`server/economy.ts`), không phải do model.
-- Mỗi việc có tối đa 6 lượt gọi model, tới lượt cuối phải trả kết quả. Duyệt, yêu cầu sửa hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì model quá tải không tính là một lượt.
+- Nhóm tạo file tự rà một lượt trước khi nộp. Rà không xong thì vẫn nộp bản đã có.
+- Tiêu chí chất lượng của từng agent ở `agents/<mã>/tieu-chi.md`. Agent tự rà và Quản lý chấm theo tệp này, sửa là có hiệu lực từ việc sau.
+- Mỗi việc có tối đa 10 lượt gọi model với Quản lý và 5 agent tạo file, 6 lượt với nhóm chỉ đọc, tới lượt cuối phải trả kết quả. Duyệt, yêu cầu sửa hoặc chạy lại thì đếm lại từ đầu. Gọi lại vì model quá tải không tính là một lượt.
 - Chỉ Quản lý giao được việc, và không giao được cho chính mình.
 
 ## Support, Live Ops và UA dùng dữ liệu giả
@@ -255,7 +259,7 @@ Hạn mức, ghi chi phí và phê duyệt không phải sửa.
 - `server/`: API, SQLite, hàng đợi việc, lớp gọi model. `server/testing/` là model giả, chỉ dùng cho `npm test`. Phần chặn đường dẫn ở `workspace.ts`, MCP server file ở `mcp/`.
 - `server/orders/`: luồng lệnh của Quản lý.
 - `server/insight/`: đọc dữ liệu, ẩn thông tin cá nhân, tính số liệu cho Support, Live Ops và UA. `server/sample-data/` là dữ liệu mẫu.
-- `agents/`: vai trò và tài liệu riêng của từng agent. Kinh doanh và IT chưa có.
+- `agents/`: vai trò và tài liệu riêng của từng agent. `tieu-chi.md` là tiêu chí chất lượng.
 - `shared/types.ts`: kiểu dữ liệu, nhãn và màu trạng thái dùng chung.
 - `src/pages/`, `src/lib/`: các trang và phần nhận dữ liệu realtime. `useAgents()` trong `src/lib/live.ts` trả về trạng thái các agent.
 - `src/office/`: Văn phòng 3D, nhân vật đi lại theo trạng thái thật của agent. Không có việc thì ngồi chờ ở bàn, có việc thì gõ phím, có kết quả thì ra phòng Tổng giám đốc chờ duyệt. Mặt bằng ở `layout.ts`, ngoại hình và chỗ ngồi của từng agent ở `agents.ts`, tìm đường ở `nav.ts`, đi lại ở `mover.ts`. Quản lý lần lượt đi tới bàn từng agent vừa được giao việc, mỗi nơi 12 giây (`VISIT_MS` ở `server/store.ts`), rồi về bàn mình theo dõi lệnh. Agent bắt đầu làm ngay, không đợi Quản lý tới. Nút Đo FPS trên trang đo trong 10 giây; máy vẽ dưới 45 FPS liền 3 giây thì trang tự giảm độ nét.

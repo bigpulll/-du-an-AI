@@ -198,7 +198,7 @@ describe('gateway và runner', () => {
     // Hạn mức chỉ đủ một lần gọi, nên việc dừng sau lượt đầu.
     const old = provider('Claude', async () => reply({ outputTokens: 5000, toolCalls: [{ id: 't', name: 'read_document', input: { document: 'design/gdd-mau.md' } }], raw: 'nội dung Claude' }))
     const before = new Runner(store, new Gateway(store, old, { ...options, dailyLimitUsd: 0.3 }), 5000)
-    const id = before.assign({ agentId: 'design', title: 'Soát GDD', detail: '', group: null })
+    const id = before.assign({ agentId: 'support', title: 'Soát GDD', detail: '', group: null })
     await before.settled()
     expect(store.task(id)).toMatchObject({ status: 'paused', steps: 1 })
 
@@ -240,10 +240,10 @@ describe('gateway và runner', () => {
       return reply()
     })
     const runner = new Runner(store, new Gateway(store, gemini, options), 5000)
-    const id = runner.assign({ agentId: 'design', title: 'Soát GDD', detail: '', group: null })
+    const id = runner.assign({ agentId: 'support', title: 'Soát GDD', detail: '', group: null })
     await runner.settled()
     expect(store.task(id)).toMatchObject({ status: 'queued', steps: 1, error: expect.stringContaining('hết lượt') })
-    expect(store.agents().find((agent) => agent.id === 'design')?.status).toBe('idle')
+    expect(store.agents().find((agent) => agent.id === 'support')?.status).toBe('idle')
     expect(runner.quotaResetAt).toBe(resetAt)
     const other = runner.assign({ agentId: 'qa', title: 'Viết test case', detail: '', group: null })
     await runner.settled()
@@ -258,4 +258,15 @@ describe('gateway và runner', () => {
     expect(store.task(id)).toMatchObject({ status: 'awaiting', steps: 2, error: null })
     expect(store.task(other)?.status).toBe('awaiting')
   })
+})
+
+it('lời nhắc không kèm kết quả công cụ vẫn được gửi cho Gemini', async () => {
+  let body: any
+  const gemini = new GeminiProvider('k', 'gemini-3.5-flash-lite', 'medium', async (_url, init) => {
+    body = JSON.parse(String(init?.body))
+    return Response.json({})
+  })
+  const raw = { role: 'model', parts: [{ text: 'bản đầu' }] }
+  await gemini.call({ ...request, turns: [{ raw, results: [], note: 'tự rà' }] }).catch(() => {})
+  expect(body.contents.slice(1)).toEqual([raw, { role: 'user', parts: [{ text: 'tự rà' }] }])
 })

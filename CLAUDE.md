@@ -70,7 +70,9 @@ Khi xin duyệt, nêu rõ: việc gì, vì sao, tốn bao nhiêu, ảnh hưởng
 - Luồng lệnh ở `server/orders/`: `plan.ts` kiểm tra kế hoạch, `prompts.ts` soạn lời dặn, `manager.ts` giao việc, chấm, vòng QA, báo cáo. Sửa phần quyền hoặc giới hạn thì thêm trường hợp vào `server/orders/orders.test.ts`.
 - Sửa lỗi sau QA thì tạo thư mục `ban-2/`, `ban-3/` mới, không ghi đè bản cũ. Không chạy được sản phẩm nên cách chạy trong báo cáo luôn ghi là chưa được chạy thử.
 - Mỗi lệnh có giới hạn số việc, số lượt và số tiền (`ORDER_*` trong `.env`), do `Gateway` giữ, ngoài hạn mức ngày. Lệnh đã Dừng thì không gọi thêm model và không chạy tiếp được.
-- Mỗi việc tối đa `MAX_STEPS` lượt gọi model, mỗi lần làm lại được đếm lại từ đầu. Ghi chú duyệt cũ được gửi kèm việc mới của agent, nhưng không bao giờ được coi là sự cho phép. Chỉ Quản lý giao được việc cho agent khác.
+- Hai mức model: `STRONG_AGENTS` trong `shared/types.ts` (Quản lý và 5 agent tạo file) dùng `AI_MODEL_STRONG`, còn lại dùng `AI_MODEL`. `Gateway` chọn theo agent, không chọn ở chỗ khác.
+- Mỗi agent có `agents/<mã>/tieu-chi.md`. Agent tự rà theo tệp này trước khi nộp, Quản lý chấm theo cả tệp này và tiêu chí trong kế hoạch.
+- Mỗi việc tối đa `maxSteps(agentId)` lượt gọi model (10 với `STRONG_AGENTS`, 6 với nhóm chỉ đọc), mỗi lần làm lại được đếm lại từ đầu. Ghi chú duyệt cũ được gửi kèm việc mới của agent, nhưng không bao giờ được coi là sự cho phép. Chỉ Quản lý giao được việc cho agent khác.
 - `AI_PROVIDER` trong `.env` chọn nhà cung cấp: `gemini` (mặc định), `anthropic` hoặc `openai`. Không có chế độ giả lập. Chưa có API key thì web vẫn mở, hướng dẫn cách đặt key và không nhận việc.
 - Model giả ở `server/testing/` chỉ dùng trong `*.test.ts`. Không import nó từ mã chạy thật, không thêm lựa chọn nào trong `.env` hay trên web để bật nó. Kiểm tra tự động không được gọi mạng.
 - Hết lượt gọi trong ngày (gói Gemini miễn phí) thì việc quay về hàng chờ và tự chạy tiếp khi có lượt mới, không báo lỗi từng việc. Hết ngân sách ngày thì việc tạm dừng.

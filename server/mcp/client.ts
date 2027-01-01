@@ -57,6 +57,18 @@ export class FileTools {
     return this.workspace.exists(path)
   }
 
+  /** Đoạn chữ có nhắc tên file nào đã có không. File của các lệnh cũ không tính, vì không ghi đè hay xoá được trong lệnh. */
+  mentions(text: string): boolean {
+    const plain = (value: string) => value.normalize('NFC').replaceAll('\\', '/').toLowerCase()
+    const words = plain(text)
+    return this.workspace.list().some(({ path }) => {
+      if (/^lenh-/i.test(path)) return false
+      const name = plain(path.split('/').at(-1)!)
+      // Chữ liền trước là một phần của tên khác, ví dụ "a.md" trong "data.md".
+      return words.split(name).slice(0, -1).some((before) => !/[\p{L}\p{N}_.-]$/u.test(before))
+    })
+  }
+
   async close() {
     const connection = this.connection
     this.connection = undefined
