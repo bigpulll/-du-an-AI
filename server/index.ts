@@ -6,6 +6,7 @@ import { openDb } from './db'
 import { AnthropicProvider } from './llm/anthropic'
 import { Gateway } from './llm/gateway'
 import { GeminiProvider } from './llm/gemini'
+import { OpenAIProvider } from './llm/openai'
 import type { ModelProvider } from './llm/types'
 import { Dataset } from './insight/dataset'
 import { FileTools } from './mcp/client'
@@ -17,6 +18,7 @@ const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.u
 
 function createProvider(config: Config): ModelProvider {
   if (config.provider === 'anthropic') return new AnthropicProvider(config.apiKey ?? '', config.model, config.effort)
+  if (config.provider === 'openai') return new OpenAIProvider(config.apiKey ?? '', config.model, config.effort)
   return new GeminiProvider(config.apiKey ?? '', config.model, config.effort)
 }
 

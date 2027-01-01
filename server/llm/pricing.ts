@@ -1,6 +1,6 @@
 /** USD cho 1 triệu token. */
 export interface Price { input: number; output: number }
-export type RealProvider = 'anthropic' | 'gemini'
+export type RealProvider = 'anthropic' | 'gemini' | 'openai'
 
 export const PRICES: Record<RealProvider, Record<string, Price>> = {
   /** Nguồn: https://platform.claude.com/docs/en/about-claude/pricing, xem ngày 2026-12-24. */
@@ -20,6 +20,16 @@ export const PRICES: Record<RealProvider, Record<string, Price>> = {
     'gemini-3.1-flash-lite': { input: 0.25, output: 1.5 },
     // Giá từ 2027-01-01. Trước ngày đó Google thu một nửa.
     'gemini-3.8-flash': { input: 1.5, output: 7.5 },
+  },
+  /**
+   * Giá Standard cho yêu cầu tới 272.000 token, đã gồm token suy nghĩ.
+   * Nguồn: https://developers.openai.com/api/docs/pricing, xem ngày 2027-01-02.
+   */
+  openai: {
+    'gpt-6.1-terra': { input: 1, output: 5 },
+    'gpt-6-luna': { input: 0.1, output: 0.5 },
+    'gpt-6.2-sol': { input: 2, output: 10 },
+    'gpt-6.3-astra': { input: 8, output: 40 },
   },
 }
 

@@ -20,9 +20,9 @@ export interface Config {
   port: number
 }
 
-const KEY_NAME: Record<RealProvider, string> = { anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY' }
+const KEY_NAME: Record<RealProvider, string> = { anthropic: 'ANTHROPIC_API_KEY', gemini: 'GEMINI_API_KEY', openai: 'OPENAI_API_KEY' }
 /** Flash-Lite có số lượt miễn phí mỗi ngày cao hơn hẳn Flash, mà một lệnh qua Quản lý cần nhiều lượt. */
-const DEFAULT_MODEL: Record<RealProvider, string> = { anthropic: 'claude-opus-5-6', gemini: 'gemini-3.5-flash-lite' }
+const DEFAULT_MODEL: Record<RealProvider, string> = { anthropic: 'claude-opus-5-6', gemini: 'gemini-3.5-flash-lite', openai: 'gpt-6.1-terra' }
 /** Giá trị của các bản .env cũ, khi web còn chế độ giả lập. */
 const RETIRED = ['mock', 'auto']
 const REAL = Object.keys(KEY_NAME) as RealProvider[]
@@ -45,7 +45,7 @@ function positive(env: NodeJS.Dict<string>, name: string, fallback: number): num
 export function readConfig(env: NodeJS.Dict<string>): Config {
   const wanted = env.AI_PROVIDER?.trim() || 'gemini'
   const provider = (RETIRED.includes(wanted) ? 'gemini' : wanted) as RealProvider
-  if (!REAL.includes(provider)) throw new Error(`AI_PROVIDER trong .env phải là gemini hoặc anthropic, đang là "${wanted}".`)
+  if (!REAL.includes(provider)) throw new Error(`AI_PROVIDER trong .env phải là gemini, anthropic hoặc openai, đang là "${wanted}".`)
 
   const model = env.AI_MODEL?.trim() || DEFAULT_MODEL[provider]
   const owner = REAL.find((name) => model in PRICES[name])

@@ -51,7 +51,7 @@ Agent luôn dùng model thật. Mặc định là Google Gemini, có gói miễn
    notepad .env
    ```
 
-2. Lấy key ở https://aistudio.google.com/apikey rồi dán vào ngay sau `GEMINI_API_KEY=`. Muốn dùng Claude thì xem mục dưới.
+2. Lấy key ở https://aistudio.google.com/apikey rồi dán vào ngay sau `GEMINI_API_KEY=`. Muốn dùng Claude hoặc ChatGPT thì xem mục dưới.
 3. Lưu lại, tắt web bằng `Ctrl+C` rồi chạy lại.
 
 Key chỉ nằm trong `.env`, chỉ backend đọc. Git bỏ qua tệp này. Đừng dán key vào mã nguồn, vào việc giao cho agent, vào `workspace/` hay ảnh chụp. Lỡ để lộ thì vào trang của nhà cung cấp thu hồi key ngay, xoá khỏi tệp là chưa đủ.
@@ -64,8 +64,10 @@ Sửa dòng `AI_PROVIDER` trong `.env`, rồi tắt và chạy lại web:
 | --- | --- | --- |
 | `gemini` (mặc định) | `GEMINI_API_KEY`, lấy ở https://aistudio.google.com/apikey | `gemini-3.5-flash-lite` |
 | `anthropic` | `ANTHROPIC_API_KEY`, lấy ở https://platform.claude.com | `claude-opus-5-6`, Anthropic lưu dữ liệu 30 ngày |
+| `openai` (ChatGPT) | `OPENAI_API_KEY`, lấy ở https://platform.openai.com/api-keys | `gpt-6.1-terra`, OpenAI lưu nhật ký chống lạm dụng tới 30 ngày |
 
 - Để trống `AI_MODEL` khi đổi nhà cung cấp, trừ khi muốn một model cụ thể. Các model dùng được ghi trong `.env.example`.
+- Tiền gọi OpenAI API tách riêng với gói ChatGPT Plus hay Pro: phải nạp ở https://platform.openai.com. Muốn rẻ hơn thì đặt `AI_MODEL=gpt-6-luna`, rẻ hơn `gpt-6.1-terra` 10 lần.
 - Lúc khởi động, cửa sổ cmd ghi rõ đang dùng model nào, hoặc đang thiếu key nào.
 - Việc đang tạm dừng lúc đổi nhà cung cấp sẽ làm lại từ đầu.
 
@@ -126,7 +128,7 @@ Vai trò và tài liệu bạn sửa trong `agents` cũng chỉ có trên máy c
 - Nhiều agent chạy cùng lúc thì phần tiền giữ trước có thể chạm hạn mức dù tiêu thật còn ít. Khi đó agent đợi lần gọi khác xong rồi gọi tiếp, việc không bị tạm dừng.
 - Hạn mức tính lại lúc 0 giờ Việt Nam, các việc đang tạm dừng tự chạy tiếp.
 - Mất kết nối giữa chừng thì tính theo mức tối đa, vì có thể đã bị thu tiền.
-- Hạn mức dựa trên bảng giá trong `server/llm/pricing.ts`. Nhà cung cấp đổi giá thì phải sửa ở đó. Nên đặt thêm giới hạn chi tiêu trong Claude Console hoặc Google AI Studio.
+- Hạn mức dựa trên bảng giá trong `server/llm/pricing.ts`. Nhà cung cấp đổi giá thì phải sửa ở đó. Nên đặt thêm giới hạn chi tiêu trong Claude Console, Google AI Studio hoặc OpenAI Platform.
 - Không bật `fallbacks` (tự chuyển model khi Claude từ chối), vì mỗi lần sẽ phải giữ trước nhiều tiền hơn. Bị từ chối thì việc báo lỗi rõ ràng.
 
 ## Ra lệnh cho Quản lý
@@ -185,7 +187,7 @@ Riêng Game Design và QA, từ về tiền không tính khi việc đang nói v
 | UA | ROAS, CPI, đề xuất bật, tắt chiến dịch | `agents/ua/tai-lieu/` |
 
 - Sửa vai trò ở `agents/<mã>/vai-tro.md`. Thêm tài liệu `.md` hoặc `.txt` vào `tai-lieu/`, tối đa 60 KB mỗi tệp. Có hiệu lực từ việc tiếp theo, không cần khởi động lại.
-- Nội dung tài liệu agent đọc được gửi tới Anthropic hoặc Google. Đừng để bí mật trong đó.
+- Nội dung tài liệu agent đọc được gửi tới nhà cung cấp model đang dùng (Google, Anthropic hoặc OpenAI). Đừng để bí mật trong đó.
 - `agents/design/tai-lieu/gdd-mau.md` là GDD mẫu, cố ý có vài chỗ mâu thuẫn để thử.
 - Engine trong `agents/dev/tai-lieu/quy-uoc-ky-thuat.md` đang tạm ghi là Unity. Hãy sửa theo dự án thật.
 - Việc quảng cáo thuộc nhóm nhạy cảm: đồng ý xong thì Marketing soạn thêm bản hoàn chỉnh, tốn thêm lượt gọi model.
@@ -232,7 +234,7 @@ Agent dùng file trong thư mục `workspace/`, tự được tạo khi chạy w
 - Bị chặn: `..`, đường dẫn tuyệt đối, symlink, junction, hard link, mọi tên `.env`, tên bắt đầu bằng dấu chấm (như `.git`), luồng dữ liệu ẩn và tên đặc biệt của Windows. Lần thử bị chặn được ghi vào Nhật ký, chọn loại "File" để xem.
 - Chỉ nhận file văn bản UTF-8, tối đa 60 KB. Không tạo được loại file bấm đúp là chạy trên Windows, như `.bat`, `.cmd`, `.ps1`, `.exe`.
 - Không có công cụ chạy lệnh. File agent viết cũng không được web hay `npm test` chạy.
-- Nội dung file agent đọc được gửi tới Anthropic hoặc Google. Với Gemini miễn phí, Google được dùng nội dung đó, nên đừng để bí mật trong `workspace/`.
+- Nội dung file agent đọc được gửi tới nhà cung cấp model đang dùng (Google, Anthropic hoặc OpenAI). Với Gemini miễn phí, Google được dùng nội dung đó, nên đừng để bí mật trong `workspace/`.
 
 Đường dẫn đầy đủ của file đã tạo hiện trên thẻ duyệt và trong chi tiết việc. Vị trí của `workspace/` hiện ở trang Nhân sự AI và trong cửa sổ cmd lúc khởi động.
 
