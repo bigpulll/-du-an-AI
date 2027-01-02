@@ -1,5 +1,6 @@
 // Nhân vật và xe, lấy từ trang mẫu 3D. Muốn thay hình sau này thì chỉ cần thay file này, giữ các hàm xuất ở cuối.
 import xeMoi from './bikes.js'
+import chiTiet from './details.js'
 const T=THREE,PI=Math.PI,V=(x,y,z)=>new T.Vector3(x,y,z);
 /* ---------- vật liệu hoạt hình ---------- */
 const ramp=new T.DataTexture(new Uint8Array([120,185,255,255]),4,1,T.LuminanceFormat);
@@ -62,17 +63,17 @@ class Kit{
     if(smooth)sh.setFromPoints(new T.CatmullRomCurve3(v.map(q=>V(q.x,q.y,0)),true,'centripetal').getPoints(pts.length*5).slice(0,-1).map(q=>new T.Vector2(q.x,q.y)));
     else sh.setFromPoints(v);
     const b=Math.min(bevel,w*.45);
-    const g=new T.ExtrudeGeometry(sh,{depth:w-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b*.8,bevelOffset:-b*.8,bevelSegments:3,steps:1});
+    const g=new T.ExtrudeGeometry(sh,{depth:w-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b*.8,bevelOffset:-b*.8,bevelSegments:b<.01?1:3,steps:1});
     return this.add(g,m,[0,0,z-w/2+b]);
   }
   tube(pts,r,m,seg=20){
     const c=new T.CatmullRomCurve3(pts.map(p=>V(...p)),false,'centripetal');
-    this.add(new T.TubeGeometry(c,pts.length>2?seg:1,r,10),m);
-    for(const p of[pts[0],pts[pts.length-1]])this.add(new T.SphereGeometry(r,10,6),m,p);return this;
+    this.add(new T.TubeGeometry(c,pts.length>2?seg:1,r,r<.009?6:10),m);
+    for(const p of[pts[0],pts[pts.length-1]])this.add(new T.SphereGeometry(r,r<.009?6:10,r<.009?4:6),m,p);return this;
   }
-  rod(a,b,r,m,r2=r){const A=V(...a),d=V(...b).sub(A),g=new T.CylinderGeometry(r2,r,d.length(),16);g.translate(0,d.length()/2,0);
+  rod(a,b,r,m,r2=r){const A=V(...a),d=V(...b).sub(A),g=new T.CylinderGeometry(r2,r,d.length(),Math.max(r,r2)<.013?8:16);g.translate(0,d.length()/2,0);
     g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize())));return this.add(g,m,a)}
-  ball(p,r,m,s=[1,1,1],rot){return this.add(new T.SphereGeometry(r,22,16),m,p,rot,s)}
+  ball(p,r,m,s=[1,1,1],rot){return this.add(new T.SphereGeometry(r,...(r<.02?[10,7]:r<.035?[16,11]:[22,16])),m,p,rot,s)}
   box(p,s,m,r){return this.add(new T.BoxGeometry(...s),m,p,r)}
   disc(p,r,w,m,seg=24){return this.add(new T.CylinderGeometry(r,r,w,seg),m,p,[PI/2,0,0])}
   arc(c,r1,r2,a,b,w,m,z=0){const n=18,p=[];for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;p.push([c[0]+r2*Math.cos(t),c[1]+r2*Math.sin(t)])}
@@ -87,16 +88,21 @@ class Kit{
 const free=g=>g.traverse(o=>o.geometry&&o.geometry.dispose());
 
 /* ---------- bánh xe ---------- */
+const TREAD=mat(0x4b4b55);
 function wheel(K,x0,r,t,style,o={}){
   const k=new Kit(),x=0,y=0,z=o.wide||1,R=r-t;(K.wheels=K.wheels||[]).push({k,x:x0,r,t,z});
   k.add(new T.TorusGeometry(R,t,14,44),M.rubber,[x,y,0],[0,0,0],[1,1,z]);
   k.add(new T.TorusGeometry(R-t*.75,.014,8,40),o.rim||M.metal,[x,y,0],[0,0,0],[1,1,2.6*z]);
   k.disc([x,y,0],.045,.13,M.steel);
   const ri=R-t*.75;
-  if(style=='nan')for(let i=0;i<18;i++){const a=i/18*2*PI,s=i%2?1:-1;k.rod([x+.035*Math.cos(a+.5*s),y+.035*Math.sin(a+.5*s),.035*s],[x+ri*Math.cos(a),y+ri*Math.sin(a),0],.0045,M.metal)}
+  if(!(o.disc||[]).length){k.disc([x,y,.03],ri*.42,.075,M.steel,28);k.disc([x,y,.07],ri*.36,.012,M.metal,28);for(let i=0;i<6;i++){const a=i/6*2*PI;k.disc([x+ri*.28*Math.cos(a),y+ri*.28*Math.sin(a),.078],.007,.008,M.black,8)}}
+  if(style=='nan')for(let i=0;i<28;i++){const a=i/28*2*PI,s=i%2?1:-1;k.rod([x+.035*Math.cos(a+.5*s),y+.035*Math.sin(a+.5*s),.035*s],[x+ri*Math.cos(a),y+ri*Math.sin(a),0],.0045,M.metal)}
   else for(let i=0;i<5;i++){const a=i/5*2*PI+.3;for(const e of[-.17,.17])k.rod([x+.03*Math.cos(a),y+.03*Math.sin(a),0],[x+ri*Math.cos(a+e),y+ri*Math.sin(a+e),0],.019,o.rim||M.black,.013)}
   if(o.knob)for(let i=0;i<30;i++){const a=i/30*2*PI,s=(i%3-1)*t*.62;k.box([x+(r-.004)*Math.cos(a),y+(r-.004)*Math.sin(a),s],[.03,.034,.034],M.rubber,[0,0,a])}
-  for(const s of o.disc||[]){k.disc([x,y,s*.07],ri*.6,.008,M.metal,32);k.disc([x,y,s*.072],ri*.3,.01,M.steel,24);K.box([x0-ri*.55*(o.cal||1),r+ri*.45,s*.075],[.05,.09,.045],o.calm||M.gold,[0,0,.7*(o.cal||1)])}
+  else for(let i=0;i<26;i++){const a=i/26*2*PI;for(const s of[-1,1]){const g=new T.BoxGeometry(.008,.011,t*z*.5),q=r-.0025-t*.046;g.rotateX(s*.45);g.rotateY(-s*.3/z);g.rotateZ(a+s*.03);k.add(g,TREAD,[x+q*Math.cos(a+s*.03),y+q*Math.sin(a+s*.03),s*t*z*.3])}}
+  for(const s of[-1,1])k.add(new T.TorusGeometry(R+t*.1,.004,5,40),TREAD,[x,y,s*t*z*.97]);
+  for(const s of o.disc||[]){for(let i=0;i<16;i++){const a=i/16*2*PI;for(const[q,e]of[[.53,0],[.43,.2]])k.disc([x+ri*q*Math.cos(a+e),y+ri*q*Math.sin(a+e),s*.0745],ri*.025+.002,.004,M.black,7)}for(let i=0;i<6;i++){const a=i/6*2*PI;k.disc([x+ri*.24*Math.cos(a),y+ri*.24*Math.sin(a),s*.078],.0075,.008,M.black,8)}K.box([x0-ri*.55*(o.cal||1),r+ri*.45,s*.099],[.03,.07,.006],M.black,[0,0,.7*(o.cal||1)]);
+    k.disc([x,y,s*.07],ri*.6,.008,M.metal,32);k.disc([x,y,s*.072],ri*.3,.01,M.steel,24);K.box([x0-ri*.55*(o.cal||1),r+ri*.45,s*.075],[.05,.09,.045],o.calm||M.gold,[0,0,.7*(o.cal||1)])}
 }
 const mirrors=(k,x,y,z,h,round)=>k.both(s=>{k.tube([[x,y,s*z],[x+.03,y+h*.6,s*(z+.03)],[x,y+h,s*(z+.08)]],.007,M.black,8);
   round?k.add(new T.CylinderGeometry(.052,.052,.022,24),M.metal,[x-.005,y+h+.035,s*(z+.09)],[0,0,PI/2]):k.ball([x,y+h+.02,s*(z+.1)],.055,M.black,[.35,.62,1.15])});
@@ -236,40 +242,10 @@ const BIKES=[
   k.both(s=>{k.rod([.25,1.14,s*.42],[.31,1.145,s*.28],.022,M.rubber);k.panel([[.42,1.2],[.44,1.1],[.38,1.08],[.37,1.19]],.17,P,{z:s*.35,bevel:.012})});
   blink(k,.56,.94,.15);mirrors(k,.33,1.15,.2,.17,1);
   k.rod([-.04,.41,-.24],[-.04,.41,.24],.012,M.steel);k.both(s=>k.box([-.04,.42,s*.19],[.07,.02,.12],M.steel));k.rod([-.06,.36,-.1],[-.14,.01,-.25],.013,M.steel);
- }},
-{id:'rong',name:'Fyrax R',cc:'1.000 cc, thể thao',color:0xe8402c,about:'Xe mạnh nhất nhóm này. Áo gió kín, lốp sau bản rộng, hai đĩa phanh trước.',
- eng:[-.0,.3,.225],sus:[[-.28,.54],[-.23,.7],0],
- ride:{hip:[-.24,.99],lean:.62,grip:[.33,.9,.27],peg:[-.2,.45,.2]},
- make(k,P){
-  wheel(k,-.66,.315,.075,'duc',{wide:1.35,rim:M.gold,disc:[1],cal:-1});wheel(k,.72,.3,.056,'duc',{wide:1.2,rim:M.gold,disc:[1,-1],calm:M.red});
-  k.both(s=>{k.rod([.71,.3,s*.11],[.6,.56,s*.11],.024,M.steel);k.rod([.62,.52,s*.11],[.45,.92,s*.11],.031,M.gold)});H.axles(k,-.66,.72,.3,.14,.315);H.stem(k,[.57,.64],[.45,.92],.11);H.signal(k,-.91,.85,.12);
-  k.arc([.72,.3],.315,.345,.5,2.6,.15,P);
-  k.both(s=>{
-   k.panel([[.72,.84],[.66,.7],[.5,.62],[.44,.44],[.3,.25],[-.14,.2],[-.2,.25],[-.02,.38],[.06,.56],[-.02,.68],[.14,.8],[.4,.92],[.6,.96]],.07,P,{smooth:0,z:s*.185,bevel:.028});
-   k.panel([[.42,.74],[.34,.6],[.18,.5],[.13,.55],[.22,.7]],.02,M.black,{smooth:0,z:s*.222,bevel:.006});
-   k.panel([[.36,.4],[.26,.3],[-.08,.245],[.04,.34],[.14,.44]],.02,M.white,{smooth:0,z:s*.222,bevel:.006});
-   k.panel([[.66,.9],[.5,.82],[.24,.77],[.46,.88]],.02,M.white,{smooth:0,z:s*.222,bevel:.006})});
-  k.panel([[.42,.84],[.4,.4],[.26,.26],[-.12,.24],[-.22,.5],[-.12,.74],[.1,.82]],.3,M.black,{smooth:0,bevel:.05});
-  k.panel([[.93,.82],[.84,.92],[.66,1.04],[.48,1.0],[.5,.84],[.66,.74],[.84,.75]],.27,P,{smooth:0,bevel:.075});
-  k.both(s=>k.panel([[.91,.85],[.8,.93],[.7,.91],[.8,.84]],.07,M.lens,{smooth:0,z:s*.085,bevel:.02}));
-  k.panel([[.9,.81],[.82,.755],[.72,.76],[.8,.83]],.13,M.black,{smooth:0,bevel:.03});
-  k.panel([[.78,.97],[.64,1.13],[.5,1.19],[.47,1.17],[.56,1.03]],.2,M.glass,{smooth:0,bevel:.06});
-  k.panel([[.38,.97],[.3,.8],[.06,.76],[-.06,.84],[-.1,.9],[.02,1.0],[.2,1.07],[.33,1.05]],.25,P,{bevel:.085});
-  k.rod([.17,1.06,0],[.165,1.085,0],.045,M.metal);
-  k.panel([[-.02,.9],[-.12,.84],[-.3,.86],[-.42,.9],[-.44,.98],[-.38,.99],[-.28,.93],[-.12,.92]],.23,M.seat,{bevel:.03});
-  k.panel([[-.14,.85],[-.24,.72],[-.5,.84],[-.94,1.03],[-.98,1.08],[-.7,1.09],[-.44,1.0],[-.36,.9]],.19,P,{smooth:0,bevel:.05});
-  k.panel([[-.43,1.0],[-.7,1.1],[-.84,1.1],[-.66,1.05],[-.44,.97]],.14,M.seat,{smooth:0,bevel:.02});
-  k.box([-.965,1.055,0],[.03,.04,.13],M.red);k.panel([[-.78,.95],[-.86,.98],[-1.0,.74],[-.95,.74]],.1,M.black,{smooth:0,bevel:.01});
-  k.both(s=>k.panel([[-.12,.5],[-.3,.46],[-.66,.27],[-.72,.31],[-.66,.37],[-.38,.56],[-.14,.6]],.05,M.metal,{smooth:0,z:s*.135,bevel:.015}));
-  H.shock(k,[-.3,.47],[-.2,.78],M.gold,0,.036);k.rod([-.3,.48,-.15],[-.3,.48,.15],.022,M.steel).rod([-.17,.5,-.15],[-.17,.5,.15],.03,M.steel);
-  k.tube([[.1,.24,.06],[-.12,.19,.1],[-.3,.3,.2]],.03,M.steel).rod([-.28,.3,.2],[-.68,.58,.235],.052,M.steel,.07).rod([-.67,.573,.235],[-.72,.608,.235],.072,M.black,.055);
-  k.both(s=>{k.rod([.43,.91,s*.1],[.31,.89,s*.33],.014,M.black);k.rod([.36,.9,s*.235],[.3,.888,s*.35],.022,M.rubber);
-   k.rod([.66,1.02,s*.1],[.6,1.1,s*.25],.009,M.black);k.ball([.59,1.12,s*.29],.06,M.black,[.3,.6,1.3]);
-   k.rod([-.2,.42,s*.14],[-.2,.42,s*.27],.016,M.metal)});
-  k.rod([-.1,.24,-.14],[-.2,.01,-.28],.014,M.steel);
  }}];
 
-const H=xeMoi({T,PI,M,mat,wheel,mirrors,blink});BIKES.push(...H.list);
+const H=xeMoi({T,PI,M,mat,wheel,mirrors,blink});BIKES.push(H.fyrax,...H.list);
+const them=chiTiet({T,PI,M,mat,H});for(const B of BIKES)if(them[B.id]){const than=B.make;B.make=(k,P)=>{than(k,P);them[B.id](k,P)}}
 
 /* ---------- nhân vật: khung xương tay chân giải bằng IK ---------- */
 const capsule=(l,r1,r2)=>{const p=[];for(let i=0;i<=6;i++){const a=-PI/2+i/6*PI/2;p.push(new T.Vector2(Math.max(1e-4,r1*Math.cos(a)),r1*Math.sin(a)))}for(let i=0;i<=6;i++){const a=i/6*PI/2;p.push(new T.Vector2(Math.max(1e-4,r2*Math.cos(a)),l+r2*Math.sin(a)))}return new T.LatheGeometry(p,16)};
