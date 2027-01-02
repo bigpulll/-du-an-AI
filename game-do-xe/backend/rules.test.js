@@ -121,6 +121,8 @@ test('sửa gara: thêm, xóa, về như ban đầu, chặn dữ liệu sai', ()
   let s = start(); const put = l => { s = apply(s, { type: 'decor', list: l }).state }
   assert.equal(decorOf(s), DECOR_START); assert.ok(DECOR_START.every(o => DECOR[o.t]))
   put([...DECOR_START, { t: 'cottron', x: 1, z: 2, r: 3, c: 0xff0000 }, { t: 'neon', x: 99, z: 0, r: 0, txt: '  xin   chào '.repeat(9) }]); const n = decorOf(s).at(-1); assert.equal(decorOf(s).length, DECOR_START.length + 2); assert.ok(n.x <= 18.5 && n.txt.length <= 24)
-  for (const bad of [[{ t: 'constructor', x: 0, z: 0, r: 0 }], [{ t: 'cay', x: NaN, z: 0, r: 0 }], [{ t: 'cay', x: 0, z: 0, r: 9 }], Array(81).fill({ t: 'cay', x: 0, z: 0, r: 0 }), 'x']) assert.throws(() => put(bad), RuleError)
+  for (const bad of [[{ t: 'constructor', x: 0, z: 0, r: 0 }], [{ t: 'cay', x: NaN, z: 0, r: 0 }], [{ t: 'cay', x: 0, z: 0, r: 9 }], [{ t: 'buc1', x: 0, z: 0, r: 0 }, { t: 'buc1', x: 3, z: 0, r: 0 }], Array(121).fill({ t: 'cay', x: 0, z: 0, r: 0 }), 'x']) assert.throws(() => put(bad), RuleError)
   put([]); assert.equal(decorOf(s).length, 0); put(null); assert.equal(decorOf(s), DECOR_START)
+  s.decor = [{ t: 'cay', x: 0, z: 0, r: 0 }]; const old = decorOf(s); assert.ok(old.some(o => o.t == 'banxe') && old.at(-1).t == 'cay') // bản lưu trước khi bàn và bục là món xóa được
+  put(old.filter(o => o.t != 'banxe')); assert.ok(!decorOf(s).some(o => o.t == 'banxe')); assert.equal(s.bikes.length, 1)
 })

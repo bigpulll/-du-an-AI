@@ -1,6 +1,6 @@
 // Từng món trang trí trong gara. Mỗi món dựng quanh gốc toạ độ, mặt trước quay về +z. Danh mục và kích thước nằm ở rules.js.
 import { T, PI, V, M, Kit } from './models.js'
-import { col, glow, rng, paint, sign, crate, tires, blob } from './world.js'
+import { col, glow, rng, paint, sign, put, crate, tires, blob } from './world.js'
 import { DECOR } from '../backend/rules.js'
 
 const FONT = "'Baloo 2', sans-serif"
@@ -11,7 +11,32 @@ const bush = (k, q) => { for (let i = 0; i < 7; i++) { const t = i * .9, l = .34
 const cyl = (k, r1, r2, h, c, p, n = 24) => k.add(new T.CylinderGeometry(r1, r2, h, n), c, p)
 const wallPic = (k, w, h, c) => k.box([0, 0, .03], [w + .14, h + .14, .06], c)
 
+const podium = (n, y, top) => (k, g) => {
+  cyl(k, .98, 1.06, y - .03, col(0xf6efe0), [0, (y - .03) / 2, 0], 40); cyl(k, .9, .9, .03, col(top, .3), [0, y - .015, 0], 40); k.add(new T.TorusGeometry(.99, .03, 8, 48), glow(0xffe08a), [0, y - .03, 0], [PI / 2, 0, 0])
+  k.rod([0, y, -.66], [0, 2.2 + y * .4, -.66], .025, M.steel); g.add(put(sign(String(n), .5, .5, { bg: '#' + top.toString(16), ink: '#1c2340' }), 0, 2.35 + y * .4, -.6))
+}
+const mine = (k, g, c) => k.box([0, .1, 0], [2.4, .2, 1.06], col(0xf6efe0)).box([0, .21, 0], [2.28, .03, .94], col(c, .3)).box([1.21, .1, 0], [.03, .1, .8], glow(0xffe08a))
+const pallet = k => { for (let i = 0; i < 5; i++) k.box([0, .15, -.4 + i * .2], [2.2, .04, .15], col(0xc08a4e)); for (const a of [-.95, 0, .95]) k.box([a, .065, 0], [.14, .13, .96], col(0x8d5f31)) }
 const MAKE = {
+  buc1: podium(1, .62, 0xffc42e), buc2: podium(2, .42, 0xb9c4d4), buc3: podium(3, .24, 0xd08a4e), mine1: mine, mine2: mine, mine3: mine, mine4: mine, pallet1: pallet, pallet2: pallet, pallet3: pallet,
+  banxe(k, g, c) { k.box([0, .06, 0], [2.9, .12, 1.3], col(c)).box([0, .13, 0], [2.6, .03, 1], M.metal) },
+  maytinh(k, g) {
+    const x = 0, z = 0, X = 0; k.box([x, .74, z], [3, .07, .8], M.brown); for (const a of [-1.42, 1.42]) k.box([x + a, .36, z], [.07, .74, .72], M.brown); k.box([x, .5, z - .36], [2.8, .42, .04], M.brown); k.box([x + .42, .3, z + .05], [.2, .44, .46], M.black).box([x + .42, .42, z + .29], [.12, .03, .02], glow(0x39e0a0)).box([x, .8, z - .1], [.34, .03, .2], M.black).box([x, .9, z - .14], [.06, .2, .05], M.black).box([x, 1.24, z - .12], [.92, .58, .06], M.black).box([x - .04, .79, z + .18], [.5, .03, .17], col(0xf6efe0)).box([x + .34, .79, z + .18], [.08, .03, .12], col(0xf6efe0))
+      const m = paint(512, 300, q => { q.fillStyle = '#0f2f6e'; q.fillRect(0, 0, 512, 300); q.fillStyle = '#ffd23f'; q.fillRect(0, 0, 512, 62); q.fillStyle = '#0b2455'; q.font = '800 40px sans-serif'; q.textAlign = 'center'; q.fillText('CHỢ XE', 256, 46); for (let i = 0; i < 3; i++) { q.fillStyle = '#f6efe0'; q.fillRect(24 + i * 160, 84, 144, 120); q.fillStyle = ['#ffb400', '#e8402c', '#3b9b7a'][i]; q.fillRect(56 + i * 160, 118, 80, 26); q.fillStyle = '#1c2340'; for (const u of [62, 130]) { q.beginPath(); q.arc(u + i * 160, 160, 19, 0, 7); q.fill() } q.fillStyle = '#39c98a'; q.fillRect(24 + i * 160, 220, 144, 44) } }); g.add(put(new T.Mesh(new T.PlaneGeometry(.84, .5), new T.MeshBasicMaterial({ map: m })), x, 1.24, z - .085))
+    k.box([X - .98, .8, z - .1], [.3, .03, .2], M.black).box([X - .98, .9, z - .14], [.06, .2, .05], M.black).box([X - .98, 1.2, z - .1], [.72, .48, .06], M.black, [0, .22, 0])
+    const info = paint(360, 240, q => { q.fillStyle = '#12352f'; q.fillRect(0, 0, 360, 240); q.strokeStyle = '#39e0a0'; q.lineWidth = 7; q.beginPath(); [200, 150, 168, 96, 112, 52].forEach((y, i) => q.lineTo(28 + i * 60, y)); q.stroke(); q.fillStyle = '#ffd23f'; [60, 90, 74, 120, 150].forEach((h, i) => q.fillRect(36 + i * 60, 222 - h * .5, 30, h * .5)) }); g.add(put(new T.Mesh(new T.PlaneGeometry(.64, .4), new T.MeshBasicMaterial({ map: info })), X - .972, 1.2, z - .066, .22))
+    k.add(new T.CylinderGeometry(.13, .15, .04, 16), M.red, [X + 1.15, .8, z - .1]).rod([X + 1.15, .8, z - .1], [X + 1.25, 1.2, z - .2], .02, M.steel).rod([X + 1.25, 1.2, z - .2], [X + 1, 1.42, z], .02, M.steel).add(new T.ConeGeometry(.15, .2, 16, 1, true), M.red, [X + .96, 1.4, z + .03], [.3, 0, -.5]).ball([X + .94, 1.35, z + .04], .06, glow(0xfff0b8))
+    k.add(new T.CylinderGeometry(.06, .05, .13, 14), col(0xffd23f), [X + .72, .85, z + .2]); for (let i = 0; i < 4; i++) k.box([X - .85, .79 + i * .018, z + .2], [.32, .016, .24], col(i % 2 ? 0xffffff : 0xf0e2c0), [0, i * .16, 0])
+  },
+  vachnhan(k, g) {
+    const tape = paint(256, 32, (x, w, h) => { x.fillStyle = '#ffd23f'; x.fillRect(0, 0, w, h); x.fillStyle = '#1c2340'; for (let a = -32; a < w; a += 64) { x.beginPath(); x.moveTo(a, h); x.lineTo(a + 32, h); x.lineTo(a + 64, 0); x.lineTo(a + 32, 0); x.fill() } }); tape.wrapS = T.RepeatWrapping
+    for (const [x, z, w, r] of [[0, -1.78, 4.5, 0], [0, 1.78, 4.5, 0], [-2.25, 0, 3.56, PI / 2]]) { const t = tape.clone(); t.needsUpdate = true; t.repeat.set(w / 1.2, 1); const q = new T.Mesh(new T.PlaneGeometry(w, .16), new T.MeshLambertMaterial({ map: t })); q.rotation.set(-PI / 2, 0, r); q.position.set(x, .015, z); q.receiveShadow = true; g.add(q) }
+    const lab = put(sign('KHU NHẬN XE', 2, .5, { bg: '#1c2340', ink: '#ffd23f' }), -3.5, .03, .4); lab.rotation.set(-PI / 2, 0, 0); g.add(lab)
+  },
+  cuacuon(k, g, c) { g.add(pic(3.3, 2.7, 64, 256, (x, w, h) => { for (let i = 0; i < 14; i++) { x.fillStyle = i % 2 ? '#b9c0ca' : '#98a1ad'; x.fillRect(0, i * h / 14, w, h / 14 + 1) } }, 0, -.05)); for (const x of [-1.7, 1.7]) k.box([x, 0, .04], [.16, 2.8, .14], col(c)); k.box([0, 1.4, .04], [3.56, .18, .16], col(c)) },
+  dentran(k, g, c) { k.rod([0, 0, 0], [0, -1, 0], .02, M.black).add(new T.ConeGeometry(.42, .36, 18, 1, true), col(c), [0, -1.1, 0]).ball([0, -1.24, 0], .13, glow(0xfff0b8)) },
+  denroi(k, g, c) { k.rod([0, 0, 0], [0, -1.3, 0], .02, M.black).add(new T.ConeGeometry(.24, .34, 16, 1, true), col(c), [0, -1.4, 0]).ball([0, -1.52, 0], .1, glow(0xfff0b8)) },
+  dentron(k, g, c) { k.rod([0, 0, 0], [0, -1.2, 0], .02, M.black); cyl(k, .5, .5, .1, col(c), [0, -1.25, 0]); cyl(k, .44, .44, .03, glow(0xfff0b8), [0, -1.31, 0]) },
   cottron(k, g, c) { const m = col(c); cyl(k, .42, .46, .24, col(0xf6efe0), [0, .12, 0]); cyl(k, .29, .31, 4.9, m, [0, 2.6, 0]); for (const y of [.34, 4.86]) k.add(new T.TorusGeometry(.32, .05, 8, 28), M.gold, [0, y, 0], [PI / 2, 0, 0]); cyl(k, .48, .36, .3, col(0xf6efe0), [0, 5.2, 0]) },
   cotvuong(k, g, c) { k.box([0, .15, 0], [.86, .3, .86], col(0x7d8592)).box([0, 2.7, 0], [.58, 4.9, .58], col(c)).box([0, 5.2, 0], [.8, .24, .8], col(0x7d8592)); for (let i = 0; i < 4; i++) k.box([0, .5 + i * .26, 0], [.6, .13, .6], i % 2 ? M.black : col(0xffd23f)) },
   cotden(k, g, c) { cyl(k, .2, .26, .2, M.black, [0, .1, 0]); k.rod([0, .1, 0], [0, 3, 0], .055, col(c)); k.add(new T.TorusGeometry(.1, .03, 8, 20), M.gold, [0, 2.7, 0], [PI / 2, 0, 0]); k.ball([0, 3.18, 0], .22, glow(0xfff0b8)); cyl(k, .06, .2, .14, M.black, [0, 3.42, 0]) },
@@ -63,6 +88,6 @@ export function makeDecor(o) {
   if (!proto.has(key)) { if (proto.size > 300) proto.clear(); const k = new Kit(), g = new T.Group(); MAKE[o.t](k, g, c, o.txt); if (k.b.size) g.add(k.build()); proto.set(key, g) }
   const g = proto.get(key).clone(); place(g, o); return g
 }
-export const place = (g, o) => { g.position.set(o.x, o.y ?? 0, o.z); g.rotation.y = o.r * PI / 4; g.scale.setScalar(o.s ?? 1) }
-// Hình chữ nhật chắn đường của một món, đã tính hướng xoay. Thảm, cổng vòm và đồ treo tường thì đi qua được.
-export function footprint(o) { const D = DECOR[o.t]; if (D.wall || D.flat) return null; const a = o.r * PI / 4, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = D.w * (o.s ?? 1), d = D.d * (o.s ?? 1); return [o.x, o.z, w * c + d * s, w * s + d * c] }
+export const place = (g, o) => { g.position.set(o.x, o.y ?? DECOR[o.t].y ?? 0, o.z); g.rotation.y = o.r * PI / 4; g.scale.setScalar(o.s ?? 1) }
+// Hình chữ nhật chắn đường của một món, đã tính hướng xoay. Thảm, cổng vòm, đèn và đồ treo tường thì đi qua được.
+export function footprint(o) { const D = DECOR[o.t]; if (D.wall || D.flat || D.up) return null; const a = o.r * PI / 4, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = D.w * (o.s ?? 1), d = D.d * (o.s ?? 1); return [o.x, o.z, w * c + d * s, w * s + d * c] }

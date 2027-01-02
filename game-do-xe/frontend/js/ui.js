@@ -121,10 +121,11 @@ export class UI {
       if (r && S.ghost && !this.warned) { this.warned = true; this.toast('Đồ đang chắn hết lối đi, nên tạm thời bạn đi xuyên qua đồ được.') } if (draw && this.stack) this.redraw()
     }
     const now = () => S.list.map(o => ({ ...o })), change = f => { const l = now(), o = l[S.sel]; if (!o) return; f(o, l); save(l) }
-    const turn = () => change(o => { if (DECOR[o.t].wall) return; o.r = (o.r + 1) % 8; sfx.tap() }), del = () => change((o, l) => { l.splice(S.sel, 1); S.sel = -1; sfx.bolt() }), size = k => change(o => { o.s = Math.round(Math.max(.5, Math.min(2, (o.s ?? 1) + k)) * 100) / 100 })
+    const turn = () => change(o => { if (DECOR[o.t].wall) return; o.r = (o.r + 1) % 8; sfx.tap() }), del = () => change((o, l) => { if (DECOR[o.t].one && o.t != 'vachnhan' && !this.told) { this.told = true; this.toast('Đã xóa. Việc ở đây vẫn mở được từ nút Tạm dừng, hoặc thêm lại ở mục Chỗ chơi.') } l.splice(S.sel, 1); S.sel = -1; sfx.bolt() }), size = k => change(o => { o.s = Math.round(Math.max(.5, Math.min(2, (o.s ?? 1) + k)) * 100) / 100 })
     const back = async () => { if (!undo.length) return; const l = JSON.parse(undo.pop()); S.sel = -1; await save(l); undo.pop() }
     const add = (t, from) => {
       const l = now(); if (l.length >= DECOR_MAX) return this.toast(`Gara để được tối đa ${DECOR_MAX} món. Xóa bớt rồi thêm tiếp nhé.`, 'bad')
+      if (DECOR[t].one && S.find(t)) { S.sel = S.list.findIndex(q => q.t == t); S.mark1(); return this.redraw() }
       const o = from ? { ...from } : { t, x: 0, z: 0, r: 0, s: 1 }; if (!from && DECOR[t].txt) o.txt = t == 'bang' ? 'CHỮ CỦA BẠN' : 'ĐỘ XE'; Object.assign(o, S.free(o)); l.push(o); S.sel = l.length - 1; sfx.found(); save(l)
     }
     this.moved = () => { sfx.tap(); save(now()) }; S.room = S.w.x > 8.5 ? 1 : 0; S.sel = -1
@@ -134,13 +135,13 @@ export class UI {
         h('div', { class: 'row three' }, ['Gara', 'Phòng làm việc'].map((t, i) => btn(t, () => { S.room = i; S.sel = -1; S.mark1(); this.redraw() }, { 'aria-pressed': S.room == i, id: 'room-' + i }))),
         o ? h('div', { class: 'card', id: 'picked' }, h('h3', null, D.n), h('p', { class: 'dim' }, D.wall ? 'Kéo trên tường để dời chỗ, cao thấp tùy ý.' : 'Kéo trên sàn để dời chỗ.'),
           D.txt && [h('label', { htmlFor: 'chu' }, 'Chữ trên bảng'), h('input', { id: 'chu', maxLength: 24, value: o.txt ?? '', autocomplete: 'off', oninput: e => { const q = S.list[S.sel]; if (!q) return; q.txt = e.target.value; S.layout(S.list); clearTimeout(typing); typing = setTimeout(() => save(now(), false), 500) } })],
-          h('div', { class: 'row' }, !D.wall && btn('Xoay (R)', turn, { id: 'd-xoay' }), btn('To hơn', () => size(.1), { disabled: (o.s ?? 1) >= 2, id: 'd-to' }), btn('Nhỏ hơn', () => size(-.1), { disabled: (o.s ?? 1) <= .5, id: 'd-nho' }), btn('Nhân đôi', () => add(o.t, o), { id: 'd-doi' }), btn('Xóa (Delete)', del, { class: 'danger', id: 'd-xoa' })),
+          h('div', { class: 'row' }, !D.wall && btn('Xoay (R)', turn, { id: 'd-xoay' }), btn('To hơn', () => size(.1), { disabled: (o.s ?? 1) >= 2, id: 'd-to' }), btn('Nhỏ hơn', () => size(-.1), { disabled: (o.s ?? 1) <= .5, id: 'd-nho' }), !D.one && btn('Nhân đôi', () => add(o.t, o), { id: 'd-doi' }), btn('Xóa (Delete)', del, { class: 'danger', id: 'd-xoa' })),
           D.c != null && h('div', { class: 'row sw' }, COLORS.map(([c, t]) => btn('', () => change(q => { q.c = c }), { 'aria-pressed': (o.c ?? D.c) == c, 'aria-label': t, title: t, css: `background:${hex(c)}` }))))
           : h('p', { class: 'lead' }, 'Bấm vào một món trong gara để chọn, rồi kéo, xoay hoặc xóa. Kéo chỗ trống để xoay góc nhìn.'),
         h('div', { class: 'row' }, btn('Hoàn tác (Z)', back, { disabled: !undo.length, id: 'd-undo' }), btn('Xóa hết', () => { S.sel = -1; save([]); this.toast('Đã dọn trống. Bấm Hoàn tác nếu muốn lấy lại.') }, { disabled: !n, id: 'd-het' }), btn('Về như ban đầu', async () => { S.sel = -1; const was = JSON.stringify(decorOf(G.state)); if (await G.act({ type: 'decor', list: null })) { undo.push(was); S.layout(decorOf(G.state)); this.redraw() } }, { id: 'd-dau' })),
         h('h3', null, `Thêm đồ (${n}/${DECOR_MAX})`), h('div', { class: 'row tabs' }, groups.map((g, i) => btn(g, () => { tab = g; sfx.tap(); this.redraw() }, { 'aria-pressed': tab == g, id: 'nhom-' + i }))),
-        h('div', { class: 'goods' }, Object.entries(DECOR).filter(([, d]) => d.g == tab).map(([t, d]) => btn([h('img', { src: G.decorThumb(t), alt: '' }), d.n], () => add(t), { id: 'them-' + t }))),
-        h('p', { class: 'dim' }, 'Đồ trang trí miễn phí. Bục xe, bàn độ xe, bàn máy tính, khu nhận xe và cửa ra vào là chỗ dùng để chơi nên không xóa được.')]
+        h('div', { class: 'goods' }, Object.entries(DECOR).filter(([, d]) => d.g == tab).map(([t, d]) => btn([h('img', { src: G.decorThumb(t), alt: '' }), d.n, d.one && S.find(t) && h('small', null, 'Đang có')], () => add(t), { id: 'them-' + t }))),
+        h('p', { class: 'dim' }, 'Mọi món đều miễn phí và xóa được. Xóa bục xe, bàn độ xe hay bàn máy tính thì xe và tiền của bạn vẫn còn nguyên, mở việc đó từ nút Tạm dừng.')]
     }, { title: 'Sửa gara', cls: 'side', focus: 'edit', onClose: () => { if (typing) save(now(), false); S.sel = -1; S.mark1(); this.moved = null } })
     this.key = c => { if (c == 'KeyR') turn(); if (c == 'Delete' || c == 'Backspace') del(); if (c == 'KeyZ') back(); if (c == 'KeyB') this.close() }
   }
@@ -207,7 +208,8 @@ export class UI {
   menu() {
     let wipe = false; const G = this.G
     this.open(() => [
-      btn('Chơi tiếp', () => this.close(), { class: 'main big' }), G.where == 'race' && btn('Bỏ cuộc, về khu phố', () => G.quitRace(), { class: 'plain big' }),
+      btn('Chơi tiếp', () => this.close(), { class: 'main big' }),
+      G.where == 'garage' && G.state.origin && [h('h3', null, 'Mở nhanh'), h('div', { class: 'row' }, btn('Độ xe và kho đồ', () => this.tune(), { class: 'plain', id: 'm-do' }), btn('Mua xe mới', () => this.store(), { class: 'plain', id: 'm-moi' }), btn('Xe cũ đang bán', () => this.sale(1), { class: 'plain', id: 'm-cu' }), G.state.bikes.length > 1 && btn('Xe của bạn', () => this.mine(0), { class: 'plain', id: 'm-xe' }), (G.state.dock ?? []).map(id => btn(`Nhận ${BIKES[id].name}`, () => { this.close(); G.takeBike(id) }, { class: 'main', id: 'm-nhan' })))], G.where == 'race' && btn('Bỏ cuộc, về khu phố', () => G.quitRace(), { class: 'plain big' }),
       h('div', { class: 'row' }, btn(snd.on ? 'Âm thanh: bật' : 'Âm thanh: tắt', () => { mute(!snd.on); this.redraw() }, { class: 'plain' }), btn(G.pretty ? 'Hình ảnh: đẹp' : 'Hình ảnh: nhẹ máy', () => { G.setPretty(!G.pretty); this.redraw() }, { class: 'plain' })),
       h('h3', null, 'Phím'), h('dl', null, [['W A S D', 'Đi lại hoặc lái xe (phím mũi tên cũng được)'], ['E', 'Nói chuyện, lục đồ, mở bảng'], ['Shift', 'Giữ để chạy nhanh trong phố'], ['Space', 'Phanh gấp, kéo nam châm'], ['Kéo chuột', 'Nhìn quanh'], ['R', 'Về giữa đường khi đua'], ['Esc', 'Đóng bảng, tạm dừng']].map(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
       h('p', { class: 'dim' }, `Game tự lưu trên ${G.saved}.`), G.state.started && btn(wipe ? 'Bấm lần nữa để xoá hết và chơi lại từ đầu' : 'Chơi lại từ đầu', () => { if (!wipe) { wipe = true; this.redraw() } else G.restart() }, { class: 'danger' })], { title: 'Tạm dừng', cls: 'mid' })
