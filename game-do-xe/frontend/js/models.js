@@ -1,4 +1,4 @@
-// Nhân vật và xe, lấy từ trang mẫu 3D. Muốn thay hình sau này thì chỉ cần thay file này, giữ các hàm xuất ở cuối.
+// Khối dựng hình và xe. Nhân vật nằm ở hero.js. Muốn thay hình sau này thì chỉ cần thay file này, giữ các hàm xuất ở cuối.
 import xeMoi from './bikes.js'
 import chiTiet from './details.js'
 const T=THREE,PI=Math.PI,V=(x,y,z)=>new T.Vector3(x,y,z);
@@ -247,92 +247,6 @@ const BIKES=[
 const H=xeMoi({T,PI,M,mat,wheel,mirrors,blink});BIKES.push(H.fyrax,...H.list);
 const them=chiTiet({T,PI,M,mat,H});for(const B of BIKES)if(them[B.id]){const than=B.make;B.make=(k,P)=>{than(k,P);them[B.id](k,P)}}
 
-/* ---------- nhân vật: khung xương tay chân giải bằng IK ---------- */
-const capsule=(l,r1,r2)=>{const p=[];for(let i=0;i<=6;i++){const a=-PI/2+i/6*PI/2;p.push(new T.Vector2(Math.max(1e-4,r1*Math.cos(a)),r1*Math.sin(a)))}for(let i=0;i<=6;i++){const a=i/6*PI/2;p.push(new T.Vector2(Math.max(1e-4,r2*Math.cos(a)),l+r2*Math.sin(a)))}return new T.LatheGeometry(p,16)};
-const UP=V(0,1,0),L={ua:.235,fa:.225,th:.31,sh:.3};
-const sph=(r,ps,pl,ts,tl)=>new T.SphereGeometry(r,30,20,ps,pl,ts,tl);
-
-function makeHero(o){
-  const C={hair:mat(o.hairC,.14),skin:mat(o.skin),top:mat(o.top),shell:mat(o.shell??0xffd23f,.5)};
-  const root=new T.Group(),torso=new T.Group(),head=new T.Group();root.add(torso);torso.add(head);head.position.set(.01,.44,0);
-  const fit=o.outfit,lower=fit=='tho'?M.blue:fit=='khoac'?M.black:fit=='giap'?C.top:M.jeans,sleeve=fit=='khoac'||fit=='giap'?C.top:C.skin;
-  let k=new Kit();                                                  // thân
-  const prof=[[.001,-.06],[.1,-.055],[.145,0],[.14,.08],[.135,.16],[.155,.26],[.15,.33],[.1,.385],[.055,.41],[.001,.415]].map(p=>new T.Vector2(...p));
-  k.add(new T.LatheGeometry(new T.SplineCurve(prof).getPoints(30).map(p=>(p.x=Math.max(p.x,1e-4),p)),26),C.top,[0,0,0],[0,0,0],[.8,1,1.06]);
-  k.add(capsule(.05,.125,.135),lower,[0,-.045,0],[0,0,0],[.9,.8,1.12]);
-  k.rod([0,.38,0],[.01,.47,0],.055,C.skin);
-  if(fit=='thun'){k.add(new T.TorusGeometry(.066,.014,8,22),M.white,[.002,.395,0],[PI/2,0,0]);k.add(new T.TorusGeometry(.125,.014,8,26),M.brown,[0,.02,0],[PI/2,0,0],[.97,1.13,1]);
-    k.ball([.117,.25,0],.05,M.white,[.22,1,1.25])}
-  if(fit=='tho'){k.panel([[.13,.02],[.145,.02],[.143,.25],[.125,.25]],.17,M.blue,{smooth:0,bevel:.006});k.box([.146,.17,0],[.012,.07,.1],M.white);k.both(s=>{k.tube([[.128,.24,s*.07],[.1,.36,s*.085],[0,.405,s*.085],[-.1,.35,s*.06],[-.125,.2,s*.03],[-.12,.05,s*.02]],.017,M.blue);k.ball([.143,.235,s*.07],.016,M.gold)})}
-  if(fit=='khoac'){k.add(new T.TorusGeometry(.078,.027,10,22),C.top,[-.002,.4,0],[PI/2,0,0]);k.panel([[.12,.0],[.136,.0],[.14,.25],[.1,.39],[.08,.39],[.12,.25]],.055,M.white,{smooth:0,bevel:.006});k.add(new T.TorusGeometry(.126,.022,8,26),M.black,[0,.005,0],[PI/2,0,0],[.95,1.12,1]);
-    k.both(s=>k.box([.118,.08,s*.085],[.02,.012,.06],M.metal,[0,s*.4,s*.3]))}
-  if(fit=='giap'){k.add(new T.TorusGeometry(.07,.022,10,22),M.black,[0,.4,0],[PI/2,0,0]);k.both(s=>{k.panel([[.11,.06],[.13,.06],[.135,.28],[.11,.33],[.1,.28]],.03,M.white,{smooth:0,z:s*.07,bevel:.006});k.ball([.0,.345,s*.165],.075,M.black,[1,.62,.9])});k.ball([-.1,.27,0],.1,M.black,[.6,1.3,.9]);k.add(new T.TorusGeometry(.126,.018,8,26),M.black,[0,.02,0],[PI/2,0,0],[.95,1.12,1])}
-  torso.add(k.build());
-
-  k=new Kit();                                                      // đầu, mặt
-  const y=.225;
-  k.ball([0,y,0],.215,C.skin,[.95,1,.97]).ball([.03,y-.085,0],.155,C.skin,[1,.85,1.02]);
-  if(o.helmet=='khong'||o.helmet=='nua')k.both(s=>k.ball([-.01,y-.02,s*.208],.045,C.skin,[.7,1,.55]));
-  k.both(s=>{k.ball([.184,y-.005,s*.082],.04,M.ink,[.42,1.28,.86]);k.ball([.2,y+.016,s*.082-.012],.0135,M.eye,[.5,1,1]);k.ball([.197,y-.022,s*.082+.012],.007,M.eye,[.6,1,1]);
-    k.rod([.193,y+.073,s*.05],[.172,y+.078,s*.117],.0095,C.hair,.006)});
-  k.ball([.207,y-.055,0],.02,C.skin,[.9,.8,1]);
-  k.tube([[.18,y-.103,-.045],[.187,y-.12,0],[.18,y-.1,.05]],.0042,M.mouth,10);
-  const cap=(r,e,t)=>k.add(sph(r,0,2*PI,0,e),C.hair,[-.008,y+.008,0],[0,0,t],[.97,1,.98]),hel=o.helmet!='khong',bare=!hel;
-  const lock=(p,r,s,rot)=>k.ball(p,r,C.hair,s,rot);
-  if(o.hair=='ngan'){if(bare){cap(.232,1.62,.5);for(const[z,a]of[[-.13,.3],[-.07,.12],[0,-.08],[.07,-.25],[.13,-.4]])lock([.165-Math.abs(z)*.35,y+.155,z],.062,[.75,.95,.95],[a,0,-.35]);lock([.06,y+.215,.02],.1,[1.15,.5,1.1])}else cap(.226,1.75,.75)}
-  if(o.hair=='vuot'){if(bare){cap(.228,1.45,.62);lock([.07,y+.215,0],.13,[1.25,.55,.98],[0,0,.18]);lock([.165,y+.2,.02],.07,[.95,.85,1.5],[0,0,.5]);lock([-.06,y+.2,0],.13,[1.1,.5,1])}else cap(.224,1.7,.8)}
-  if(o.hair=='duoi'||o.hair=='bob'){if(bare){cap(.234,1.62,.45);lock([.135,y+.15,-.085],.085,[.75,.8,1.15],[.55,0,-.35]);lock([.14,y+.16,.06],.09,[.72,.75,1.3],[-.4,0,-.35])}else cap(.226,1.8,.7)}
-  if(o.hair=='duoi'){k.both(s=>lock([.07,y-.03,s*.198],.045,[.55,2,.45],[s*.08,0,0]));const b=hel?-.13:.2;k.add(new T.TorusGeometry(.04,.018,8,16),C.top,[-.235+(hel?.04:0),y+b,0],[0,PI/2-.3,0]);
-    lock([-.285+(hel?.05:0),y+b-.08,0],.085,[.8,1.35,.9],[0,0,-.25]);lock([-.285+(hel?.05:0),y+b-.2,0],.062,[.75,1.7,.85],[0,0,.15])}
-  if(o.hair=='bob'){k.add(sph(.236,-1.75,3.5,1.3,1.05),C.hair,[-.012,y+.005,0],[0,0,0],[1,1.1,1.02]);k.both(s=>lock([.035,y-.11,s*.2],.082,[.95,1.75,.62],[s*.06,0,0]));lock([-.13,y-.15,0],.14,[.72,.6,1.28])}
-  const H=C.shell;
-  if(o.helmet=='nua'){k.add(sph(.262,0,2*PI,0,1.5),H,[-.008,y+.03,0],[0,0,.16]);k.add(new T.TorusGeometry(.261,.012,8,36),M.black,[-.014,y+.048,0],[PI/2,.16,0]);k.panel([[.235,y+.1],[.33,y+.075],[.335,y+.085],[.24,y+.125]],.24,M.black,{smooth:0,bevel:.008});
-    k.both(s=>k.tube([[.0,y+.04,s*.252],[.03,y-.09,s*.2],[.09,y-.205,s*.07],[.1,y-.215,0]],.009,M.black,12));k.panel([[.1,y+.25],[.0,y+.285],[-.14,y+.25],[-.14,y+.2],[.08,y+.22]],.07,M.white,{bevel:.01})}
-  if(o.helmet=='baphan'||o.helmet=='kin'){const R=.272,c=[-.006,y+.012,0];
-    k.add(sph(R,0,2*PI,0,1.17),H,c).add(sph(R,-2.02,4.04,1.15,1.15),H,c);
-    k.add(new T.TorusGeometry(R*Math.sin(2.3),.016,8,40,4.04),M.black,[c[0],y+.012+R*Math.cos(2.3),0],[PI/2,0,PI-2.02]);
-    k.both(s=>k.disc([.03,y+.035,s*.268],.032,.02,M.black));
-    if(o.helmet=='kin'){k.add(sph(R+.006,1.98,2*PI-3.96,1.93,.44),H,c);k.add(sph(R-.004,1.98,2*PI-3.96,1.1,.86),M.visor,c);k.panel([[.28,y-.11],[.3,y-.13],[.25,y-.2],[.23,y-.17]],.1,M.black,{smooth:0,bevel:.01});k.panel([[.1,y+.265],[-.05,y+.295],[-.24,y+.22],[-.25,y+.14],[-.1,y+.245]],.06,M.white,{smooth:0,bevel:.012})}
-    else{k.add(sph(R+.008,1.99,2*PI-3.98,.72,.5),M.visor,c);k.add(new T.TorusGeometry(.264,.01,8,40),M.white,[c[0],y+.1,0],[PI/2,0,0])}}
-  head.add(k.build());
-
-  const seg=(l,a,b,m,ex)=>{const q=new Kit();q.add(capsule(l,a,b),m);ex&&ex(q);const g=q.build();root.add(g);return g};
-  const limbs=[];
-  for(const s of[1,-1]){
-    const short=fit=='thun'||fit=='tho';
-    limbs.push({s,
-      ua:seg(L.ua,.062,.05,short?C.skin:C.top,q=>short&&q.add(capsule(.1,.072,.07),C.top)),
-      fa:seg(L.fa,.05,.041,sleeve,q=>{if(fit=='giap')q.ball([0,.01,0],.056,M.black)}),
-      hand:seg(.035,.046,.05,fit=='giap'?M.black:C.skin,q=>q.ball([.035,.03,-.012*s],.021,fit=='giap'?M.black:C.skin,[1,1.5,1])),
-      th:seg(L.th,.088,.07,lower),
-      sh:seg(L.sh,.07,.06,lower,q=>{q.add(new T.TorusGeometry(.06,.012,8,20),lower,[0,L.sh-.02,0],[PI/2,0,0]);if(fit=='giap')q.ball([.03,.0,0],.065,M.black,[.9,1.2,.95])}),
-      foot:seg(.001,.001,.001,M.sole,q=>{const b=fit=='giap'||fit=='khoac'?M.black:fit=='tho'?M.brown:C.top;q.ball([.045,-.005,0],.07,b,[1.45,.72,.88]).ball([-.02,.01,0],.06,b,[1,.95,.9]);q.add(new T.CylinderGeometry(.064,.064,.026,26),M.sole,[.035,-.049,0],[0,0,0],[1.72,1,1])})});
-  }
-  root.userData={torso,head,limbs};return root;
-}
-const X=V(),Y=V(),K=V(),Ed=V();
-function place(g,a,b){g.position.copy(a);g.quaternion.setFromUnitVectors(UP,X.copy(b).sub(a).normalize())}
-function ik(a,t,pole,l1,l2,m1,m2){
-  const d=Y.copy(t).sub(a),len=Math.min(d.length(),(l1+l2)*.998);d.normalize();
-  const m=(l1*l1-l2*l2+len*len)/(2*len),h=Math.sqrt(Math.max(0,l1*l1-m*m)),p=pole.clone().addScaledVector(d,-pole.dot(d)).normalize();
-  K.copy(a).addScaledVector(d,m).addScaledVector(p,h);Ed.copy(a).addScaledVector(d,len);place(m1,a,K);place(m2,K,Ed);return Ed;
-}
-// r: dáng ngồi của xe (null là đứng). m: {walk: 0..1, phase, act: 'luc'|'cau'|'vay'|'', turn}
-function pose(h,r,t,m={}){
-  const{torso,head,limbs}=h.userData,br=Math.sin(t*2)*.006,w=r?0:m.walk||0,ph=m.phase||0,act=r?'':m.act||'';
-  const low=act=='luc'?.2:0,hip=r?V(r.hip[0],r.hip[1]+br*.4,0):V(-low*.5,.69-low+br*.5+Math.abs(Math.cos(ph))*.035*w-.02*w,0),lean=r?r.lean:act=='luc'?.75:.1*w;
-  torso.position.copy(hip);torso.rotation.set(0,Math.sin(ph)*.12*w,-lean);head.rotation.set(Math.sin(t*.7)*.04*(1-w),Math.sin(t*.5)*.16*(r?.15:1-w)+(m.turn||0),lean*.85+Math.sin(t*1.1)*.02);
-  for(const l of limbs){const s=l.s,sw=Math.sin(ph+(s>0?0:PI));
-    const sh=V(0,.335+br,s*.16).applyAxisAngle(V(0,0,1),-lean).add(hip),hp=V(.0,-.03,s*.078).add(hip);
-    const wave=act=='vay'&&s>0;
-    const gt=r?V(r.grip[0]-.03,r.grip[1]+.03,s*r.grip[2]):wave?V(.12,1.32,.36+Math.sin(t*9)*.05):act=='luc'?V(.42+Math.sin(t*14+s)*.07,.42+Math.cos(t*11+s*2)*.07,s*.13):act=='cau'?V(.34,.86+br*2+(m.pull||0)*.14,s*.05+.04):V(.06-sw*.24*w,.68+br+.06*w,s*.27);
-    let e=ik(sh,gt,r?V(-.5,-.6,s*.7):wave?V(-.2,-1,.9):act=='cau'?V(-.3,-1,s*.8):V(-1,-.1,s*.5),L.ua,L.fa,l.ua,l.fa).clone();
-    l.hand.position.copy(e);l.hand.quaternion.copy(l.fa.quaternion);if(r)l.hand.quaternion.setFromUnitVectors(UP,V(.8,-.45,0).normalize());
-    const ft=r?(m.foot&&s<0?V(r.peg[0]+.02,.065,-.3):V(r.peg[0]-.03,r.peg[1]+.07,s*r.peg[2])):V(sw*.27*w,.065+Math.max(0,Math.cos(ph+(s>0?0:PI)))*.13*w,s*.1);
-    e=ik(hp,ft,V(1,r?.25:0,s*(r?.3:.12)),L.th,L.sh,l.th,l.sh);l.foot.position.copy(e);l.foot.rotation.set(0,-s*(r?.1:.28)*(1-w),0);
-  }
-}
-
 // Dựng khối một lần cho mỗi mẫu xe, các chiếc sau dùng lại khối và chỉ đổi màu sơn.
 const shapes=new Map();
 function makeBike(id,paint){
@@ -343,4 +257,4 @@ function makeBike(id,paint){
   tilt.add(copy(S.body));const wheels=S.wheels.map(w=>{const g=copy(w.g);g.position.set(w.x,w.r,0);tilt.add(g);return{g,r:w.r}});
   root.userData={tilt,wheels,ride:B.ride,P,id,eng:B.eng,sus:B.sus};return root;
 }
-export{T,PI,V,mat,M,Kit,BIKES as MODELS,makeBike,makeHero,pose,free};
+export{T,PI,V,mat,M,Kit,BIKES as MODELS,makeBike,free};

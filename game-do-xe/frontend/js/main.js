@@ -12,7 +12,7 @@ const re = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-perform
 $('stage').prepend(re.domElement); re.domElement.setAttribute('aria-label', 'Cảnh game 3D')
 const cam = new T.PerspectiveCamera(50, 1, .1, 320), KIND = { garage: Garage, town: Town, yard: Yard, race: Race }, made = {}
 const keys = new Set(), input = { x: 0, y: 0, brake: 0, e: false, space: false, drag: false, dx: 0, dy: 0 }
-const DEFAULT = { hair: 'ngan', hairC: 0x2a1b17, skin: 0xf0bd8f, outfit: 'khoac', top: 0x2b7a9b, helmet: 'kin' }
+const DEFAULT = { hair: 'nhon', hairC: 0x181d2e, skin: 0xf9cdb0, outfit: 'mu', top: 0x23252c, helmet: 'kin', dang: 'nam' }
 
 const G = self.GARA = {
   re,   state: null, input, focus: null, where: '', scene: null, pick: 0, left: null, holding: 0, saved: '', pretty: true, fish: null, fishTick: null,
@@ -52,6 +52,11 @@ const G = self.GARA = {
       await G.ui.ask('Cô Lan', 'Chú để lại ba chiếc. Cũ thiệt, mà máy còn nổ. Con chọn một chiếc đi, hai chiếc kia cô giữ giùm.')
       G.pick = 0; G.ui.choose(i => { G.pick = i; sfx.tap() }, async id => { if (!await G.act({ type: 'chooseBike', id })) return; G.ui.close(); G.scene.refresh(); sfx.win(); G.ui.toast(`${BIKES[id].name} là xe gốc của bạn`, 'good'); G.focus = 'intro'; await G.ui.ask('Cô Lan', 'Xe này mà lên đồ thì khỏi chê. Ra phố kiếm bác Tư đi, bác đang tìm người đua đó. Tới chữ RA PHỐ rồi bấm E nghen.'); G.focus = null; G.hud() })
     })
+  },
+  // đổi dáng nhân vật giữa chừng, chỉ trong gara
+  redress() {
+    const look = { ...G.state.look }, w = G.scene.w, old = { x: w.x, z: w.z, h: w.h }, put = o => { G.state.look = look; G.scene.enter(); Object.assign(G.scene.w, o) }; G.ui.close(); put({ x: .2, z: 2.2, h: Math.PI / 2 - .1 })
+    G.ui.creator(look, () => put({ x: .2, z: 2.2, h: Math.PI / 2 - .1 }), async () => { await G.act({ type: 'setLook', look }); put(old); G.focus = null; G.hud() }, true)
   },
   restart() { G.ui.close(); G.back.act({ type: 'newGame', name: 'Bạn', look: DEFAULT }).then(r => { G.state = { ...r.state, started: false }; for (const k in made) delete made[k]; G.intro() }) },
   swapBike(id) { G.act({ type: 'setBike', id }).then(r => { if (r) { rev(id); G.scene.refresh(); G.ui.toast(`Đang dùng ${BIKES[id].name}`) } }) },
@@ -139,7 +144,8 @@ const v3 = new T.Vector3(); function pointer(me) {                     // mũi t
 
 async function boot() {
   await Promise.race([document.fonts?.load('800 40px "Baloo 2"', 'GARA ĐỒ ĐUA PHỐ ĐÊM') ?? 0, pause(2500)]).catch(() => { }); G.back = await connect(); G.state = G.back.state; G.saved = G.back.where
+  const cu = G.state.started && G.state.origin && !G.state.look?.v; if (cu) await G.act({ type: 'setLook', look: { ...DEFAULT, helmet: G.state.look?.helmet } }) // bản lưu từ trước khi đổi nhân vật
   if (!G.state.started || !G.state.origin) await G.intro(); else if (G.state.trip) { G.left = G.state.trip.left; await G.go('yard') } else { if (!G.state.sale || !G.state.show) await G.act({ type: 'setLook', look: G.state.look }); await G.go('garage') }
-  $('boot').remove(); re.setAnimationLoop(frame)
+  $('boot').remove(); re.setAnimationLoop(frame); if (cu) G.ui.toast('Nhân vật đã đổi sang kiểu mới. Muốn chỉnh thì bấm Tạm dừng, Đổi nhân vật.')
 }
 boot().catch(e => { console.error(e); $('bootText').textContent = 'Máy này chưa mở được game. Hãy thử trình duyệt Chrome hoặc Edge bản mới.' })

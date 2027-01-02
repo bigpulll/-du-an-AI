@@ -12,7 +12,7 @@ Bấm đúp `choi-game.bat`. Trình duyệt tự mở `http://127.0.0.1:8790`. K
 | --- | --- | --- |
 | Back-end | `backend/rules.js` | Toàn bộ luật: tiền, kho, lắp ráp, mua bán, nhiệm vụ, chuyến tìm đồ, câu, thưởng giải |
 | | `backend/server.js` | Máy chủ và SQLite, chỉ nghe ở máy này |
-| Front-end | `frontend/js/scenes.js`, `world.js`, `models.js`, `bikes.js`, `details.js` | Gara, khu phố, bãi phế liệu, đường đua, nhân vật, xe |
+| Front-end | `frontend/js/scenes.js`, `world.js`, `models.js`, `bikes.js`, `details.js`, `hero.js` | Gara, khu phố, bãi phế liệu, đường đua, nhân vật, xe |
 | | `frontend/js/physics.js`, `maps.js`, `crowd.js` | Cách xe chạy, đối thủ máy, bản đồ, người dân đi lại |
 | | `frontend/js/decor.js` | Hình của từng món trang trí trong chế độ Sửa gara. Danh mục và cách bày lúc đầu nằm ở `DECOR`, `DECOR_START` trong `backend/rules.js` |
 | | `frontend/js/ui.js`, `main.js`, `sound.js` | Bảng, lời thoại, phím bấm, âm thanh |
@@ -20,7 +20,7 @@ Bấm đúp `choi-game.bat`. Trình duyệt tự mở `http://127.0.0.1:8790`. K
 
 Giao diện không tự sửa tiền hay kho, chỉ gửi lệnh. Thứ hạng đua do giao diện báo lên, nên trước khi làm bản online phải cho máy chủ tự tính.
 
-Muốn đổi hình nhân vật hoặc xe thì thay `models.js`, các xe làm thêm nằm ở `bikes.js`, chi tiết nhỏ của từng xe (ốc, tem, sên, cần đạp, dây ga) nằm ở `details.js`. Thêm xe mới thì khai báo ở ba chỗ: hình trong `bikes.js`, giá và chỉ số trong `BIKES` của `rules.js`, tiếng máy trong `VOICE` của `sound.js`. `npm test` báo nếu thiếu chỗ nào hoặc xe có mảnh rời. Muốn đổi giá, tỷ lệ, điểm thì sửa đầu file `rules.js`.
+Nhân vật nằm ở `hero.js`: thân, mặt, tóc, quần áo và dáng đi. Muốn đổi hình xe thì sửa `models.js`, các xe làm thêm nằm ở `bikes.js`, chi tiết nhỏ của từng xe (ốc, tem, sên, cần đạp, dây ga) nằm ở `details.js`. Thêm xe mới thì khai báo ở ba chỗ: hình trong `bikes.js`, giá và chỉ số trong `BIKES` của `rules.js`, tiếng máy trong `VOICE` của `sound.js`. `npm test` báo nếu thiếu chỗ nào hoặc xe có mảnh rời. Muốn đổi giá, tỷ lệ, điểm thì sửa đầu file `rules.js`.
 
 ## Kiểm tra
 

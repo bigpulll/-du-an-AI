@@ -189,9 +189,9 @@ const restock = s => { s.shop = Array.from({ length: 4 }, () => { const [t, z] =
 const newOrder = s => { const type = pick(s, ['brake', 'tire', 'susp', 'clutch', 'engine']); s.tin = { st: 'new', want: { type, lvl: rnd(s) < .7 ? 1 : 2, ...(PARTS[type].sized ? { size: 0 } : {}) } } }
 
 export const emptyState = () => ({ v: 1, started: false })
-const LOOK = { hair: ['ngan', 'vuot', 'duoi', 'bob'], outfit: ['thun', 'tho', 'khoac', 'giap'], helmet: ['nua', 'baphan', 'kin'] }
+const LOOK = { hair: ['nhon', 'ngan', 'vuot', 'duoi', 'bob'], outfit: ['mu', 'thun', 'tho', 'khoac', 'giap'], helmet: ['nua', 'baphan', 'kin'], dang: ['nam', 'nu'] }
 const cleanLook = l => {
-  const o = {}
+  const o = { v: 2 } // 2 là nhân vật kiểu anime, bản lưu cũ chưa có số này
   for (const k in LOOK) o[k] = LOOK[k].includes(l?.[k]) ? l[k] : LOOK[k][0]
   for (const k of ['hairC', 'skin', 'top']) o[k] = Number.isInteger(l?.[k]) && l[k] >= 0 && l[k] <= 0xffffff ? l[k] : 0x2b7a9b
   return o

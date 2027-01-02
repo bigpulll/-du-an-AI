@@ -1,5 +1,6 @@
 // Bốn nơi chơi: gara, khu phố, Bãi Phế Liệu, đường đua Phố Đêm.
-import { T, PI, V, M, Kit, makeBike, makeHero, pose } from './models.js'
+import { T, PI, V, M, Kit, makeBike } from './models.js'
+import { makeHero, pose } from './hero.js'
 import { col, glow, rng, paint, sign, put, tree, pole, wires, house, crate, tires, wreck, blob, gradient, lights, ground, noise, pool, beacon, dressBike, spin } from './world.js'
 import { TOWN, HOUSES, YARD, PHO_DEM, collide } from './maps.js'
 import { drive, newBike, tune, Track, Rival, walls, even, RIVAL_SKILL, HALF } from './physics.js'
@@ -10,10 +11,10 @@ import { makeDecor, footprint, blocks, place, LAN_LOOK } from './decor.js'
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, x, z) => Math.hypot(a.x - x, a.z - z)
 export const CAST = {
-  tu: { name: 'Bác Tư', look: { hair: 'vuot', hairC: 0xe4e4e4, skin: 0xd49a68, outfit: 'tho', top: 0xf2efe6, helmet: 'khong' } },
+  tu: { name: 'Bác Tư', look: { hair: 'vuot', hairC: 0xe4e4e4, skin: 0xd49a68, outfit: 'tho', top: 0xf2efe6, helmet: 'khong', old: 1, mood: 'vui', iris: 0x5b4636 } },
   lan: { name: 'Cô Lan', look: LAN_LOOK },
-  tin: { name: 'Tín', look: { hair: 'ngan', hairC: 0x6b3a1e, skin: 0xf0bd8f, outfit: 'khoac', top: 0xf4b52a, helmet: 'khong' } },
-  ha: { name: 'Hạ', look: { hair: 'duoi', hairC: 0xc9432f, skin: 0xf0bd8f, outfit: 'giap', top: 0x3a3d48, helmet: 'khong' } },
+  tin: { name: 'Tín', look: { hair: 'ngan', hairC: 0x6b3a1e, skin: 0xf0bd8f, outfit: 'khoac', top: 0xf4b52a, helmet: 'khong', mood: 'vui', iris: 0x6a4a2c } },
+  ha: { name: 'Hạ', look: { hair: 'duoi', hairC: 0xc9432f, skin: 0xf0bd8f, outfit: 'giap', top: 0x3a3d48, helmet: 'khong', iris: 0x3f8f6a } },
 }
 const npc = (sc, id, x, z, h) => { const g = makeHero(CAST[id].look); put(g, x, 0, z, -h); g.userData.base = h; sc.add(g); return g }
 
@@ -50,7 +51,7 @@ class Place {
   nearest(p) { let b = null, d = 1e9; for (const s of this.spots()) { const q = near(p, s.x, s.z); if (q < s.r && q < d) { d = q; b = s } } return b }
   target(x, z) { this.mark.visible = x != null; if (x != null) { this.mark.position.set(x, 0, z); this.mark.userData.tick(this.t) } this.aim = x == null ? null : { x, z } }
   exit() { engine(false); slide(0) }
-  closeup(cam, g, dt) { const h = g.userData.base, c = Math.cos(h), s = Math.sin(h), want = V(g.position.x + c * 2.3 - s * .75, 1.5, g.position.z + s * 2.3 + c * .75); cam.position.lerp(want, this.shot ? Math.min(1, dt * 6) : 1); this.shot = true; cam.lookAt(g.position.x - s * .15, 1.02, g.position.z + c * .15) }
+  closeup(cam, g, dt) { const h = g.userData.base, c = Math.cos(h), s = Math.sin(h), want = V(g.position.x + c * 2.3 - s * .75, 1.62, g.position.z + s * 2.3 + c * .75); cam.position.lerp(want, this.shot ? Math.min(1, dt * 6) : 1); this.shot = true; cam.lookAt(g.position.x - s * .15, 1.3, g.position.z + c * .15) }
 }
 
 // ---------- Gara ----------
@@ -199,7 +200,7 @@ export class Garage extends Place {
     }
     else if (f == 'mine') [want, look, c] = this.view(MINE, [5.1, 3.1, 5.8], [1.6, .6, .1])
     else if (f == 'pc') { [want, look] = this.view(['maytinh'], [.35, 1.55, 2.5], [.55, 1.12, -.15]) }
-    else if (f == 'look') { const q = w; want = V(q.x + Math.cos(q.h) * 3.1 + .2, 1.25, q.z + Math.sin(q.h) * 3.1); look = V(q.x + .55, .85, q.z); c = V(q.x, 0, q.z) }
+    else if (f == 'look') { const q = w; want = V(q.x + Math.cos(q.h) * 3.7 + .2, 1.3, q.z + Math.sin(q.h) * 3.7); look = V(q.x + .62, 1.04, q.z); c = V(q.x, 0, q.z) }
     else if (f == 'intro') { want = V(1.6, 1.65, 4.5); look = V(3, 1, 1.5) }
     else if (off) { const x = 13.4 + (w.x - 13.4) * .45; want = V(x, 4.6, 8.3); look = V(x, .9, w.z * .2 - 1.4); c = look.clone() }
     else { want = V(w.x * .5, 5, 10.4); look = V(w.x * .55, .7, w.z * .2 - .1); c = look.clone() }
@@ -216,8 +217,8 @@ export class Garage extends Place {
 
 // ---------- Khu phố ----------
 const PARK = [18.9, 0, -23]
-const LOOKS = { hair: ['ngan', 'duoi', 'vuot', 'bob'], hairC: [0x2a1b17, 0x6b3a1e, 0x2a1b17, 0xd9a441, 0x8d8d92], skin: [0xf0bd8f, 0xd49a68, 0xffdcc0, 0xa66c42, 0x6e4429], outfit: ['thun', 'khoac', 'tho'], top: [0xf4b52a, 0x2b7a9b, 0xe77aa0, 0xf2efe6, 0x3b9b7a, 0xe8402c, 0x7a5bb5] }
-const passer = i => Object.fromEntries([['helmet', 'khong'], ...Object.entries(LOOKS).map(([k, l]) => [k, l[i % l.length]])])
+const LOOKS = { hair: ['ngan', 'duoi', 'nhon', 'bob', 'vuot'], hairC: [0x2a1b17, 0x6b3a1e, 0x2a1b17, 0xd9a441, 0x8d8d92], skin: [0xf0bd8f, 0xd49a68, 0xffdcc0, 0xa66c42, 0x6e4429], outfit: ['thun', 'khoac', 'tho', 'mu'], top: [0xf4b52a, 0x2b7a9b, 0xe77aa0, 0xf2efe6, 0x3b9b7a, 0xe8402c, 0x7a5bb5] }
+const passer = i => Object.fromEntries([['helmet', 'khong'], ['gon', 1], ['mood', 'vui'], ['iris', [0x4a3526, 0x3f6f8c, 0x5b4636][i % 3]], ...Object.entries(LOOKS).map(([k, l]) => [k, l[i % l.length]])])
 export class Town extends Place {
   constructor(G) {
     super(G); const sc = this.sc; sc.background = gradient('#4aa7e8', '#a9dcf5', '#fdf0cf'); sc.fog = new T.Fog(0xcfeaf3, 60, 150); this.sun = lights(sc, { span: 26, a: .5, s: .68, dir: [13, 27, 3] })
@@ -351,7 +352,7 @@ export class Race extends Place {
   enter(from, id) {
     const s = this.G.state, b = currentBike(s), R = RACES[id], TK = this.track; for (const o of this.out ?? []) this.sc.remove(o); this.out = []; this.id = id; this.laps = R.laps
     const g = TK.at(-16, 2); this.b = newBike(g.x, g.z, g.h); this.loc = { s: TK.len - 16, lat: 2, h: g.h }; this.s = -16; this.best = -16; this.ride = new Mount(dressBike(b), s.look); this.tune = tune(stats(b)); this.out.push(this.ride.g)
-    this.rivals = raceRivals(s, id).map((p, i) => { const c = RIVALS[i], m = new Mount(makeBike((id == 'c150' || id == 'free' && BIKES[b.id].cc >= 125 ? BIKES[b.id].cc > 200 ? ['zarok', 'shinobyx', 'ronaro'] : ['tiachop', 'corvano', 'xavior'] : [])[i] ?? c.bike, c.c), c.look, c.c), r = new Rival(TK, even(p), -4 - i * 4, i % 2 ? 2 : -2, RIVAL_SKILL, i * 2.3); r.mount = m; r.name = c.name; this.out.push(m.g); return r })
+    this.rivals = raceRivals(s, id).map((p, i) => { const c = RIVALS[i], m = new Mount(makeBike((id == 'c150' || id == 'free' && BIKES[b.id].cc >= 125 ? BIKES[b.id].cc > 200 ? ['zarok', 'shinobyx', 'ronaro'] : ['tiachop', 'corvano', 'xavior'] : [])[i] ?? c.bike, c.c), { ...c.look, gon: 1 }, c.c), r = new Rival(TK, even(p), -4 - i * 4, i % 2 ? 2 : -2, RIVAL_SKILL, i * 2.3); r.mount = m; r.name = c.name; this.out.push(m.g); return r })
     this.sc.add(...this.out); this.time = -3.6; this.count = 4; this.done = false; this.wrong = 0; this.chase.cut = true; this.shake = 0; this.hud()
   }
   rank() { return 1 + this.rivals.filter(r => r.end ? !this.done : r.s > this.s).length }

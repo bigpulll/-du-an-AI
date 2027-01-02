@@ -1,9 +1,10 @@
 // Từng món trang trí trong gara. Mỗi món dựng quanh gốc toạ độ, mặt trước quay về +z. Danh mục và kích thước nằm ở rules.js.
-import { T, PI, V, M, Kit, makeHero, pose } from './models.js'
+import { T, PI, V, M, Kit } from './models.js'
+import { makeHero, pose } from './hero.js'
 import { col, glow, rng, paint, sign, put, crate, tires, blob } from './world.js'
 import { DECOR, BIKES } from '../backend/rules.js'
 
-export const LAN_LOOK = { hair: 'bob', hairC: 0x2a1b17, skin: 0xffdcc0, outfit: 'thun', top: 0xe77aa0, helmet: 'khong' }
+export const LAN_LOOK = { hair: 'bob', hairC: 0x2a1b17, skin: 0xffdcc0, outfit: 'thun', top: 0xe77aa0, helmet: 'khong', mood: 'vui', iris: 0x5b3f2a }
 const FONT = "'Baloo 2', sans-serif"
 const shade = (c, k) => { const q = new T.Color(c).multiplyScalar(k); return q.setRGB(Math.min(1, q.r), Math.min(1, q.g), Math.min(1, q.b)).getHex() }
 const pic = (w, h, W, H, draw, x = 0, y = 0, z = 0, lit = false) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new (lit ? T.MeshBasicMaterial : T.MeshLambertMaterial)({ map: paint(W, H, draw) })); m.position.set(x, y, z); return m }
