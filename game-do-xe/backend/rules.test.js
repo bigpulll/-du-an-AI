@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, view, emptyState, stats, score, fit, objective, raceBlock, BIKES, SLOTS, STARTERS, bagUsed, BAG, RODS, repairCost, sellPrice, tinPrice, RuleError } from './rules.js'
+import { apply, view, emptyState, stats, score, fit, objective, raceBlock, BIKES, SLOTS, STARTERS, bagUsed, BAG, OLD_REPAIR_MAX, brakeQuestDone, RODS, repairCost, sellPrice, tinPrice, RuleError } from './rules.js'
 
 const run = (s, ...list) => list.reduce((s, a) => apply(s, a).state, s)
 const start = (id = 'bopho', seed = 7) => run(emptyState(), { type: 'newGame', name: 'Thử', seed }, { type: 'chooseBike', id })
@@ -79,4 +79,10 @@ test('lệnh lạ, thiếu tiền, và trạng thái không đổi khi sai luậ
   const s = start(), before = JSON.stringify(s)
   for (const a of [null, {}, { type: 'constructor' }, { type: 'toString' }, { type: 'buyRod' }, { type: 'raceFinish', rank: 1 }, { type: 'chooseBike', id: 'socl' }, { type: 'sell', uid: -1 }, { type: 'pickRare', part: 'brake' }]) assert.throws(() => apply(s, a), RuleError)
   assert.equal(JSON.stringify(s), before); assert.equal(SLOTS.length, 5); assert.ok(BIKES.tiachop)
+})
+test('đồ cũ trên xe gốc chỉ sửa tới mức giới hạn và không thay cho phanh mới', () => {
+  let s = start(); for (const k of SLOTS) s = run(s, { type: 'repair', uid: s.bikes[0].slots[k].uid, full: true })
+  assert.ok(SLOTS.every(k => s.bikes[0].slots[k].cond == OLD_REPAIR_MAX)); assert.equal(s.xu, 200 - 64); assert.equal(score(s.bikes[0]), 154); assert.equal(brakeQuestDone(s), false)
+  assert.throws(() => run(s, { type: 'repair', uid: s.bikes[0].slots.brake.uid }), /Đồ cũ/)
+  const p = P({ type: 'brake', cond: 80 }); s.store.push(p); s = run(s, { type: 'repair', uid: p.uid, full: true }, { type: 'install', bike: 'bopho', uid: p.uid }); assert.equal(s.bikes[0].slots.brake.cond, 100); assert.equal(brakeQuestDone(s), true)
 })

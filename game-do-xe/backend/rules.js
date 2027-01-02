@@ -34,6 +34,8 @@ export const RODS = [null,
   { price: 900, junk: 35, good: 15, parts: ['brake', 'susp', 'clutch', 'engine'] },
 ]
 export const KIT_PRICE = 400, BAG = 6, TRIP_SECONDS = 300, SPOTS = 10, CANDIDATES = 16, SALE_AFTER = 3
+// Đồ cũ gắn sẵn trên xe gốc chỉ sửa được tới mức này (%). Đặt 100 là sửa được như mới.
+export const OLD_REPAIR_MAX = 60
 const JUNK = ['Vỏ lon bẹp', 'Chiếc giày rách', 'Cục sắt gỉ nát', 'Cái nồi thủng']
 const SMALL = ['Nắm đinh ốc', 'Sợi xích cũ', 'Lò xo']
 
@@ -43,7 +45,8 @@ export const partPrice = p => PARTS[p.type].price[p.lvl - 1]
 export const partName = p => `${PARTS[p.type].name}${PARTS[p.type].sized ? ' ' + SIZE[p.size] : ''} cấp ${p.lvl}${p.rare ? ' Hiếm' : ''}`
 export const sellPrice = p => Math.round(partPrice(p) * .5 * p.cond / 100)
 export const tinPrice = p => Math.round(partPrice(p) * .8 * p.cond / 100)
-export const repairCost = (p, to = 100) => Math.round(partPrice(p) * .04 * (to - p.cond) / 10)
+export const repairMax = p => p.old ? OLD_REPAIR_MAX : 100
+export const repairCost = (p, to = repairMax(p)) => Math.round(partPrice(p) * .04 * (to - p.cond) / 10)
 export const bagUsed = bag => bag.reduce((n, p) => n + PARTS[p.type].bag, 0)
 export function stats(bike) {
   const v = [...BIKES[bike.id].base]
@@ -73,7 +76,7 @@ export function preview(bike, p) {
   b.slots[p.type] = p
   return score(b)
 }
-export const brakeQuestDone = s => { const b = s.bikes.find(b => b.id == s.origin)?.slots.brake; return !!b && partPoints(b) > 4 }
+export const brakeQuestDone = s => { const b = s.bikes.find(b => b.id == s.origin)?.slots.brake; return !!b && !b.old && partPoints(b) > 4 }
 const sameWant = (w, p) => p.type == w.type && p.lvl == w.lvl && (w.size == null || p.size == w.size)
 export const tinMatches = (s, p) => !!s.tin.want && sameWant(s.tin.want, p) && p.cond >= 70
 export const forSale = s => s.trips < SALE_AFTER ? [] : Object.keys(BIKES).filter(id => !s.bikes.some(b => b.id == id)).sort((a, b) => (b == 'tiachop') - (a == 'tiachop'))
@@ -93,7 +96,7 @@ export function objective(s) {
   if (q == 'new') return { to: 'tu', text: 'Nói chuyện với bác Tư' }
   if (q == 'active') {
     if (brakeQuestDone(s)) return { to: 'tu', text: 'Báo cho bác Tư: phanh đã thay xong' }
-    if (s.store.some(p => p.type == 'brake' && partPoints(p) > 4)) return { to: 'garage', text: 'Về gara, tới bàn độ xe và lắp phanh mới' }
+    if (s.store.some(p => p.type == 'brake' && !p.old && partPoints(p) > 4)) return { to: 'garage', text: 'Về gara, tới bàn độ xe và lắp phanh mới' }
     return { to: 'yard', text: 'Vào Bãi Phế Liệu tìm bộ phanh tốt hơn' }
   }
   if (s.rare) return { to: 'garage', text: 'Về gara nhận linh kiện Hiếm' }
@@ -142,7 +145,7 @@ const ACTIONS = {
   },
   chooseBike(s, a) {
     need(!s.origin, 'Bạn đã chọn xe gốc rồi'); need(STARTERS.includes(a.id), 'Xe này không nằm trong ba xe được tặng')
-    const slots = {}; for (const k of SLOTS) slots[k] = part(s, k, 1, 40)
+    const slots = {}; for (const k of SLOTS) slots[k] = { ...part(s, k, 1, 40), old: 1 }
     s.bikes.push({ id: a.id, slots, kit: false }); s.origin = s.current = a.id
   },
   setLook(s, a) { s.look = cleanLook(a.look) },
@@ -171,7 +174,7 @@ const ACTIONS = {
   },
   remove(s, a) { const b = bikeOf(s, a.bike); need(SLOTS.includes(a.slot) && b.slots[a.slot], 'Chỗ này đang trống'); s.store.push(b.slots[a.slot]); b.slots[a.slot] = null },
   buyKit(s, a) { const b = bikeOf(s, a.bike); need(!b.kit, 'Xe này đã có bộ gá'); pay(s, KIT_PRICE); b.kit = true },
-  repair(s, a) { const p = anyPart(s, a.uid), to = a.full ? 100 : Math.min(100, p.cond + 10); need(p.cond < 100, 'Món này còn mới nguyên'); pay(s, repairCost(p, to)); p.cond = to },
+  repair(s, a) { const p = anyPart(s, a.uid), max = repairMax(p), to = a.full ? max : Math.min(max, p.cond + 10); need(p.cond < max, p.old ? `Đồ cũ chỉ sửa được tới ${max}%` : 'Món này còn mới nguyên'); pay(s, repairCost(p, to)); p.cond = to },
 
   sell(s, a, ev) { const n = sellPrice(take(s, a.uid)); s.xu += n; ev.push({ t: 'xu', n }) },
   buy(s, a) { const i = s.shop.findIndex(p => p.uid == a.uid); need(i >= 0, 'Món này đã bán'); pay(s, partPrice(s.shop[i])); s.store.push(s.shop.splice(i, 1)[0]) },
