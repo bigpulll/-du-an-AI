@@ -8,7 +8,7 @@ import { stats, currentBike, ready, forSale, shelf, decorOf, DECOR, DECOR_START,
 import { engine, slide, sfx } from './sound.js'
 import { Crowd } from './crowd.js'
 import { makeDecor, footprint, blocks, place, LAN_LOOK } from './decor.js'
-import { wall, roof, frame, concrete, fade, ROOM_H } from './xuong.js'
+import { wall, roof, frame, concrete, fade, loft, hang, ROOM_H } from './xuong.js'
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, x, z) => Math.hypot(a.x - x, a.z - z)
 export const CAST = {
@@ -65,7 +65,7 @@ export class Garage extends Place {
     super(G); const sc = this.sc; sc.background = new T.Color(0x1d2026); this.sun = lights(sc, { amb: 0xf4f6ff, dir: [5, 15, 11], span: 11, a: .56, s: .56 }); this.mark.scale.setScalar(.5)
     const floor = concrete(); floor.repeat.set(17 / 8, 14 / 8); ground(sc, 17, 14, new T.MeshLambertMaterial({ map: floor }), 0, 0, 1)
     const P = (w, h, x, y, z, ry, m) => { const q = put(new T.Mesh(new T.PlaneGeometry(w, h), m), x, y, z, ry); q.receiveShadow = true; sc.add(q); return q }, H = ROOM_H
-    sc.add(wall(17, H, 0, H / 2, -5.5, 0), wall(12.5, H, -8.5, H / 2, .75, PI / 2, 0xe4e6ea), frame()); this.roof = roof(); sc.add(this.roof)
+    sc.add(wall(17, H, 0, H / 2, -5.5, 0), wall(12.5, H, -8.5, H / 2, .75, PI / 2, 0xe4e6ea), frame()); this.roof = roof(); this.loft = loft(OFFICE.x0, OFFICE.x1, OFFICE.z0, OFFICE.z1); sc.add(this.roof, this.loft)
     // tường trước chỉ thấy khi xoay máy quay vào trong
     sc.add(wall(17, H, 0, H / 2, 7, PI)); P(6.4, 3.9, 0, 1.95, 6.98, PI, new T.MeshLambertMaterial({ map: paint(64, 256, (g, w, h) => { for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#b4bac3' : '#98a0ab'; g.fillRect(0, i * h / 20, w, h / 20 + 1) } }) })); sc.add(put(sign('RA PHỐ', 3, .8, { bg: '#163f8c' }), 0, 4.5, 6.9, PI))
     const k = new Kit(); this.office(k, P, sc)
@@ -160,7 +160,7 @@ export class Garage extends Place {
   }
   // Bày đồ theo danh sách rồi tính lại chỗ chắn đường.
   layout(list) {
-    this.list = list.map(o => ({ ...o })); this.decor.clear(); this.list.forEach((o, i) => { const g = makeDecor(o); g.userData.i = i; this.decor.add(g) }); if (this.sel >= this.list.length) this.sel = -1; this.mark1()
+    this.list = list.map(o => ({ ...o })); this.decor.clear(); this.list.forEach((o, i) => { const g = makeDecor(o); if (DECOR[o.t].up) hang(g, o, g.position.y); g.userData.i = i; this.decor.add(g) }); if (this.sel >= this.list.length) this.sel = -1; this.mark1()
     const key = JSON.stringify(this.list.filter(o => DECOR[o.t].one)); if (key != this.key) { this.key = key; this.stock() }
     this.map.solid.length = this.fixed; this.ghost = false
     for (const o of this.list) this.map.solid.push(...blocks(o))
@@ -189,7 +189,7 @@ export class Garage extends Place {
     this.t += dt; const G = this.G, s = G.state, w = this.w, f = G.focus, O = this.orb; if (O.f != f) { if (!O.f) { O.a0 = O.a; O.p0 = O.p } O.f = f; O.a = f ? 0 : O.a0; O.p = f ? 0 : O.p0 }
     if (input.drag) { O.a -= input.dx * .006; O.p += input.dy * .005 }
     w.update(dt, f || G.ui.busy ? { x: 0, y: 0 } : input, -PI / 2 - O.a, this.map, this.t)
-    const off = f == 'edit' ? !!this.room : inOffice(w); this.box.visible = f == 'edit' && this.sel >= 0; for (const g of this.decor.children) { const o = this.list[g.userData.i], x = o.x; g.visible = !(DECOR[o.t].wall && o.r == 4 && cam.position.z > o.z) && (x < 8.2 || x > 8.8 || (x > 8.5) == off) && (f == 'edit' || this.list[g.userData.i].t != 'colan') } for (const g of this.bikes.children) if (g.userData.tune) g.visible = f == 'tune'; this.split[0].visible = !off; this.split[1].visible = off; if (this.soon) this.soon.visible = !off; this.roof.visible = !off && f != 'edit' && cam.position.y < 6; for (const g of this.decor.children) { const o = this.list[g.userData.i]; if (DECOR[o.t].over) fade(g, f == 'edit' && this.sel != g.userData.i) } this.sun(off ? 13 : 0, 0)
+    const off = f == 'edit' ? !!this.room : inOffice(w); this.box.visible = f == 'edit' && this.sel >= 0; for (const g of this.decor.children) { const o = this.list[g.userData.i], x = o.x; g.visible = !(DECOR[o.t].wall && o.r == 4 && cam.position.z > o.z) && (x < 8.2 || x > 8.8 || (x > 8.5) == off) && (f == 'edit' || this.list[g.userData.i].t != 'colan') } for (const g of this.bikes.children) if (g.userData.tune) g.visible = f == 'tune'; this.split[0].visible = !off; this.split[1].visible = off; if (this.soon) this.soon.visible = !off; const high = f != 'edit' && cam.position.y >= 6; this.roof.visible = !off && !high; this.loft.visible = !high; fade(this.roof, f == 'edit', .3); fade(this.loft, f == 'edit', .3); for (const g of this.decor.children) { const o = this.list[g.userData.i]; if (high && DECOR[o.t].up) g.visible = false; if (DECOR[o.t].over) fade(g, f == 'edit' && this.sel != g.userData.i) } this.sun(off ? 13 : 0, 0)
     const greet = f == 'intro' || !s.origin; if (greet) { this.lan.visible = true; put(this.lan, 3.1, 0, 1.5, -PI * .75); this.lan.scale.setScalar(1); this.walk = null; pose(this.lan, null, this.t, { act: f == 'intro' ? 'vay' : '' }) } else this.stroll(dt, w, f); let want, look, c = null
     if (f == 'choose') { const g = this.dusty[G.pick].position; want = V(g.x * .9 + .5, g.y + 1.25, g.z + 4.6); look = V(g.x + .55, g.y + .5, g.z); c = g }
     else if (f == 'tune') [want, look, c] = this.view(['banxe'], [1.5, 1.6, 4.3], [.95, .85, 0])
@@ -249,7 +249,8 @@ export class Town extends Place {
     // cổng Phố Đêm
     for (const s of [-1, 1]) { k.box([22 + s * 4.9, 2.6, -28], [.7, 5.2, .7], col(0x3b2a78)); for (let i = 0; i < 5; i++) k.box([22 + s * 4.9, .6 + i, -27.6], [.74, .18, .1], glow(i % 2 ? 0xff5fc4 : 0x39c6ff)) } k.box([22, 1.3, -33], [14, 2.6, .3], col(0x3b2a78)); for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) k.box([18.5 + i, .02, -27.5 + j], [1, .02, 1], (i + j) % 2 ? M.black : w)
     sc.add(put(sign('PHỐ ĐÊM', 9, 1.7, { bg: '#1b1440', ink: '#ff8fd8', lit: true }), 22, 5.4, -27.7)); for (const z of [-20, -24]) for (const x of [16.6, 27.4]) tree(k, x, z, 1)
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 13; j++) { const f = j / 12, x = [-36, -2, 40][i]; k.box([x, 6.4 - Math.sin(f * PI) * .9, -6.5 + f * 15], [.03, .34, .42], col([0xe8402c, 0xffd23f, 0x2b7a9b][j % 3])) }
+    for (const x of [-36, -2, 40]) k.tube(Array.from({ length: 11 }, (_, i) => [x, 6.62 - Math.sin(i / 10 * PI) * .95, -10.05 + i * 2.01]), .022, M.black) // dây cờ bắt vào mặt nhà hai bên
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 13; j++) { const f = j / 12, x = [-36, -2, 40][i]; k.box([x, 6.45 - Math.sin((-6.5 + f * 15 + 10.05) / 20.1 * PI) * .95, -6.5 + f * 15], [.03, .34, .42], col([0xe8402c, 0xffd23f, 0x2b7a9b][j % 3])) }
     sc.add(k.build(true, .02))
     this.npc = { tu: npc(sc, 'tu', ...TOWN.at.tu, PI / 2), lan: npc(sc, 'lan', ...TOWN.at.lan, PI / 2), tin: npc(sc, 'tin', ...TOWN.at.tin, -PI / 2), ha: npc(sc, 'ha', ...TOWN.at.ha, -PI / 2) }
     this.crowd = new Crowd(); this.folk = this.crowd.list.map((_, i) => { const g = makeHero(passer(i)); g.scale.setScalar(.93 + i % 4 * .04); sc.add(g); return g })
@@ -344,7 +345,7 @@ export class Race extends Place {
       if (n % 2 == 0) { const [a, c] = names[(n / 2) % names.length], w = sign(a, 4.6, 1.15, { bg: '#1b1440', ink: c, lit: true }), d = V(0, 0, 4.1).applyAxisAngle(V(0, 1, 0), ry); put(w, p.x + d.x, 4, p.z + d.z, ry); sc.add(w) } n++
     }
     for (let q = 6, i = 0; q < TK.len; q += 26, i++) { const s = i % 2 ? 1 : -1, a = TK.at(q, s * (HALF + .9)), b = TK.at(q, s * (HALF - 1.2)), c = TK.at(q, s * 2.4); k.rod([a.x, 0, a.z], [a.x, 6, a.z], .1, M.steel, .07).rod([a.x, 6, a.z], [b.x, 6.3, b.z], .06, M.steel); blob(k, [b.x, 6.2, b.z], .25, glow(0xffe9a8)); const l = pool(0xffc46b, 11, 11, .55); l.position.set(c.x, .03, c.z); sc.add(l) }
-    for (let q = 14, i = 0; q < TK.len; q += 62, i++) { for (let j = 0; j <= 10; j++) { const p = TK.at(q, -HALF + j * HALF / 5); blob(k, [p.x, 5.6 - Math.sin(j / 10 * PI) * .8, p.z], .27, glow([0xff5a4a, 0xffd23f, 0xff8fd8][(i + j) % 3]), [1, 1.15, 1]) } }
+    for (let q = 14, i = 0; q < TK.len; q += 62, i++) { const A = [-1, 1].map(s => TK.at(q, s * (HALF + .9))), line = f => [A[0].x + (A[1].x - A[0].x) * f, 5.98 - Math.sin(f * PI) * .85, A[0].z + (A[1].z - A[0].z) * f]; for (const a of A) k.rod([a.x, 0, a.z], [a.x, 6.1, a.z], .09, M.steel, .06).ball([a.x, 6.12, a.z], .09, M.steel); k.tube([0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1].map(line), .025, M.black); for (let j = 0; j <= 10; j++) { const p = TK.at(q, -HALF + j * HALF / 5), L = line((j * HALF / 5 + .9) / (2 * HALF + 1.8)); k.rod([L[0], L[1], L[2]], [L[0], L[1] - .16, L[2]], .02, M.black); p.x = L[0]; p.z = L[2]; p.y = L[1] - .4; blob(k, [p.x, p.y, p.z], .27, glow([0xff5a4a, 0xffd23f, 0xff8fd8][(i + j) % 3]), [1, 1.15, 1]) } }
     const g0 = TK.at(0), ry = -g0.h; for (const s of [-1, 1]) { const p = TK.at(0, s * (HALF + .6)); k.box([p.x, 3, p.z], [.7, 6, .7], col(0x3b2a78), [0, ry, 0]) } for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) { const p = TK.at(j, -HALF + .5 + i); k.box([p.x, .02, p.z], [1, .02, 1], (i + j) % 2 ? M.black : col(0xffffff), [0, ry, 0]) }
     for (const d of [0, PI]) sc.add(put(sign('PHỐ ĐÊM', 13, 1.6, { bg: '#e8402c', ink: '#fff6c9', lit: true }), g0.x + (d ? .1 : -.1), 5.9, g0.z, ry - PI / 2 + d)); sc.add(k.build(false, .025))
     // mũi tên báo cua gấp

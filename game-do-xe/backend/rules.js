@@ -87,7 +87,7 @@ const FIXED = [LAN,
 // Gara lúc đầu, kiểu xưởng độ có gác lửng. r là hướng, mỗi nấc 45 độ: 0 quay ra trước, 2 quay sang phải, 6 quay sang trái.
 const L = WALL.left, Q = WALL.right - 10
 export const DECOR_START = [...FIXED,
-  { t: 'gaclung', x: 0, z: -4.39, r: 0 }, { t: 'cauthang', x: -7.88, z: -1.12, r: 0 }, { t: 'dentuyp', x: -4.2, z: .6, r: 0 }, { t: 'dentuyp', x: 4.2, z: .6, r: 0 }, { t: 'dentuyp', x: 0, z: -2.6, r: 0 },
+  { t: 'gaclung', x: 0, z: -4.39, r: 0 }, { t: 'cauthang', x: -7.88, z: -1.12, r: 0 }, ...[-5.2, 0, 5.2].map(x => ({ t: 'dentuyp', x, z: -1.5, r: 0 })), ...[-2.6, 2.6].map(x => ({ t: 'dentuyp', x, z: 1.7, r: 0 })),
   { t: 'tudungcu', x: -2.5, z: -5, r: 0 }, { t: 'maylop', x: -.2, z: -4.95, r: 0 }, { t: 'phuy', x: .85, z: -5, r: 0, c: 0x24272d }, { t: 'phuy', x: 1.58, z: -5, r: 0, c: 0x24272d }, { t: 'banthosua', x: 3.2, z: -4.95, r: 0 }, { t: 'tudo', x: 4.95, z: -4.95, r: 0 }, { t: 'phuy', x: 6, z: -5, r: 0, c: 0xe3b72e }, { t: 'kesat', x: 7.35, z: -5.1, r: 0 },
   { t: 'thung', x: -7.8, z: -2.7, r: 0 }, { t: 'thung', x: -7.85, z: -1.9, r: 1, s: .75 }, { t: 'maynen', x: -7.6, z: 2, r: 1 }, { t: 'binhhoi', x: -8.05, z: 3.1, r: 2 }, { t: 'lop', x: -7.75, z: 4.5, r: 0 }, { t: 'hungdau', x: -1.5, z: 2.6, r: 0 }, { t: 'kich', x: -1.45, z: 1.5, r: 7 }, { t: 'dongco', x: 7.7, z: -3, r: 6 },
   { t: 'bang', x: 0, y: 5.25, z: B, r: 0, s: 1.15, c: 0xc42a22, txt: 'GARA CHÚ BẢY' }, { t: 'h_tuning', x: -3.1, y: 4.8, z: B, r: 0 }, { t: 'h_piston', x: 3.1, y: 5, z: B, r: 0, s: .9 }, { t: 'lamgio', x: 7.6, y: 4.6, z: B, r: 0, s: .8 },

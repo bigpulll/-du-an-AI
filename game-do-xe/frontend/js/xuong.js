@@ -120,7 +120,7 @@ export const XUONG = {
   cau(k, g, c) {                                            // cẩu móc động cơ
     const m = col(c, .3); for (const z of [-.42, .42]) { k.rod([-.6, .12, z * .5], [.75, .1, z], .045, m); wheel(k, .75, .06, z); wheel(k, -.6, .06, z * .55) } k.box([-.6, .12, 0], [.09, .09, .5], m).box([-.55, .85, 0], [.11, 1.5, .11], m).box([.12, 1.72, 0], [1.5, .1, .1], m, [0, 0, .16]).rod([-.5, .55, 0], [.02, 1.6, 0], .045, M.black).rod([-.24, 1.08, 0], [.05, 1.66, 0], .03, M.metal); k.rod([.84, 1.82, 0], [.84, 1.35, 0], .014, M.steel); ring(k, .05, .016, GREY, [.84, 1.3, 0], [0, 0, 0], 14); k.tube([[-.62, .5, .02], [-.85, .6, .02], [-.98, .9, .02]], .02, M.steel)
   },
-  dentuyp(k) { for (const x of [-1, 1]) k.rod([x, .1, 0], [x, -.25, 0], .012, M.black); k.box([0, -.28, 0], [3, .07, .26], col(0xdfe3e8)); for (const z of [-.07, .07]) k.rod([-1.42, -.335, z], [1.42, -.335, z], .03, glow(0xfffdf0)) },
+  dentuyp(k) { for (const x of [-1, 1]) k.rod([x, 0, 0], [x, -.25, 0], .018, M.black); k.box([0, -.28, 0], [3, .07, .26], col(0xdfe3e8)); for (const z of [-.07, .07]) k.rod([-1.42, -.335, z], [1.42, -.335, z], .03, glow(0xfffdf0)) },
   lamgio(k) { k.box([0, 0, .02], [1.1, 1.1, .05], col(0x3a3e46)); for (let i = 0; i < 8; i++) k.box([0, -.42 + i * .12, .06], [.96, .09, .03], col(GREY), [-.5, 0, 0]); for (const s of [-1, 1]) k.box([s * .52, 0, .05], [.07, 1.1, .08], col(DARK)).box([0, s * .52, .05], [1.1, .07, .08], col(DARK)) },
 }
 
@@ -137,9 +137,18 @@ export function wall(w, h, x, y, z, ry, tint = 0xffffff) {
 }
 export const concrete = () => { const t = paint(1024, 1024, (x, w, h) => { const r = rng(61); x.fillStyle = '#767a82'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = ['#6c707810', '#8a8e9622', '#5a5e6618'][i % 3]; x.beginPath(); x.ellipse(r() * w, r() * h, 20 + r() * 110, 14 + r() * 60, r() * 3, 0, 7); x.fill() } x.strokeStyle = '#4f535b'; x.lineWidth = 5; for (let i = 0; i < 4; i++) { x.strokeRect(i * 256, -9, 256, h + 18); x.strokeRect(-9, i * 256, w + 18, 256) } for (let i = 0; i < 9; i++) { x.fillStyle = '#3a3d4426'; const a = r() * w, b = r() * h; for (let j = 0; j < 5; j++) { x.beginPath(); x.ellipse(a + r() * 40, b + r() * 30, 8 + r() * 30, 6 + r() * 18, r() * 3, 0, 7); x.fill() } } x.lineWidth = 2; x.strokeStyle = '#565a6266'; for (let i = 0; i < 5; i++) { let a = r() * w, b = r() * h; x.beginPath(); x.moveTo(a, b); for (let j = 0; j < 6; j++) x.lineTo(a += (r() - .5) * 70, b += r() * 50); x.stroke() } }); t.wrapS = t.wrapT = T.RepeatWrapping; return t }
 // Mái: trần tối, dàn thép tam giác, xà dọc. Ẩn đi khi máy quay ở cao nhìn xuống.
+export const TRUSS = [-4.7, -1.5, 1.7, 4.9], OFFICE_H = 6, BEAM = -.9
 export function roof() {
-  const k = new Kit(), m = col(0xaab0b9), d = col(0x6b727d); for (const z of [-4.7, -1.5, 1.7, 4.9]) { k.box([0, 6.72, z], [17, .1, .1], m).box([0, 6.12, z], [17, .1, .1], m); for (let i = 0; i < 17; i++) { const x = -8 + i; k.rod([x - .5, i % 2 ? 6.7 : 6.14, z], [x + .5, i % 2 ? 6.14 : 6.7, z], .024, m) } } for (const x of [-6.4, -3.2, 0, 3.2, 6.4]) k.box([x, 6.84, .75], [.1, .12, 12.5], d)
+  const k = new Kit(), m = col(0xaab0b9), d = col(0x6b727d); for (const z of TRUSS) { k.box([0, 6.72, z], [17, .1, .1], m).box([0, 6.12, z], [17, .1, .1], m); for (let i = 0; i < 17; i++) { const x = -8 + i; k.rod([x - .5, i % 2 ? 6.7 : 6.14, z], [x + .5, i % 2 ? 6.14 : 6.7, z], .024, m) } } for (const x of [-6.4, -3.2, 0, 3.2, 6.4]) k.box([x, 6.84, .75], [.1, .12, 12.5], d)
   const g = k.build(false), c = new T.Mesh(new T.PlaneGeometry(17, 12.5), new T.MeshLambertMaterial({ color: 0x8d929b })); c.rotation.x = PI / 2; c.position.set(0, ROOM_H, .75); g.add(c); return g
+}
+// Trần phòng làm việc, có một xà gỗ dọc phòng để treo đèn.
+export function loft(x0, x1, z0, z1) { const k = new Kit(), c = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), new T.MeshLambertMaterial({ color: 0xdff0ec })); k.box([(x0 + x1) / 2, OFFICE_H - .07, BEAM], [x1 - x0, .14, .24], M.brown); const g = k.build(false); c.rotation.x = PI / 2; c.position.set((x0 + x1) / 2, OFFICE_H, (z0 + z1) / 2); g.add(c); return g }
+// Dây treo đèn: nối từ đỉnh đèn lên dàn thép ngay phía trên, không có thì lên tới trần, trên cùng có đế bắt.
+export function hang(g, o, y) {
+  const s = o.s ?? 1, a = o.r * PI / 4, k = new Kit()
+  for (const x of o.t == 'dentuyp' ? [-1, 1] : [0]) { const z = o.z - Math.sin(a) * x * s, top = o.x > 8.5 ? Math.abs(z - BEAM) < .12 ? OFFICE_H - .14 : OFFICE_H : TRUSS.some(t => Math.abs(t - z) < .1) ? 6.08 : ROOM_H, h = (top - y) / s; k.rod([x, -.02, 0], [x, Math.max(h, 0), 0], .018 / s, M.black); cyl(k, .075 / s, .095 / s, .06 / s, M.steel, [x, Math.max(h, 0) - .03 / s, 0], 16) }
+  g.add(k.build(false)); return g
 }
 // Cột góc và hàng cửa sổ cao, gắn liền với tường. Mặt tường trái phải có máy quay nhìn từ ngoài vào nên để trong một nhóm riêng.
 export function frame() {
@@ -147,8 +156,8 @@ export function frame() {
   for (const x of [-8.42, 8.42]) k.box([x, 3.5, -5.42], [.3, 7, .3], dk); for (const x of [-5.4, 0, 5.4]) win(x, -5.5, 0, 2.5); for (const z of [-3, .5, 4]) win(-8.5, z, PI / 2, 1.9); return k.build(false)
 }
 // Đồ che tầm nhìn (gác lửng) làm mờ đi trong lúc sửa gara để thấy món ở dưới.
-const ghosts = new Map()
-export function fade(g, on) {
+const ghosts = {}
+export function fade(g, on, op = .13) {
   if (!!g.userData.fade == on) return; g.userData.fade = on
-  g.traverse(o => { if (!o.isMesh) return; if (o.material.side == T.BackSide) return void (o.visible = !on); if (on) { o.userData.raw = o.material; if (!ghosts.has(o.material)) { const m = o.material.clone(); m.transparent = true; m.opacity = .13; m.depthWrite = false; ghosts.set(o.material, m) } o.material = ghosts.get(o.material); o.userData.cast = o.castShadow; o.castShadow = false } else if (o.userData.raw) { o.material = o.userData.raw; o.castShadow = o.userData.cast } })
+  g.traverse(o => { if (!o.isMesh) return; if (o.material.side == T.BackSide) return void (o.visible = !on); if (on) { o.userData.raw = o.material; const G = ghosts[op] ??= new Map(); if (!G.has(o.material)) { const m = o.material.clone(); m.transparent = true; m.opacity = op; m.depthWrite = false; G.set(o.material, m) } o.material = G.get(o.material); o.userData.cast = o.castShadow; o.castShadow = false } else if (o.userData.raw) { o.material = o.userData.raw; o.castShadow = o.userData.cast } })
 }
