@@ -1,6 +1,7 @@
 // Ghép mọi phần: vòng lặp hình, phím bấm, chuyển cảnh, cốt truyện.
 import { T, makeBike } from './models.js'
 import { lights } from './world.js'
+import { makeDecor } from './decor.js'
 import { connect, RuleError } from './api.js'
 import { UI, $ } from './ui.js'
 import { Garage, Town, Yard, Race, CAST } from './scenes.js'
@@ -26,6 +27,12 @@ const G = self.GARA = {
     const key = id + (paint ?? ''); G.thumbs ??= {}; if (G.thumbs[key]) return G.thumbs[key]
     if (!G.photo) { G.photo = new T.WebGLRenderer({ antialias: true, alpha: true }); G.photo.setSize(440, 220, false); G.photo.outputEncoding = re.outputEncoding }
     const c = new T.PerspectiveCamera(26, 2, .1, 50), sc = new T.Scene(), g = makeBike(id, paint); lights(sc, { a: .6, s: .65, dir: [6, 12, 14] }); sc.add(g); const m = new T.Box3().setFromObject(g).getCenter(new T.Vector3()); c.position.set(m.x + 1, m.y + .5, m.z + 4.1); c.lookAt(m); G.photo.render(sc, c)
+    return G.thumbs[key] = G.photo.domElement.toDataURL()
+  },
+  // Ảnh nhỏ của một món trang trí, dùng chung máy chụp với ảnh xe.
+  decorThumb(t) {
+    const key = 'd-' + t; G.thumbs ??= {}; if (G.thumbs[key]) return G.thumbs[key]; G.photo || G.thumb('bopho')
+    const c = new T.PerspectiveCamera(26, 2, .1, 80), sc = new T.Scene(), g = makeDecor({ t, x: 0, z: 0, r: 0 }); lights(sc, { a: .6, s: .65, dir: [6, 12, 14] }); sc.add(g); const b = new T.Box3().setFromObject(g), m = b.getCenter(new T.Vector3()), q = b.getSize(new T.Vector3()), d = Math.max(q.y, q.x / 1.9, q.z / 1.5) * 2.3 + q.z / 2 + .5; c.position.set(m.x + d * .32, m.y + d * (q.y < .2 ? .9 : .28), m.z + d * .93); c.lookAt(m); G.photo.render(sc, c)
     return G.thumbs[key] = G.photo.domElement.toDataURL()
   },
   setPretty(p) { G.pretty = p; try { localStorage.setItem('gara-hinh', p ? '1' : '0') } catch { } size() },
@@ -104,11 +111,12 @@ addEventListener('keydown', e => {
   if (G.moving) return
   if (G.ui.key) { if (e.code == 'Enter' && e.target.matches?.('button')) { if (!G.ui.dialog) return } e.preventDefault(); const before = G.ui.key; before(e.code); if (G.ui.dialog || e.code != 'Escape') return }
   if (e.code == 'Escape') { if (G.ui.stack) { if (G.ui.stack.esc) G.ui.close() } else if (!G.focus && G.state?.origin) G.ui.menu(); return }
-  if (G.ui.busy || G.focus) return; if (e.code == 'KeyE') G.pressE(); if (e.code == 'KeyR' && G.where == 'race' && G.scene.time > 0 && !G.scene.done) G.scene.reset()
+  if (G.ui.busy || G.focus) return; if (e.code == 'KeyE') G.pressE(); if (e.code == 'KeyB' && G.where == 'garage' && G.state.origin) G.ui.edit(); if (e.code == 'KeyR' && G.where == 'race' && G.scene.time > 0 && !G.scene.done) G.scene.reset()
 })
 addEventListener('keyup', e => { keys.delete(e.code); axis(); if (e.code == 'KeyE') input.e = false })
 addEventListener('blur', () => { keys.clear(); axis(); input.e = false; input.drag = false; if (G.where == 'race' && !G.ui.busy && !G.moving && !G.scene.done) G.ui.menu() })
-re.domElement.addEventListener('pointerdown', e => { wake(); input.drag = true; re.domElement.setPointerCapture(e.pointerId); document.activeElement?.blur?.() }); re.domElement.addEventListener('pointermove', e => { if (input.drag) { input.dx += e.movementX; input.dy += e.movementY } }); for (const t of ['pointerup', 'pointercancel']) re.domElement.addEventListener(t, () => input.drag = false)
+const grab = (kind, e) => G.focus == 'edit' && G.scene.pointer(kind, e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, cam)
+re.domElement.addEventListener('pointerdown', e => { wake(); document.activeElement?.blur?.(); input.held = grab('down', e); if (G.focus == 'edit') G.ui.redraw(); input.drag = !input.held; re.domElement.setPointerCapture(e.pointerId); document.activeElement?.blur?.() }); re.domElement.addEventListener('pointermove', e => { if (input.held) grab('move', e); else if (input.drag) { input.dx += e.movementX; input.dy += e.movementY } }); for (const t of ['pointerup', 'pointercancel']) re.domElement.addEventListener(t, e => { input.drag = false; if (input.held && grab('up', e)) G.ui.moved?.(); input.held = false })
 
 // ----- vòng lặp -----
 let scale = 1; function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; re.setPixelRatio((G.pretty ? Math.min(devicePixelRatio, 2) : 1) * (G.pretty ? scale : .8)); re.shadowMap.enabled = G.pretty; re.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix() }

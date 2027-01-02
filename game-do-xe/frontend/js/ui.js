@@ -1,5 +1,5 @@
 // Mọi thứ chữ và nút bấm trên màn hình. Nhận trạng thái từ G.state, gửi lệnh qua G.act.
-import { SLOTS, PARTS, SIZE, BIKES, RACES, RODS, BAG, KIT_PRICE, SALE_EVERY, STARTERS, partName, partPoints, partPrice, sellPrice, tinPrice, repairCost, repairMax, tinMatches, stats, score, fit, preview, bagUsed, currentBike, forSale, newBikes, shelf, ordered, arrived, raceBlock, objective, ready } from '../backend/rules.js'
+import { SLOTS, PARTS, SIZE, BIKES, RACES, RODS, BAG, KIT_PRICE, SALE_EVERY, STARTERS, partName, partPoints, partPrice, sellPrice, tinPrice, repairCost, repairMax, tinMatches, stats, score, fit, preview, bagUsed, currentBike, forSale, newBikes, shelf, ordered, arrived, raceBlock, objective, ready, DECOR, DECOR_MAX, decorOf } from '../backend/rules.js'
 import { sfx, snd, mute, wake } from './sound.js'
 import { LEVEL, tier } from './world.js'
 
@@ -20,7 +20,7 @@ const NAMES = { speed: 'Tốc độ', accel: 'Tăng tốc', grip: 'Bám đườn
 const bars = (a, b) => h('div', { class: 'bars' }, Object.keys(NAMES).map(k => h('div', null, h('span', null, NAMES[k]), h('div', { class: 'bar' }, h('i', { css: `width:${Math.min(100, a[k] / 80 * 100)}%` }), b && b[k] != a[k] && h('i', { class: b[k] > a[k] ? 'up' : 'down', css: `left:${Math.min(a[k], b[k]) / 80 * 100}%;width:${Math.abs(b[k] - a[k]) / 80 * 100}%` })), h('b', null, pt(a[k])))))
 
 export class UI {
-  constructor(G) { this.G = G; this.stack = null; this.key = null; this.dialog = null; $('menuBtn').addEventListener('click', () => { wake(); this.busy ? null : this.menu() }); $('prompt').addEventListener('pointerdown', () => { wake(); G.input.e = true; G.pressE?.() }); addEventListener('pointerup', () => G.input.e = false) }
+  constructor(G) { this.G = G; this.stack = null; this.key = null; this.dialog = null; $('menuBtn').addEventListener('click', () => { wake(); this.busy ? null : this.menu() }); $('editBtn').addEventListener('click', () => { wake(); this.busy || this.G.focus || this.edit() }); $('prompt').addEventListener('pointerdown', () => { wake(); G.input.e = true; G.pressE?.() }); addEventListener('pointerup', () => G.input.e = false) }
   get busy() { return !!(this.stack || this.dialog) }
   toast(t, kind = '') { const e = h('div', { class: 'toast ' + kind }, t); $('toasts').append(e); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => e.remove(), 3800) }
   big(t) { const e = $('big'); e.textContent = t; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go') }
@@ -46,9 +46,9 @@ export class UI {
   hud() {
     const s = this.G.state, on = !!s?.origin && !this.G.focusHide; $('hud').hidden = !on; if (!on) return
     $('xu').textContent = xu(s.xu); const b = currentBike(s); $('pts').textContent = `${BIKES[b.id].name}: ${score(b)} điểm`; const race = this.G.where == 'race'
-    $('goal').hidden = race; $('goalText').textContent = this.G.where == 'yard' ? (s.quests.brake == 'active' && !s.trip?.bag.some(p => p.type == 'brake') ? 'Lục các chỗ có tia sáng vàng để tìm phanh' : 'Lục đồ rồi về cổng trước khi hết giờ') : objective(s).text
+    $('editBtn').hidden = this.G.where != 'garage'; $('goal').hidden = race; $('goalText').textContent = this.G.where == 'yard' ? (s.quests.brake == 'active' && !s.trip?.bag.some(p => p.type == 'brake') ? 'Lục các chỗ có tia sáng vàng để tìm phanh' : 'Lục đồ rồi về cổng trước khi hết giờ') : objective(s).text
     const t = this.G.where == 'yard' && s.trip; $('bag').hidden = !t; if (t) { const cells = []; for (const p of t.bag) for (let i = 0; i < PARTS[p.type].bag; i++) cells.push(h('span', { class: 'cell full', css: `--c:${hex(LEVEL[tier(p)])}`, title: partName(p) }, i ? '' : icon(p.type, hex(LEVEL[tier(p)])))); while (cells.length < BAG) cells.push(h('span', { class: 'cell' })); $('cells').replaceChildren(...cells); $('small').textContent = t.small + t.good ? `Đồ nhỏ: ${t.small + t.good} món` : '' }
-    $('keys').textContent = race ? 'W ga, S phanh, A D lái, Space phanh gấp, R về giữa đường' : this.G.where == 'garage' ? 'W A S D đi lại, E tương tác, kéo chuột để xoay ngang và xoay dọc góc nhìn' : this.G.where == 'town' ? 'W A S D đi bộ, giữ Shift để chạy, E nói chuyện, kéo chuột để nhìn quanh' : 'W A S D đi lại, E tương tác, kéo chuột để nhìn quanh'
+    $('keys').textContent = race ? 'W ga, S phanh, A D lái, Space phanh gấp, R về giữa đường' : this.G.where == 'garage' ? 'W A S D đi lại, E tương tác, B sửa gara, kéo chuột để xoay góc nhìn' : this.G.where == 'town' ? 'W A S D đi bộ, giữ Shift để chạy, E nói chuyện, kéo chuột để nhìn quanh' : 'W A S D đi lại, E tương tác, kéo chuột để nhìn quanh'
   }
   prompt(t, p = 0) { const e = $('prompt'); e.hidden = !t; if (t) { $('promptText').textContent = t; $('promptFill').style.width = p * 100 + '%' } }
   timer(left) { const e = $('timer'); e.hidden = left == null; if (left == null) return; const n = Math.ceil(left), t = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; if (e.textContent != t) e.textContent = t; e.classList.toggle('hot', left < 30) }
@@ -111,6 +111,38 @@ export class UI {
           !cur && h('div', { class: 'row' }, at == slot ? btn('Cất vào kho xe', () => put(null), { class: 'plain' }) : btn('Bày ở bục này', () => put(b.id), { class: 'main' }), btn('Dùng xe này', () => { this.close(); this.G.swapBike(b.id) }, { class: 'plain' })))
       })]
     }, { title: 'Xe trưng bày của bạn', cls: 'side', focus: 'mine' })
+  }
+  // Sửa gara: bấm vào đồ để chọn, kéo để dời, thêm đồ từ danh mục. Mỗi thay đổi được lưu ngay.
+  edit() {
+    const G = this.G, S = G.scene, undo = [], groups = [...new Set(Object.values(DECOR).map(d => d.g))]; let tab = groups[0], typing = null
+    const COLORS = [[0xd8352a, 'Đỏ'], [0xff6a1f, 'Cam'], [0xffd23f, 'Vàng'], [0x3b9b7a, 'Xanh lá'], [0x39c6ff, 'Xanh sáng'], [0x2456d6, 'Xanh dương'], [0x7a3fb0, 'Tím'], [0xff6fae, 'Hồng'], [0xf6efe0, 'Kem'], [0x2f3542, 'Xám đen']]
+    const save = async (list, draw = true) => {
+      clearTimeout(typing); typing = null; const was = JSON.stringify(decorOf(G.state)); if (JSON.stringify(list) == was) return; S.layout(list); if (draw) this.redraw(); const r = await G.act({ type: 'decor', list }); if (r) { undo.push(was); if (undo.length > 40) undo.shift() } else S.layout(decorOf(G.state))
+      if (r && S.ghost && !this.warned) { this.warned = true; this.toast('Đồ đang chắn hết lối đi, nên tạm thời bạn đi xuyên qua đồ được.') } if (draw && this.stack) this.redraw()
+    }
+    const now = () => S.list.map(o => ({ ...o })), change = f => { const l = now(), o = l[S.sel]; if (!o) return; f(o, l); save(l) }
+    const turn = () => change(o => { if (DECOR[o.t].wall) return; o.r = (o.r + 1) % 8; sfx.tap() }), del = () => change((o, l) => { l.splice(S.sel, 1); S.sel = -1; sfx.bolt() }), size = k => change(o => { o.s = Math.round(Math.max(.5, Math.min(2, (o.s ?? 1) + k)) * 100) / 100 })
+    const back = async () => { if (!undo.length) return; const l = JSON.parse(undo.pop()); S.sel = -1; await save(l); undo.pop() }
+    const add = (t, from) => {
+      const l = now(); if (l.length >= DECOR_MAX) return this.toast(`Gara để được tối đa ${DECOR_MAX} món. Xóa bớt rồi thêm tiếp nhé.`, 'bad')
+      const o = from ? { ...from } : { t, x: 0, z: 0, r: 0, s: 1 }; if (!from && DECOR[t].txt) o.txt = t == 'bang' ? 'CHỮ CỦA BẠN' : 'ĐỘ XE'; Object.assign(o, S.free(o)); l.push(o); S.sel = l.length - 1; sfx.found(); save(l)
+    }
+    this.moved = () => { sfx.tap(); save(now()) }; S.room = S.w.x > 8.5 ? 1 : 0; S.sel = -1
+    this.open(() => {
+      const o = S.list[S.sel], D = o && DECOR[o.t], n = S.list.length
+      return [
+        h('div', { class: 'row three' }, ['Gara', 'Phòng làm việc'].map((t, i) => btn(t, () => { S.room = i; S.sel = -1; S.mark1(); this.redraw() }, { 'aria-pressed': S.room == i, id: 'room-' + i }))),
+        o ? h('div', { class: 'card', id: 'picked' }, h('h3', null, D.n), h('p', { class: 'dim' }, D.wall ? 'Kéo trên tường để dời chỗ, cao thấp tùy ý.' : 'Kéo trên sàn để dời chỗ.'),
+          D.txt && [h('label', { htmlFor: 'chu' }, 'Chữ trên bảng'), h('input', { id: 'chu', maxLength: 24, value: o.txt ?? '', autocomplete: 'off', oninput: e => { const q = S.list[S.sel]; if (!q) return; q.txt = e.target.value; S.layout(S.list); clearTimeout(typing); typing = setTimeout(() => save(now(), false), 500) } })],
+          h('div', { class: 'row' }, !D.wall && btn('Xoay (R)', turn, { id: 'd-xoay' }), btn('To hơn', () => size(.1), { disabled: (o.s ?? 1) >= 2, id: 'd-to' }), btn('Nhỏ hơn', () => size(-.1), { disabled: (o.s ?? 1) <= .5, id: 'd-nho' }), btn('Nhân đôi', () => add(o.t, o), { id: 'd-doi' }), btn('Xóa (Delete)', del, { class: 'danger', id: 'd-xoa' })),
+          D.c != null && h('div', { class: 'row sw' }, COLORS.map(([c, t]) => btn('', () => change(q => { q.c = c }), { 'aria-pressed': (o.c ?? D.c) == c, 'aria-label': t, title: t, css: `background:${hex(c)}` }))))
+          : h('p', { class: 'lead' }, 'Bấm vào một món trong gara để chọn, rồi kéo, xoay hoặc xóa. Kéo chỗ trống để xoay góc nhìn.'),
+        h('div', { class: 'row' }, btn('Hoàn tác (Z)', back, { disabled: !undo.length, id: 'd-undo' }), btn('Xóa hết', () => { S.sel = -1; save([]); this.toast('Đã dọn trống. Bấm Hoàn tác nếu muốn lấy lại.') }, { disabled: !n, id: 'd-het' }), btn('Về như ban đầu', async () => { S.sel = -1; const was = JSON.stringify(decorOf(G.state)); if (await G.act({ type: 'decor', list: null })) { undo.push(was); S.layout(decorOf(G.state)); this.redraw() } }, { id: 'd-dau' })),
+        h('h3', null, `Thêm đồ (${n}/${DECOR_MAX})`), h('div', { class: 'row tabs' }, groups.map((g, i) => btn(g, () => { tab = g; sfx.tap(); this.redraw() }, { 'aria-pressed': tab == g, id: 'nhom-' + i }))),
+        h('div', { class: 'goods' }, Object.entries(DECOR).filter(([, d]) => d.g == tab).map(([t, d]) => btn([h('img', { src: G.decorThumb(t), alt: '' }), d.n], () => add(t), { id: 'them-' + t }))),
+        h('p', { class: 'dim' }, 'Đồ trang trí miễn phí. Bục xe, bàn độ xe, bàn máy tính, khu nhận xe và cửa ra vào là chỗ dùng để chơi nên không xóa được.')]
+    }, { title: 'Sửa gara', cls: 'side', focus: 'edit', onClose: () => { if (typing) save(now(), false); S.sel = -1; S.mark1(); this.moved = null } })
+    this.key = c => { if (c == 'KeyR') turn(); if (c == 'Delete' || c == 'Backspace') del(); if (c == 'KeyZ') back(); if (c == 'KeyB') this.close() }
   }
   // Máy tính: xe mới, đặt rồi chờ giao.
   store() {

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, view, emptyState, stats, score, fit, objective, raceBlock, BIKES, SLOTS, STARTERS, bagUsed, BAG, OLD_REPAIR_MAX, ready, brakeQuestDone, RODS, repairCost, sellPrice, tinPrice, RuleError, newBikes, forSale, raceRivals } from './rules.js'
+import { apply, view, emptyState, stats, score, fit, objective, raceBlock, BIKES, SLOTS, STARTERS, bagUsed, BAG, OLD_REPAIR_MAX, ready, brakeQuestDone, RODS, repairCost, sellPrice, tinPrice, RuleError, newBikes, forSale, raceRivals, decorOf, DECOR, DECOR_START } from './rules.js'
 
 const run = (s, ...list) => list.reduce((s, a) => apply(s, a).state, s)
 const start = (id = 'bopho', seed = 7) => run(emptyState(), { type: 'newGame', name: 'Thử', seed }, { type: 'chooseBike', id })
@@ -115,4 +115,12 @@ test('đồ cũ trên xe gốc chỉ sửa tới mức giới hạn và không t
   assert.ok(SLOTS.every(k => s.bikes[0].slots[k].cond == OLD_REPAIR_MAX)); assert.equal(s.xu, 200 - 64); assert.equal(score(s.bikes[0]), 154); assert.equal(brakeQuestDone(s), false)
   assert.throws(() => run(s, { type: 'repair', uid: s.bikes[0].slots.brake.uid }), /Đồ cũ/)
   const p = P({ type: 'brake', cond: 80 }); s.store.push(p); s = run(s, { type: 'repair', uid: p.uid, full: true }, { type: 'install', bike: 'bopho', uid: p.uid }); assert.equal(s.bikes[0].slots.brake.cond, 100); assert.equal(brakeQuestDone(s), true)
+})
+
+test('sửa gara: thêm, xóa, về như ban đầu, chặn dữ liệu sai', () => {
+  let s = start(); const put = l => { s = apply(s, { type: 'decor', list: l }).state }
+  assert.equal(decorOf(s), DECOR_START); assert.ok(DECOR_START.every(o => DECOR[o.t]))
+  put([...DECOR_START, { t: 'cottron', x: 1, z: 2, r: 3, c: 0xff0000 }, { t: 'neon', x: 99, z: 0, r: 0, txt: '  xin   chào '.repeat(9) }]); const n = decorOf(s).at(-1); assert.equal(decorOf(s).length, DECOR_START.length + 2); assert.ok(n.x <= 18.5 && n.txt.length <= 24)
+  for (const bad of [[{ t: 'constructor', x: 0, z: 0, r: 0 }], [{ t: 'cay', x: NaN, z: 0, r: 0 }], [{ t: 'cay', x: 0, z: 0, r: 9 }], Array(81).fill({ t: 'cay', x: 0, z: 0, r: 0 }), 'x']) assert.throws(() => put(bad), RuleError)
+  put([]); assert.equal(decorOf(s).length, 0); put(null); assert.equal(decorOf(s), DECOR_START)
 })

@@ -136,3 +136,7 @@ dd{margin:0}
 @media(prefers-reduced-motion:reduce){.shake,.toast,#big.go{animation-duration:.01s}#big.go{animation:big 1s step-end}}
 
 .thumb{display:block;width:100%;height:150px;object-fit:contain;background:#dfeaf7;border-radius:8px;margin-bottom:12px}
+.goods{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.goods button{flex-direction:column;gap:4px;padding:6px 4px 8px;font-size:15px;justify-content:flex-start}
+.goods img{width:100%;aspect-ratio:2;object-fit:contain;display:block}
+#picked button:not([aria-label]):not(.danger){background:#2b5cb8;border-color:#2b5cb8}

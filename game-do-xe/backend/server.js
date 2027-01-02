@@ -35,7 +35,7 @@ export function makeServer(store) {
       if (path == '/api/state' && req.method == 'GET') return json(res, 200, { app: 'gara', state: view(store.load('main')) })
       if (path == '/api/action') {
         if (req.method != 'POST' || !/^application\/json/.test(req.headers['content-type'] ?? '')) return json(res, 405, { error: 'Sai cách gọi' })
-        let raw = ''; for await (const c of req) { raw += c; if (raw.length > 1e4) return json(res, 413, { error: 'Lệnh quá dài' }) }
+        let raw = ''; for await (const c of req) { raw += c; if (raw.length > 3e4) return json(res, 413, { error: 'Lệnh quá dài' }) }
         let action; try { action = JSON.parse(raw) } catch { return json(res, 400, { error: 'Lệnh không đọc được' }) }
         if (action?.type == 'newGame') action.seed = Math.floor(Math.random() * 2 ** 31)
         const r = apply(store.load('main'), action); store.save('main', r.state, action)
