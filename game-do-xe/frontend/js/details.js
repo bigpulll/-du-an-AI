@@ -12,6 +12,11 @@ export default ({ T, PI, M, mat, H }) => {
     k.disc([px + .05, py, z], .045, .02, M.steel); if (guard) k.panel([[ax - .01, ay + r + .008], [ax + .08, ay + r + .022], [px, py + .068], [px, py + .05], [ax + .08, ay + r]], .03, guard, { smooth: 0, z, bevel: .007 })
   }
   const hug = (k, [ax, ay], r, w, a = .5, b = 2.5, m = M.black) => k.arc([ax, ay], r + .01, r + .026, a, b, w, m)
+  // lòng dè sau: lấp khoảng trống giữa bánh và đuôi, mép dưới ôm theo bánh; top đi từ trước ra sau
+  function fender(k, [ax, ay], r, top, { w = .125, a = .5, b = 2.3, m = dark, lip = M.black } = {}) {
+    const p = [...top]; for (let i = 0; i <= 14; i++) { const q = b + (a - b) * i / 14; p.push([ax + (r + .03) * Math.cos(q), ay + (r + .03) * Math.sin(q)]) }
+    k.panel(p, w, m, { smooth: 0, bevel: .014 }).arc([ax, ay], r + .024, r + .042, a, b, w + .03, lip)
+  }
   // cần đạp nổ, cần số, cần phanh sau
   const kick = (k, x, y, z) => { k.disc([x, y, z], .022, .03, M.steel, 14); k.tube([[x, y, z + .01], [x - .03, y + .07, z + .03], [x - .07, y + .14, z + .03]], .009, M.metal, 12); k.rod([x - .07, y + .14, z + .02], [x - .07, y + .14, z + .085], .012, M.rubber) }
   const shift = (k, x, y, z) => { k.disc([x, y, -z], .015, .03, M.steel, 12); k.rod([x - .07, y + .01, -z - .012], [x + .12, y - .015, -z - .012], .007, M.metal); for (const d of [-.07, .12]) k.rod([x + d, y + (d > 0 ? -.015 : .01), -z - .012], [x + d, y + (d > 0 ? -.015 : .01), -z - .07], .011, M.rubber) }
@@ -92,7 +97,14 @@ export default ({ T, PI, M, mat, H }) => {
       heat(k, [-.3, .242], [-.68, .248], .224, 7, M.metal); line(k, [[-.1, .645], [-.3, .635], [-.46, .68]], .134, cream, .004); k.tube([[.0, .46, -.1], [.02, .58, -.11], [.14, .6, -.08]], .009, M.metal, 14); k.both(s => { k.tube([[.4, .56, s * .08], [.44, .46, s * .24], [.42, .32, s * .26], [.36, .26, s * .1]], .013, M.metal, 24); k.rod([.2, .28, s * .18], [.13, .34, s * .12], .007, M.metal) }); k.arc([.86, .305], .349, .357, 1.0, 2.4, .05, tanOr); bolt(k, [[-.2, .61], [-.7, .672]], .118, M.metal, .012)
     },
     rexaro(k, P) {
-      H.under(k, { a: [-.66, .3, .3], p: [-.14, .38], s: [-.08, .72], t: [-.6, .82], z: .095, plate: M.steel, no: 'box res heel' }); kick(k, -.05, .36, .125); shift(k, .04, .28, .1); brakeRod(k, [-.66, .3], -.04, .3, .1); rearPeg(k, -.34, .42, .1, [-.3, .36]); hands(k, [.25, 1.07, .34], [.42, .97], { lever: false }); horn(k, .5, .68, .07)
+      H.under(k, { a: [-.66, .3, .3], p: [-.14, .38], s: [-.08, .72], t: [-.6, .82], z: .095, plate: M.steel, tube: M.steel, no: 'box res heel hug' })
+      fender(k, [-.66, .3], .3, [[-.3, .7], [-.6, .84], [-.8, .9], [-.8, .78]], { w: .085, a: .42, b: 1.85, m: M.black }); k.arc([-.66, .3], .332, .35, .36, 2.62, .15, M.metal)
+      k.both(s => { k.tube([[-.84, .605, s * .075], [-.86, .72, s * .085], [-.8, .87, s * .08]], .011, M.metal, 12); k.rod([-.66, .3, s * .1], [-.915, .535, s * .078], .008, M.metal); k.panel([[-.6, .7], [-.6, .81], [-.76, .87], [-.75, .73]], .014, dark, { smooth: 0, z: s * .046, bevel: .005 }) })
+      // thùng lọc gió có gân, bình nhớt hai thì và bát bắt giảm xóc
+      k.panel([[-.08, .7], [-.09, .47], [-.2, .44], [-.33, .47], [-.37, .56], [-.36, .74]], .15, M.black, { smooth: 0, bevel: .018 })
+      k.both(s => { k.panel([[-.2, .575], [-.2, .49], [-.3, .5], [-.34, .56], [-.32, .6]], .014, dark, { smooth: 0, z: s * .078, bevel: .005 }); for (let i = 0; i < 4; i++) k.rod([-.222 - i * .024, .565 + i * .004, s * .086], [-.222 - i * .024, .51 + i * .004, s * .086], .005, M.steel); k.panel([[-.43, .78], [-.45, .64], [-.49, .625], [-.53, .65], [-.56, .84]], .03, M.black, { smooth: 0, z: s * .088, bevel: .008 }); k.disc([-.49, .66, s * .14], .02, .02, M.metal, 14) })
+      bolt(k, [[-.625, .725], [-.625, .8], [-.735, .75], [-.74, .845]], .055); k.both(s => { for (const x of [-.655, -.68, -.705]) k.rod([x, .755, s * .054], [x - .006, .82, s * .054], .005, M.black) })
+      kick(k, -.05, .36, .125); shift(k, .04, .28, .1); brakeRod(k, [-.66, .3], -.04, .3, .1); rearPeg(k, -.34, .42, .1, [-.3, .36]); hands(k, [.25, 1.07, .34], [.42, .97], { lever: false }); horn(k, .5, .68, .07)
       bolt(k, [[-.1, .76], [-.12, .62], [-.8, .92]], .124); slats(k, -.15, .66, .124, 4, { dx: -.03, dy: .012, h: .05, lean: .01, m: M.black }); for (let i = 0; i < 6; i++) k.rod([-.14 - i * .05, .897, -.09], [-.14 - i * .05, .897, .09], .005, dark); line(k, [[-.05, .825], [-.3, .83], [-.5, .87], [-.74, .9]], .12, M.metal, .005); heat(k, [-.3, .335], [-.56, .41], .232, 6)
       k.both(s => { k.tube([[.66, .4, s * .115], [.58, .5, s * .14], [.55, .7, s * .1]], .006, M.black, 14); k.tube([[.32, .56, s * .07], [.37, .48, s * .2], [.34, .33, s * .22], [.22, .27, s * .09]], .012, M.metal, 22); k.rod([.645, .97, s * .114], [.56, 1.08, s * .114], .005, M.gold) }); k.panel([[-.04, .74], [-.05, .55], [-.15, .52], [-.16, .74]], .14, M.black, { smooth: 0, bevel: .02 }); k.tube([[.12, .72, .04], [.06, .64, .07], [-.02, .54, .05]], .007, M.amber, 12); for (const d of [0, .03]) k.add(new T.TorusGeometry(.03, .006, 6, 16), M.metal, [-.04 - d, .272 + d * .25, .145], [0, PI / 2, .2])
     },
