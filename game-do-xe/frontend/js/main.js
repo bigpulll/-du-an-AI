@@ -1,7 +1,7 @@
 // Ghép mọi phần: vòng lặp hình, phím bấm, chuyển cảnh, cốt truyện.
 import { T, makeBike } from './models.js'
 import { lights } from './world.js'
-import { makeDecor } from './decor.js'
+import { makeDecor, setCamera } from './decor.js'
 import { connect, RuleError } from './api.js'
 import { UI, $ } from './ui.js'
 import { Garage, Town, Yard, Race, CAST } from './scenes.js'
@@ -100,6 +100,8 @@ const G = self.GARA = {
   pressE() { const s = G.near; if (!s || G.ui.busy || G.focus || G.moving || s.hold) return; G.ui.prompt(null); wake(); s.run() },
 }
 G.ui = new UI(G)
+// Chụp xe nền trong suốt để in lên poster: 0 nhìn hơi chéo, 1 nhìn ngang.
+setCamera((id, side) => { G.photo || G.thumb(id); const r = G.photo, c = new T.PerspectiveCamera(26, 1.5, .1, 50), sc = new T.Scene(), g = makeBike(id); lights(sc, { a: .6, s: .65, dir: [6, 12, 14] }); sc.add(g); const m = new T.Box3().setFromObject(g).getCenter(new T.Vector3()); c.position.set(m.x + (side ? .5 : 1.5), m.y + (side ? .35 : .55), m.z + (side ? 3.9 : 3.6)); c.lookAt(m); r.setSize(720, 480, false); r.render(sc, c); const q = document.createElement('canvas'); q.width = 720; q.height = 480; q.getContext('2d').drawImage(r.domElement, 0, 0); r.setSize(440, 220, false); return q })
 const pause = ms => new Promise(r => setTimeout(r, ms))
 
 // ----- phím và chuột -----
