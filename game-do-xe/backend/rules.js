@@ -55,13 +55,16 @@ export const DECOR = {
   cottron: { n: 'Cột tròn', g: 'Cột và cổng', w: .9, d: .9, c: 0xd8352a }, cotvuong: { n: 'Cột vuông', g: 'Cột và cổng', w: .86, d: .86, c: 0xf6efe0 }, cotden: { n: 'Cột đèn', g: 'Cột và cổng', w: .5, d: .5, c: 0x2b7a9b }, cong: { n: 'Cổng vòm', g: 'Cột và cổng', w: 3.4, d: .6, flat: 1, c: 0x7a3fb0 }, 
   raochan: { n: 'Barrier sọc', g: 'Barrier', w: 1.8, d: .5, c: 0xffd23f }, betong: { n: 'Barrier bê tông', g: 'Barrier', w: 2, d: .6, c: 0xb4bac4 }, nhua: { n: 'Barrier nhựa', g: 'Barrier', w: 1.6, d: .55, c: 0xd8352a }, raosat: { n: 'Hàng rào sắt', g: 'Barrier', w: 2.2, d: .5, c: 0xb4bac4 }, tonluon: { n: 'Hộ lan đường đua', g: 'Barrier', w: 2.4, d: .35, c: 0xd8352a }, tuonglop: { n: 'Tường lốp', g: 'Barrier', w: 2.4, d: .6, c: 0xd8352a },
   cangat: { n: 'Cần chắn xe', g: 'Barrier', w: 3.1, d: .5, c: 0xd8352a }, cotday: { n: 'Cột dây', g: 'Barrier', w: 2.1, d: .4, c: 0xa3263a }, tru: { n: 'Trụ chắn', g: 'Barrier', w: .3, d: .3, c: 0xffd23f }, muiten: { n: 'Bảng mũi tên', g: 'Barrier', w: 1.5, d: .5, c: 0xd8352a }, coc: { n: 'Cọc tiêu', g: 'Barrier', w: .46, d: .46, c: 0xff6a1f },
+  gaclung: { n: 'Gác lửng', g: 'Gác và máy móc', w: 16.8, d: 2.1, flat: 1, over: 1 }, cauthang: { n: 'Cầu thang', g: 'Gác và máy móc', w: 1.1, d: 4.4 }, tudungcu: { n: 'Dãy tủ đồ nghề', g: 'Gác và máy móc', w: 3, d: .7, c: 0xc42a22 }, kesat: { n: 'Kệ sắt', g: 'Gác và máy móc', w: 2.05, d: .6, c: 0x4a4e56 }, tusat: { n: 'Tủ sắt', g: 'Gác và máy móc', w: 1.75, d: .55, c: 0xaab1bb }, maylop: { n: 'Máy ra vào lốp', g: 'Gác và máy móc', w: .95, d: 1, c: 0xc42a22 }, maynen: { n: 'Máy nén khí', g: 'Gác và máy móc', w: 1.1, d: .7, c: 0xf2591f },
+  hungdau: { n: 'Bình hứng dầu', g: 'Gác và máy móc', w: .6, d: .6, c: 0xf2591f }, kich: { n: 'Kích cá sấu', g: 'Gác và máy móc', w: 1.1, d: .45, c: 0xf2591f }, cau: { n: 'Cẩu động cơ', g: 'Gác và máy móc', w: 1.6, d: 1, c: 0xf2591f }, dongco: { n: 'Động cơ trên giá', g: 'Gác và máy móc', w: 1, d: .6, c: 0xc42a22 }, binhhoi: { n: 'Bình khí hàn', g: 'Gác và máy móc', w: .75, d: .45, c: 0x8fd0e6 }, binhcc: { n: 'Bình chữa cháy', g: 'Gác và máy móc', w: .3, d: .2, wall: 1, y: 1.3 }, lamgio: { n: 'Lam gió', g: 'Gác và máy móc', w: 1.1, d: .1, wall: 1, y: 4.5 }, 
+  h_tuning: { n: 'Tuning', g: 'Bảng hiệu', w: 2.35, d: .1, wall: 1, y: 2.1 }, h_solaro: { n: 'Dầu nhớt Solaro', g: 'Bảng hiệu', w: 1.35, d: .1, wall: 1, y: 4.6 }, h_stellaro: { n: 'Stellaro', g: 'Bảng hiệu', w: 1.2, d: .1, wall: 1, y: 2.05 }, h_voltaro: { n: 'Voltaro', g: 'Bảng hiệu', w: 2.15, d: .1, wall: 1, y: 2.05 }, h_fyrostar: { n: 'Fyrostar', g: 'Bảng hiệu', w: 1.95, d: .1, wall: 1, y: 2.2 }, h_mirano: { n: 'Mirano', g: 'Bảng hiệu', w: 1.35, d: .1, wall: 1, y: 2.05 }, h_torvano: { n: 'Lốp Torvano', g: 'Bảng hiệu', w: 1.1, d: .1, wall: 1, y: 4.6 }, h_piston: { n: 'Chú Pít-tông', g: 'Bảng hiệu', w: 1.3, d: .1, wall: 1, y: 4.5 }, camlua: { n: 'Cấm lửa', g: 'Bảng hiệu', w: .75, d: .1, wall: 1, y: 2.05 },
   // one: món có việc trong game, chỉ có một cái. Xóa đi thì mở chức năng đó từ nút Tạm dừng.
-  banxe: { n: 'Bàn độ xe', g: 'Chỗ chơi', w: 2.7, d: 1.1, one: 1, c: 0x2456d6 }, maytinh: { n: 'Bàn máy tính', g: 'Chỗ chơi', w: 3.1, d: .9, one: 1 },
+  banxe: { n: 'Cầu nâng độ xe', g: 'Chỗ chơi', w: 3.9, d: 1, one: 1, c: 0x2368c4 }, maytinh: { n: 'Bàn máy tính', g: 'Chỗ chơi', w: 3.1, d: .9, one: 1 },
   buc1: { n: 'Bục bán số 1', g: 'Chỗ chơi', w: 1.8, d: 1.8, one: 1 }, buc2: { n: 'Bục bán số 2', g: 'Chỗ chơi', w: 1.8, d: 1.8, one: 1 }, buc3: { n: 'Bục bán số 3', g: 'Chỗ chơi', w: 1.8, d: 1.8, one: 1 },
   mine1: { n: 'Bục xe bạn 1', g: 'Chỗ chơi', w: 2.4, d: 1.06, one: 1, c: 0x7a3fb0 }, mine2: { n: 'Bục xe bạn 2', g: 'Chỗ chơi', w: 2.4, d: 1.06, one: 1, c: 0x7a3fb0 }, mine3: { n: 'Bục xe bạn 3', g: 'Chỗ chơi', w: 2.4, d: 1.06, one: 1, c: 0x7a3fb0 }, mine4: { n: 'Bục xe bạn 4', g: 'Chỗ chơi', w: 2.4, d: 1.06, one: 1, c: 0x7a3fb0 },
   pallet1: { n: 'Chỗ nhận xe 1', g: 'Chỗ chơi', w: 2.2, d: 1, one: 1 }, pallet2: { n: 'Chỗ nhận xe 2', g: 'Chỗ chơi', w: 2.2, d: 1, one: 1 }, pallet3: { n: 'Chỗ nhận xe 3', g: 'Chỗ chơi', w: 2.2, d: 1, one: 1 }, vachnhan: { n: 'Vạch nhận xe', g: 'Chỗ chơi', w: 4.6, d: 3.7, flat: 1 },
   colan: { n: 'Cô Lan', g: 'Chỗ chơi', w: .6, d: .6, one: 1, flat: 1, walk: 1 },
-  dentran: { n: 'Đèn chụp', g: 'Đèn', w: .9, d: .9, y: 5.9, up: 1, c: 0x2456d6 }, denroi: { n: 'Đèn rọi', g: 'Đèn', w: .5, d: .5, y: 5.9, up: 1, c: 0x2f3542 }, dentron: { n: 'Đèn tròn', g: 'Đèn', w: 1, d: 1, y: 5.9, up: 1, c: 0xf6efe0 },
+  dentuyp: { n: 'Đèn tuýp', g: 'Đèn', w: 3, d: .3, y: 5.9, up: 1 }, dentran: { n: 'Đèn chụp', g: 'Đèn', w: .9, d: .9, y: 5.9, up: 1, c: 0x2456d6 }, denroi: { n: 'Đèn rọi', g: 'Đèn', w: .5, d: .5, y: 5.9, up: 1, c: 0x2f3542 }, dentron: { n: 'Đèn tròn', g: 'Đèn', w: 1, d: 1, y: 5.9, up: 1, c: 0xf6efe0 },
   ke: { n: 'Kệ phụ tùng', g: 'Đồ gara', w: 4.5, d: .6 }, tudo: { n: 'Tủ đồ nghề', g: 'Đồ gara', w: 1.15, d: .8, c: 0xd8352a }, banthosua: { n: 'Bàn thợ', g: 'Đồ gara', w: 2.05, d: .85, c: 0x2b7a9b }, lop: { n: 'Chồng lốp', g: 'Đồ gara', w: 1.1, d: 1.1 }, thung: { n: 'Thùng gỗ', g: 'Đồ gara', w: .85, d: .85 }, phuy: { n: 'Thùng phuy', g: 'Đồ gara', w: .7, d: .7, c: 0x2456d6 }, cup: { n: 'Cúp vàng', g: 'Đồ gara', w: .65, d: .65, c: 0x7a3fb0 }, loa: { n: 'Loa', g: 'Đồ gara', w: .6, d: .55, c: 0xe8402c },
   sofa: { n: 'Ghế sofa', g: 'Nội thất', w: 2.8, d: 1.05, c: 0x2b7a9b }, bantra: { n: 'Bàn trà', g: 'Nội thất', w: 1.45, d: .85 }, ghe: { n: 'Ghế xoay', g: 'Nội thất', w: .5, d: .5, c: 0xd8352a }, tivi: { n: 'Tivi', g: 'Nội thất', w: 1.85, d: .5 }, tusach: { n: 'Tủ sách', g: 'Nội thất', w: 2.3, d: .6 }, tuhoso: { n: 'Tủ hồ sơ', g: 'Nội thất', w: 1.5, d: .7, c: 0x2f7fc2 }, maynuoc: { n: 'Máy bán nước', g: 'Nội thất', w: 1, d: .8, c: 0xe8402c }, tulanh: { n: 'Tủ lạnh', g: 'Nội thất', w: .8, d: .7, c: 0x8ccac4 },
   cay: { n: 'Chậu cây', g: 'Cây và thảm', w: .6, d: .6, c: 0xd8673a }, caycau: { n: 'Cây cau', g: 'Cây và thảm', w: .6, d: .6, c: 0xf6efe0 }, xuongrong: { n: 'Xương rồng', g: 'Cây và thảm', w: .5, d: .5, c: 0xf4b52a }, tham: { n: 'Thảm vuông', g: 'Cây và thảm', w: 2.5, d: 2.5, flat: 1, c: 0x2f7fc2 }, thamtron: { n: 'Thảm tròn', g: 'Cây và thảm', w: 3, d: 3, flat: 1, c: 0xe8402c }, thamlon: { n: 'Thảm lớn', g: 'Cây và thảm', w: 7.3, d: 3.9, flat: 1, c: 0xd99a2b }, thamcaro: { n: 'Thảm ca rô', g: 'Cây và thảm', w: 3, d: 3, flat: 1 },
@@ -71,23 +74,39 @@ export const DECOR = {
   t_dayanh: { n: 'Dây ảnh xe', g: 'Tranh ảnh', w: 3.6, d: .1, wall: 1, y: 3.2, c: 0xffffff }, t_lan: { n: 'Ảnh kỷ niệm', g: 'Tranh ảnh', w: 1.95, d: .1, wall: 1, y: 2.4, c: 0xffd23f },
   bang: { n: 'Bảng chữ', g: 'Treo tường', w: 2, d: .1, wall: 1, y: 3, c: 0xd8352a, txt: 1 }, neon: { n: 'Chữ đèn neon', g: 'Treo tường', w: 2, d: .1, wall: 1, y: 3, c: 0x39c6ff, txt: 1 }, cuacuon: { n: 'Cửa cuốn', g: 'Treo tường', w: 3.6, d: .2, wall: 1, y: 1.4, c: 0xffd23f }, dongho: { n: 'Đồng hồ', g: 'Treo tường', w: .9, d: .1, wall: 1, y: 3, c: 0xd8352a }, lopxe: { n: 'Bánh xe treo', g: 'Treo tường', w: 1.1, d: .3, wall: 1, y: 2.4, c: 0xffd23f }, co: { n: 'Cờ ca rô', g: 'Treo tường', w: 5.9, d: .1, wall: 1, y: 2.3, c: 0x7a3fb0 }, dayco: { n: 'Dây cờ', g: 'Treo tường', w: 4.2, d: .1, wall: 1, y: 4, c: 0xffffff }, cuaso: { n: 'Cửa sổ', g: 'Treo tường', w: 2.3, d: .2, wall: 1, y: 2.35 }, bangkh: { n: 'Bảng kế hoạch', g: 'Treo tường', w: 2.8, d: .2, wall: 1, y: 2.35 },
 }
-export const DECOR_MAX = 120, WALL = { back: -5.44, left: -8.44, right: 18.44, front: 6.94 }
+export const DECOR_MAX = 160, WALL = { back: -5.44, left: -8.44, right: 18.44, front: 6.94 }
 const B = WALL.back
 // Chỗ chơi, đèn và biển có sẵn. Bản lưu cũ chưa có các món này trong danh sách nên được nối thêm vào.
 const LAN = { t: 'colan', x: 4.3, z: -2.2, r: 7 }
 const FIXED = [LAN,
-  { t: 'banxe', x: -4.3, z: 2, r: 0 }, { t: 'maytinh', x: 13.2, z: -4.7, r: 0 }, { t: 'ghe', x: 13.1, z: -3.65, r: 7 }, { t: 'buc1', x: 0, z: -3.1, r: 0 }, { t: 'buc2', x: -2.35, z: -2.8, r: 0 }, { t: 'buc3', x: 2.35, z: -2.8, r: 0 },
-  ...[-4.5, -3.1, -1.7, -.3].map((z, i) => ({ t: 'mine' + (i + 1), x: -6.5, z, r: 0 })), ...[2.4, 3.5, 4.6].map((z, i) => ({ t: 'pallet' + (i + 1), x: 5.8, z, r: 0 })), { t: 'vachnhan', x: 6.15, z: 3.5, r: 0 },
-  { t: 'cuacuon', x: 8.4, y: 1.4, z: 3.55, r: 6 }, { t: 'bang', x: 8.4, y: 3.35, z: 3.55, r: 6, s: .9, c: 0x1c2340, txt: 'KHU NHẬN XE' }, { t: 'bang', x: 8.4, y: 3.5, z: -.1, r: 6, s: .9, c: 0x1f6f78, txt: 'PHÒNG LÀM VIỆC' }, { t: 'bang', x: 8.6, y: 3.5, z: -.1, r: 2, s: .9, txt: 'GARA' },
-  ...[-4, 0, 4].map(x => ({ t: 'dentran', x, z: 0, r: 0 })), { t: 'denroi', x: 0, z: -2.4, r: 0 }, { t: 'denroi', x: -2.35, z: -2.1, r: 0 }, { t: 'denroi', x: 2.35, z: -2.1, r: 0 }, { t: 'dentron', x: 11.3, z: -.9, r: 0 }, { t: 'dentron', x: 15.6, z: -.9, r: 0 },
+  { t: 'banxe', x: -4.1, z: 2, r: 0 }, { t: 'maytinh', x: 13.2, z: -4.7, r: 0 }, { t: 'ghe', x: 13.1, z: -3.65, r: 7 }, { t: 'buc1', x: .7, z: -2.5, r: 0 }, { t: 'buc2', x: -1.65, z: -2.2, r: 0 }, { t: 'buc3', x: 3.05, z: -2.2, r: 0 },
+  ...[-4.7, -3.4, -2.1, -.8].map((z, i) => ({ t: 'mine' + (i + 1), x: -5.7, z, r: 0 })), ...[2.4, 3.5, 4.6].map((z, i) => ({ t: 'pallet' + (i + 1), x: 5.8, z, r: 0 })), { t: 'vachnhan', x: 6.15, z: 3.5, r: 0 },
+  { t: 'cuacuon', x: 8.4, y: 1.4, z: 3.55, r: 6, c: 0x4a4e56 }, { t: 'bang', x: 8.4, y: 3.4, z: 3.55, r: 6, s: .9, c: 0x1c2340, txt: 'KHU NHẬN XE' }, { t: 'bang', x: 8.4, y: 3.5, z: -.1, r: 6, s: .9, c: 0x1f6f78, txt: 'PHÒNG LÀM VIỆC' }, { t: 'bang', x: 8.6, y: 3.5, z: -.1, r: 2, s: .9, txt: 'GARA' },
+  { t: 'dentron', x: 11.3, z: -.9, r: 0 }, { t: 'dentron', x: 15.6, z: -.9, r: 0 },
 ]
-// Gara lúc đầu. r là hướng, mỗi nấc 45 độ: 0 quay ra trước, 2 quay sang phải, 6 quay sang trái.
+// Gara lúc đầu, kiểu xưởng độ có gác lửng. r là hướng, mỗi nấc 45 độ: 0 quay ra trước, 2 quay sang phải, 6 quay sang trái.
+const L = WALL.left, Q = WALL.right - 10
 export const DECOR_START = [...FIXED,
-  { t: 'ke', x: 0, z: -5.2, r: 0 }, { t: 'tudo', x: -3.4, z: -4.9, r: 0 }, { t: 'lop', x: 7.6, z: -4.7, r: 0 }, { t: 'thung', x: 6.5, z: -4.8, r: 0 }, { t: 'thung', x: -7.7, z: 4.4, r: 0 }, { t: 'thung', x: -7.6, z: 3.4, r: 1, s: .75 }, { t: 'thamlon', x: 0, z: -2.9, r: 0 }, { t: 'tham', x: 7.2, z: -.1, r: 0 },
-  { t: 'bang', x: 0, y: 5, z: B, r: 0, s: 1.3, txt: 'GARA CHÚ BẢY' }, { t: 'bang', x: 0, y: 3.85, z: B, r: 0, s: 1.1, c: 0x1d6b4f, txt: 'KHU TRƯNG BÀY' }, { t: 'bang', x: -5.9, y: 3.1, z: B, r: 0, s: .75, c: 0x7a3fb0, txt: 'XE TRƯNG BÀY CỦA BẠN' }, { t: 'co', x: WALL.left, y: 2.3, z: -2.4, r: 2 },
+  { t: 'gaclung', x: 0, z: -4.39, r: 0 }, { t: 'cauthang', x: -7.88, z: -1.12, r: 0 }, { t: 'dentuyp', x: -4.2, z: .6, r: 0 }, { t: 'dentuyp', x: 4.2, z: .6, r: 0 }, { t: 'dentuyp', x: 0, z: -2.6, r: 0 },
+  { t: 'tudungcu', x: -2.5, z: -5, r: 0 }, { t: 'maylop', x: -.2, z: -4.95, r: 0 }, { t: 'phuy', x: .85, z: -5, r: 0, c: 0x24272d }, { t: 'phuy', x: 1.58, z: -5, r: 0, c: 0x24272d }, { t: 'banthosua', x: 3.2, z: -4.95, r: 0 }, { t: 'tudo', x: 4.95, z: -4.95, r: 0 }, { t: 'phuy', x: 6, z: -5, r: 0, c: 0xe3b72e }, { t: 'kesat', x: 7.35, z: -5.1, r: 0 },
+  { t: 'thung', x: -7.8, z: -2.7, r: 0 }, { t: 'thung', x: -7.85, z: -1.9, r: 1, s: .75 }, { t: 'maynen', x: -7.6, z: 2, r: 1 }, { t: 'binhhoi', x: -8.05, z: 3.1, r: 2 }, { t: 'lop', x: -7.75, z: 4.5, r: 0 }, { t: 'hungdau', x: -1.5, z: 2.6, r: 0 }, { t: 'kich', x: -1.45, z: 1.5, r: 7 }, { t: 'dongco', x: 7.7, z: -3, r: 6 },
+  { t: 'bang', x: 0, y: 5.25, z: B, r: 0, s: 1.15, c: 0xc42a22, txt: 'GARA CHÚ BẢY' }, { t: 'h_tuning', x: -3.1, y: 4.8, z: B, r: 0 }, { t: 'h_piston', x: 3.1, y: 5, z: B, r: 0, s: .9 }, { t: 'lamgio', x: 7.6, y: 4.6, z: B, r: 0, s: .8 },
+  { t: 'h_voltaro', x: -5.6, y: 2.05, z: B, r: 0 }, { t: 'h_fyrostar', x: -.5, y: 2.35, z: B, r: 0 }, { t: 'h_stellaro', x: 1.9, y: 2.02, z: B, r: 0 }, { t: 'h_mirano', x: 4.4, y: 2.05, z: B, r: 0 }, { t: 'camlua', x: 5.75, y: 2.05, z: B, r: 0 },
+  { t: 'h_torvano', x: L, y: 4.35, z: 3.7, r: 2 }, { t: 'lamgio', x: L, y: 4.5, z: 1.5, r: 2 }, { t: 'camlua', x: L, y: 2.05, z: 3.2, r: 2 }, { t: 'binhcc', x: L, y: 1.75, z: 2.3, r: 2 }, { t: 'co', x: L, y: 4.6, z: -1.6, r: 2, s: .7, c: 0x24272d },
+  { t: 'h_solaro', x: Q, y: 4.9, z: 2.3, r: 6 }, { t: 'camlua', x: Q, y: 2.1, z: 5.9, r: 6 }, { t: 'binhcc', x: Q, y: 1.2, z: 5.9, r: 6 }, { t: 'h_torvano', x: Q, y: 4.9, z: -3, r: 6, s: .7 },
   { t: 'cuaso', x: 10.3, y: 2.35, z: B, r: 0 }, { t: 'bang', x: 13.2, y: 2.75, z: B, r: 0, s: .85, c: 0xc2487a, txt: 'CHỢ XE ONLINE' }, { t: 'bangkh', x: 16.5, y: 2.35, z: B, r: 0 }, { t: 'tuhoso', x: 10.4, z: -5.1, r: 0 }, { t: 'tusach', x: 18.2, z: -3.1, r: 6 }, { t: 'thamlon', x: 15.9, z: .9, r: 2, s: .5, c: 0xe9694a }, { t: 'sofa', x: 17.75, z: .9, r: 6 }, { t: 'bantra', x: 15.9, z: .9, r: 2 }, { t: 'cay', x: 9.15, z: 2.35, r: 0 }, { t: 'cay', x: 18, z: -1.25, r: 0, s: .8 }, { t: 'cay', x: 15.1, z: -5, r: 0, s: .7 },
 ]
-export const decorOf = s => !s.decor ? DECOR_START : s.decorV > 2 ? s.decor : [...(s.decorV ? [LAN] : FIXED), ...s.decor]
+// Các món bày sẵn của gara kiểu cũ: món, chỗ đặt.
+const OLD = new Set('colan,4.3,-2.2|banxe,-4.3,2|maytinh,13.2,-4.7|ghe,13.1,-3.65|buc1,0,-3.1|buc2,-2.35,-2.8|buc3,2.35,-2.8|mine1,-6.5,-4.5|mine2,-6.5,-3.1|mine3,-6.5,-1.7|mine4,-6.5,-0.3|pallet1,5.8,2.4|pallet2,5.8,3.5|pallet3,5.8,4.6|vachnhan,6.15,3.5|cuacuon,8.4,3.55|bang,8.4,3.55|bang,8.4,-0.1|bang,8.6,-0.1|dentran,-4,0|dentran,0,0|dentran,4,0|denroi,0,-2.4|denroi,-2.35,-2.1|denroi,2.35,-2.1|dentron,11.3,-0.9|dentron,15.6,-0.9|ke,0,-5.2|tudo,-3.4,-4.9|lop,7.6,-4.7|thung,6.5,-4.8|thung,-7.7,4.4|thung,-7.6,3.4|thamlon,0,-2.9|tham,7.2,-0.1|bang,0,-5.44|bang,-5.9,-5.44|co,-8.44,-2.4|cuaso,10.3,-5.44|bang,13.2,-5.44|bangkh,16.5,-5.44|tuhoso,10.4,-5.1|tusach,18.2,-3.1|thamlon,15.9,0.9|sofa,17.75,0.9|bantra,15.9,0.9|cay,9.15,2.35|cay,18,-1.25|cay,15.1,-5'.split('|'))
+const size = o => { const D = DECOR[o.t], k = o.s ?? 1, t = o.r % 4 == 2; return [(t ? D.d : D.w) * k, (t ? D.w : D.d) * k] }
+const touch = (a, b) => { const [w, d] = size(a), [e, f] = size(b); return Math.abs(a.x - b.x) < (w + e) / 2 - .05 && Math.abs(a.z - b.z) < (d + f) / 2 - .05 }
+// Bản lưu từ trước khi gara đổi kiểu: bày theo kiểu mới, giữ các món người chơi tự thêm nếu chỗ đó còn trống.
+function renew(old) {
+  const own = old.filter(o => !DECOR[o.t].one && !OLD.has(`${o.t},${o.x},${o.z}`)).map(o => DECOR[o.t].wall && o.r == 0 && o.x < 8.5 && Math.abs((o.y ?? DECOR[o.t].y) - 3) < 1.5 ? { ...o, y: (o.y ?? DECOR[o.t].y) < 3 && Math.abs(o.x + 2.5) > 2 ? 1.9 : 4.7 } : o), floor = o => !DECOR[o.t].wall && !DECOR[o.t].up && !DECOR[o.t].flat
+  const wall = (a, b) => DECOR[a.t].wall && DECOR[b.t].wall && a.r == b.r && Math.hypot(a.x - b.x, a.z - b.z) < (DECOR[a.t].w * (a.s ?? 1) + DECOR[b.t].w * (b.s ?? 1)) / 2 && Math.abs((a.y ?? DECOR[a.t].y) - (b.y ?? DECOR[b.t].y)) < 1, must = DECOR_START.filter(o => DECOR[o.t].one || o.t == 'cauthang')
+  const keep = own.filter(o => !floor(o) || !must.some(m => floor(m) && touch(o, m))); return [...DECOR_START.filter(o => must.includes(o) || !keep.some(q => floor(o) && floor(q) && touch(o, q) || wall(o, q))), ...keep].slice(0, DECOR_MAX)
+}
+export const decorOf = s => !s.decor ? DECOR_START : s.decorV > 3 ? s.decor : renew(s.decor)
 const num = (v, a, b) => { need(Number.isFinite(v), 'Vị trí không hợp lệ'); return Math.round(Math.max(a, Math.min(b, v)) * 100) / 100 }
 const cleanDecor = o => {
   const D = o && typeof o.t == 'string' && Object.hasOwn(DECOR, o.t) ? DECOR[o.t] : fail('Không có món này'); need(Number.isInteger(o.r) && o.r >= 0 && o.r < 8, 'Hướng không hợp lệ')
@@ -144,7 +163,7 @@ export const tinMatches = (s, p) => !!s.tin.want && sameWant(s.tin.want, p) && p
 export const ordered = (s, id) => !!s.orders?.includes(id)
 export const arrived = (s, id) => !!s.dock?.includes(id) // đã giao tới khu nhận xe, chờ người chơi ra nhận
 export const newBikes = s => s.origin ? Object.keys(BIKES).filter(id => !s.bikes.some(b => b.id == id)).sort((a, b) => BIKES[a].price - BIKES[b].price) : []
-// Nơi trưng bày xe của bạn: mỗi bục giữ id một xe hoặc null. Xe đang dùng nằm ở bàn độ xe, xe không bày thì cất trong kho xe.
+// Nơi trưng bày xe của bạn: mỗi bục giữ id một xe hoặc null. Xe đang dùng nằm ở cầu nâng, xe không bày thì cất trong kho xe.
 export const SHELF = 4
 export const shelf = s => s.show ?? Array.from({ length: SHELF }, (_, i) => s.bikes.filter(b => b.id != s.current)[i]?.id ?? null)
 export const forSale = s => s.sale ?? []
@@ -167,7 +186,7 @@ export function objective(s) {
   if (q == 'new') return { to: 'tu', text: 'Nói chuyện với bác Tư' }
   if (q == 'active') {
     if (brakeQuestDone(s)) return { to: 'tu', text: 'Báo cho bác Tư: phanh đã thay xong' }
-    if (s.store.some(p => p.type == 'brake' && !p.old && partPoints(p) > 4)) return { to: 'garage', text: 'Về gara, tới bàn độ xe và lắp phanh mới' }
+    if (s.store.some(p => p.type == 'brake' && !p.old && partPoints(p) > 4)) return { to: 'garage', text: 'Về gara, tới cầu nâng và lắp phanh mới' }
     return { to: 'yard', text: 'Vào Bãi Phế Liệu tìm bộ phanh tốt hơn' }
   }
   if (s.dock?.length) return { to: 'garage', text: `${BIKES[s.dock[0]].name} đã giao tới, về khu nhận xe ở gara để nhận` }
@@ -219,7 +238,7 @@ const ACTIONS = {
     const slots = {}; for (const k of SLOTS) slots[k] = { ...part(s, k, 1, 40), old: 1 }
     s.bikes.push({ id: a.id, slots, kit: false }); s.origin = s.current = a.id; s.show = Array(SHELF).fill(null); stockSale(s, 'tiachop')
   },
-  decor(s, a) { if (a.list == null) { delete s.decor; delete s.decorV; return } const one = new Set(); need(Array.isArray(a.list) && a.list.length <= DECOR_MAX, `Gara để được tối đa ${DECOR_MAX} món`); s.decor = a.list.map(cleanDecor); for (const o of s.decor) if (DECOR[o.t].one) { need(!one.has(o.t), `${DECOR[o.t].n} chỉ có một cái`); one.add(o.t) } s.decorV = 3 },
+  decor(s, a) { if (s.decor && !(s.decorV > 3)) s.decorCu = s.decor; if (a.list == null) { delete s.decor; delete s.decorV; return } const one = new Set(); need(Array.isArray(a.list) && a.list.length <= DECOR_MAX, `Gara để được tối đa ${DECOR_MAX} món`); s.decor = a.list.map(cleanDecor); for (const o of s.decor) if (DECOR[o.t].one) { need(!one.has(o.t), `${DECOR[o.t].n} chỉ có một cái`); one.add(o.t) } s.decorV = 4 },
   setLook(s, a) { s.look = cleanLook(a.look) },
   setBike(s, a) {
     bikeOf(s, a.id); if (a.id == s.current) return; const was = s.current, i = s.show.indexOf(a.id); s.current = a.id
@@ -227,7 +246,7 @@ const ACTIONS = {
   },
   showBike(s, a) {
     need(Number.isInteger(a.slot) && a.slot >= 0 && a.slot < SHELF, 'Không có bục này'); if (a.id == null) { s.show[a.slot] = null; return }
-    bikeOf(s, a.id); need(a.id != s.current, 'Xe đang dùng nằm ở bàn độ xe'); const i = s.show.indexOf(a.id); if (i >= 0) s.show[i] = s.show[a.slot]; s.show[a.slot] = a.id
+    bikeOf(s, a.id); need(a.id != s.current, 'Xe đang dùng nằm ở cầu nâng'); const i = s.show.indexOf(a.id); if (i >= 0) s.show[i] = s.show[a.slot]; s.show[a.slot] = a.id
   },
   acceptQuest(s, a) { need(a.id in s.quests && s.quests[a.id] == 'new', 'Nhiệm vụ này đã nhận'); if (a.id == 'brake') need(s.trial, 'Chạy thử trước đã'); s.quests[a.id] = 'active' },
   claimQuest(s, a, ev) {

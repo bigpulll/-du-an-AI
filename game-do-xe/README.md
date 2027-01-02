@@ -14,7 +14,7 @@ Bấm đúp `choi-game.bat`. Trình duyệt tự mở `http://127.0.0.1:8790`. K
 | | `backend/server.js` | Máy chủ và SQLite, chỉ nghe ở máy này |
 | Front-end | `frontend/js/scenes.js`, `world.js`, `models.js`, `bikes.js`, `details.js`, `hero.js` | Gara, khu phố, bãi phế liệu, đường đua, nhân vật, xe |
 | | `frontend/js/physics.js`, `maps.js`, `crowd.js` | Cách xe chạy, đối thủ máy, bản đồ, người dân đi lại |
-| | `frontend/js/decor.js` | Hình của từng món trang trí trong chế độ Sửa gara. Danh mục và cách bày lúc đầu nằm ở `DECOR`, `DECOR_START` trong `backend/rules.js` |
+| | `frontend/js/decor.js`, `xuong.js` | Hình của từng món trang trí trong chế độ Sửa gara. Danh mục và cách bày lúc đầu nằm ở `DECOR`, `DECOR_START` trong `backend/rules.js` |
 | | `frontend/js/ui.js`, `main.js`, `sound.js` | Bảng, lời thoại, phím bấm, âm thanh |
 | Cầu nối | `frontend/js/api.js` | Gửi lệnh tới máy chủ. Khi mở bằng link thì chạy chính `rules.js` trong trang |
 
@@ -34,6 +34,8 @@ Mở game rồi chọn "Lái thử cả 17 xe", hoặc bấm Tạm dừng ở ga
 
 ## Gara
 
+- Kiểu xưởng độ có gác lửng: khung nhà, mái, máy móc và bảng hiệu nằm ở `frontend/js/xuong.js`. Tên hãng trên bảng hiệu do game tự đặt. Gác và cầu thang mới để trang trí, chưa leo lên được.
+- Bản lưu đã sửa gara từ trước (`decorV` dưới 4) được bày lại theo kiểu này, giữ các món người chơi tự thêm. Cách bày cũ còn nằm trong `decorCu`.
 - Khu trưng bày ở giữa bán xe cũ ngẫu nhiên: ba bục xếp theo giá, bục 1 cao nhất, bục 3 rẻ nhất, mua là dùng được ngay. Đổi xe sau mỗi `SALE_EVERY` chuyến tìm đồ.
 - Máy tính trong phòng làm việc (cửa bên phải gara) bán xe mới: trả tiền khi đặt, xe tới khu nhận xe sau một chuyến tìm đồ hoặc một giải đua, ra đó bấm E để nhận.
 - Kéo chuột để xoay ngang, xoay dọc góc nhìn.

@@ -3,6 +3,7 @@ import { T, PI, V, M, Kit } from './models.js'
 import { makeHero, pose } from './hero.js'
 import { col, glow, rng, paint, sign, put, crate, tires, blob } from './world.js'
 import { DECOR, BIKES } from '../backend/rules.js'
+import { XUONG } from './xuong.js'
 
 export const LAN_LOOK = { hair: 'bob', hairC: 0x2a1b17, skin: 0xffdcc0, outfit: 'thun', top: 0xe77aa0, helmet: 'khong', mood: 'vui', iris: 0x5b3f2a }
 const FONT = "'Baloo 2', sans-serif"
@@ -55,7 +56,7 @@ const MAKE = {
   buc1: podium(1, .62, 0xffc42e), buc2: podium(2, .42, 0xb9c4d4), buc3: podium(3, .24, 0xd08a4e), mine1: mine, mine2: mine, mine3: mine, mine4: mine, pallet1: pallet, pallet2: pallet, pallet3: pallet,
   // hình đứng yên của cô Lan, dùng lúc sửa gara; lúc chơi thì cảnh gara vẽ cô đang đi lại
   colan(k, g) { const h = makeHero(LAN_LOOK); pose(h, null, 0, {}); h.traverse(o => o.userData = {}); h.rotation.y = -PI / 2; g.add(h) },
-  banxe(k, g, c) { k.box([0, .06, 0], [2.9, .12, 1.3], col(c)).box([0, .13, 0], [2.6, .03, 1], M.metal) },
+  ...XUONG,
   maytinh(k, g) {
     const x = 0, z = 0, X = 0; k.box([x, .74, z], [3, .07, .8], M.brown); for (const a of [-1.42, 1.42]) k.box([x + a, .36, z], [.07, .74, .72], M.brown); k.box([x, .5, z - .36], [2.8, .42, .04], M.brown); k.box([x + .42, .3, z + .05], [.2, .44, .46], M.black).box([x + .42, .42, z + .29], [.12, .03, .02], glow(0x39e0a0)).box([x, .8, z - .1], [.34, .03, .2], M.black).box([x, .9, z - .14], [.06, .2, .05], M.black).box([x, 1.24, z - .12], [.92, .58, .06], M.black).box([x - .04, .79, z + .18], [.5, .03, .17], col(0xf6efe0)).box([x + .34, .79, z + .18], [.08, .03, .12], col(0xf6efe0))
       const m = paint(512, 300, q => { q.fillStyle = '#0f2f6e'; q.fillRect(0, 0, 512, 300); q.fillStyle = '#ffd23f'; q.fillRect(0, 0, 512, 62); q.fillStyle = '#0b2455'; q.font = '800 40px sans-serif'; q.textAlign = 'center'; q.fillText('CHỢ XE', 256, 46); for (let i = 0; i < 3; i++) { q.fillStyle = '#f6efe0'; q.fillRect(24 + i * 160, 84, 144, 120); q.fillStyle = ['#ffb400', '#e8402c', '#3b9b7a'][i]; q.fillRect(56 + i * 160, 118, 80, 26); q.fillStyle = '#1c2340'; for (const u of [62, 130]) { q.beginPath(); q.arc(u + i * 160, 160, 19, 0, 7); q.fill() } q.fillStyle = '#39c98a'; q.fillRect(24 + i * 160, 220, 144, 44) } }); g.add(put(new T.Mesh(new T.PlaneGeometry(.84, .5), new T.MeshBasicMaterial({ map: m })), x, 1.24, z - .085))

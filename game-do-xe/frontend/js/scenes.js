@@ -8,6 +8,7 @@ import { stats, currentBike, ready, forSale, shelf, decorOf, DECOR, DECOR_START,
 import { engine, slide, sfx } from './sound.js'
 import { Crowd } from './crowd.js'
 import { makeDecor, footprint, blocks, place, LAN_LOOK } from './decor.js'
+import { wall, roof, frame, concrete, fade, ROOM_H } from './xuong.js'
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, x, z) => Math.hypot(a.x - x, a.z - z)
 export const CAST = {
@@ -56,18 +57,17 @@ class Place {
 
 // ---------- Gara ----------
 // Chỗ chơi là các món trong danh sách trang trí, dời hay xóa được: bục bán buc1 tới buc3, bục xe của bạn mine1 tới mine4, pallet, bàn độ xe, bàn máy tính.
-const TOP = { buc1: .62, buc2: .42, buc3: .24, mine: .225, pallet: .17, banxe: .15 }, HOME = Object.fromEntries(DECOR_START.map(o => [o.t, o])), SALE = ['buc1', 'buc2', 'buc3'], MINE = ['mine1', 'mine2', 'mine3', 'mine4'], DOCK = ['pallet1', 'pallet2', 'pallet3']
+const TOP = { buc1: .62, buc2: .42, buc3: .24, mine: .225, pallet: .17, banxe: .43 }, HOME = Object.fromEntries(DECOR_START.map(o => [o.t, o])), SALE = ['buc1', 'buc2', 'buc3'], MINE = ['mine1', 'mine2', 'mine3', 'mine4'], DOCK = ['pallet1', 'pallet2', 'pallet3']
 // Phòng làm việc nối dài bên phải gara. Cửa thông nằm ở z từ -1.5 tới 1.3.
 const OFFICE = { x0: 8.5, x1: 18.5, z0: -5.5, z1: 3, door: [-1.5, 1.3] }, inOffice = p => p.x > OFFICE.x0
 export class Garage extends Place {
   constructor(G) {
-    super(G); const sc = this.sc; sc.background = new T.Color(0x5b3a1c); this.sun = lights(sc, { dir: [5, 15, 11], span: 11, a: .62, s: .62 }); this.mark.scale.setScalar(.5)
-    const tile = paint(256, 256, g => { for (let i = 0; i < 4; i++) { g.fillStyle = i == 0 || i == 3 ? '#b9543c' : '#c4614a'; g.fillRect(i % 2 * 128, (i >> 1) * 128, 128, 128); g.strokeStyle = '#96402d'; g.lineWidth = 4; g.strokeRect(i % 2 * 128, (i >> 1) * 128, 128, 128) } }); tile.wrapS = tile.wrapT = T.RepeatWrapping; tile.repeat.set(9, 7)
-    ground(sc, 17, 14, new T.MeshLambertMaterial({ map: tile }), 0, 0, 1)
-    const wall = new T.MeshLambertMaterial({ color: 0xffcf5e }), side = new T.MeshLambertMaterial({ color: 0xe9ad38 }), P = (w, h, x, y, z, ry, m) => { const q = put(new T.Mesh(new T.PlaneGeometry(w, h), m), x, y, z, ry); q.receiveShadow = true; sc.add(q); return q }
-    P(17, 6, 0, 3, -5.5, 0, wall); P(14, 6, -8.5, 3, 1, PI / 2, side); P(17, .4, 0, .2, -5.48, 0, new T.MeshLambertMaterial({ color: 0xd99a2b }))
+    super(G); const sc = this.sc; sc.background = new T.Color(0x1d2026); this.sun = lights(sc, { amb: 0xf4f6ff, dir: [5, 15, 11], span: 11, a: .56, s: .56 }); this.mark.scale.setScalar(.5)
+    const floor = concrete(); floor.repeat.set(17 / 8, 14 / 8); ground(sc, 17, 14, new T.MeshLambertMaterial({ map: floor }), 0, 0, 1)
+    const P = (w, h, x, y, z, ry, m) => { const q = put(new T.Mesh(new T.PlaneGeometry(w, h), m), x, y, z, ry); q.receiveShadow = true; sc.add(q); return q }, H = ROOM_H
+    sc.add(wall(17, H, 0, H / 2, -5.5, 0), wall(12.5, H, -8.5, H / 2, .75, PI / 2, 0xe4e6ea), frame()); this.roof = roof(); sc.add(this.roof)
     // tường trước chỉ thấy khi xoay máy quay vào trong
-    P(17, 6, 0, 3, 7, PI, wall); P(6.4, 3.9, 0, 1.95, 6.98, PI, new T.MeshLambertMaterial({ map: paint(64, 256, (g, w, h) => { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#57a0da' : '#2f7fc2'; g.fillRect(0, i * h / 12, w, h / 12 + 1) } }) })); sc.add(put(sign('RA PHỐ', 3, .8, { bg: '#163f8c' }), 0, 4.5, 6.9, PI))
+    sc.add(wall(17, H, 0, H / 2, 7, PI)); P(6.4, 3.9, 0, 1.95, 6.98, PI, new T.MeshLambertMaterial({ map: paint(64, 256, (g, w, h) => { for (let i = 0; i < 20; i++) { g.fillStyle = i % 2 ? '#b4bac3' : '#98a0ab'; g.fillRect(0, i * h / 20, w, h / 20 + 1) } }) })); sc.add(put(sign('RA PHỐ', 3, .8, { bg: '#163f8c' }), 0, 4.5, 6.9, PI))
     const k = new Kit(); this.office(k, P, sc)
     sc.add(k.build()); this.door = put(sign('RA PHỐ', 2.4, .66, { bg: '#163f8c' }), 0, .03, 3.9); this.door.rotation.set(-PI / 2, 0, 0); sc.add(this.door)
     this.map = { size: [18.1, 5.1], solid: [[-13.1, 0, 10, 14], [8.5, (OFFICE.z0 + OFFICE.door[0]) / 2, .3, OFFICE.door[0] - OFFICE.z0], [8.5, (OFFICE.door[1] + 7) / 2, .3, 7 - OFFICE.door[1]], [13.7, OFFICE.z1 + 1.8, 10.2, 4]] }; this.fixed = this.map.solid.length; this.orb = { f: null, a: 0, p: 0, a0: 0, p0: 0 }
@@ -84,7 +84,7 @@ export class Garage extends Place {
   free(o) {
     const D = DECOR[o.t], k = o.s ?? 1, H = D.one && HOME[o.t]; if (H && !this.list.some(q => { const f = footprint(q); return f && Math.abs(f[0] - H.x) < (f[2] + D.w) / 2 - .05 && Math.abs(f[1] - H.z) < (f[3] + D.d) / 2 - .05 })) return { x: H.x, z: H.z, r: H.r } // chỗ cũ còn trống thì đặt lại chỗ cũ
     const cx = this.room ? 13.5 : 1, X = this.room ? [9.4, 17.6] : [-7.6, 7.6], best = { d: 1e9, x: cx, z: 1.4 }
-    if (D.wall) { const y = o.y ?? D.y, on = this.list.filter(q => DECOR[q.t].wall && q.r == 0); let b = { d: 1e9, x: cx, y }; for (const h of [y, 2.2, 3.1, 4.1, 5]) for (let x = X[0]; x <= X[1]; x += .4) { const d = Math.abs(x - cx) + Math.abs(h - y) * 3; if (d < b.d && !on.some(q => Math.abs(q.x - x) < (Math.max(DECOR[q.t].w * (q.s ?? 1), (q.txt?.length ?? 0) * .27) + Math.max(D.w, 2) * k) / 2 && Math.abs((q.y ?? DECOR[q.t].y) - h) < .95)) b = { d, x, y: h } } return { x: b.x, y: b.y, z: WALL.back, r: 0 } }
+    if (D.wall) { const y = o.y ?? D.y, on = this.list.filter(q => DECOR[q.t].wall && q.r == 0); let b = { d: 1e9, x: cx, y }; for (const h of this.find('gaclung') && !this.room ? [y < 3 ? 1.9 : 4.7, 1.9, 4.7] : [y, 2.2, 3.1, 4.1, 5]) for (let x = X[0]; x <= X[1]; x += .4) { const d = Math.abs(x - cx) + Math.abs(h - y) * 3; if (d < b.d && !on.some(q => Math.abs(q.x - x) < (Math.max(DECOR[q.t].w * (q.s ?? 1), (q.txt?.length ?? 0) * .27) + Math.max(D.w, 2) * k) / 2 && Math.abs((q.y ?? DECOR[q.t].y) - h) < .95)) b = { d, x, y: h } } return { x: b.x, y: b.y, z: WALL.back, r: 0 } }
     const [, , w, d] = footprint(o) ?? [0, 0, D.w * k, D.d * k], z1 = this.room ? 2.6 : 5
     for (let x = X[0]; x <= X[1]; x += .3) for (let z = -4.6; z <= z1; z += .3) { const q = Math.hypot(x - cx, z - 1); if (q < best.d && Math.hypot(x, z - 3.9) > 1.6 && !this.map.solid.some(s => Math.abs(s[0] - x) < (s[2] + w) / 2 + .1 && Math.abs(s[1] - z) < (s[3] + d) / 2 + .1)) Object.assign(best, { d: q, x, z }) }
     return { x: best.x, z: best.z }
@@ -99,7 +99,8 @@ export class Garage extends Place {
   pointer(kind, nx, ny, cam) {
     const R = this.ray ??= new T.Raycaster(); R.setFromCamera({ x: nx, y: ny }, cam); const D = this.drag
     if (kind == 'down') {
-      let o = R.intersectObjects([...this.decor.children, ...this.bikes.children].filter(g => g.visible), true).find(h => h.object.material.side != T.BackSide)?.object; while (o && o.parent != this.decor && o.parent != this.bikes) o = o.parent
+      const hits = R.intersectObjects([...this.decor.children, ...this.bikes.children].filter(g => g.visible), true).filter(h => h.object.material.side != T.BackSide); let o = (hits.find(h => !h.object.material.transparent || h.object.material.opacity > .2) ?? hits[0])?.object; // gác đang mờ thì ưu tiên món phía dưới
+       while (o && o.parent != this.decor && o.parent != this.bikes) o = o.parent
       if (o?.parent == this.bikes) o = o.userData.t ? this.decor.children[this.list.findIndex(q => q.t == o.userData.t)] : null // bấm vào xe là chọn bục của xe
       this.sel = o ? o.userData.i : -1; this.mark1(); this.drag = null; if (o) { const q = this.list[this.sel], a = this.aimAt(q, R.ray); this.drag = { dx: a ? q.x - a.x : 0, dz: a ? q.z - a.z : 0, dy: a ? (q.y ?? 0) - a.y : 0, moved: false } } return !!o
     }
@@ -128,12 +129,12 @@ export class Garage extends Place {
   }
   // Phòng làm việc: bàn máy tính sát tường sau, bảng kế hoạch, cửa sổ, tủ sách, góc tiếp khách.
   office(k, P, sc) {
-    const { x0, x1, z0, z1, door: [a, b] } = OFFICE, W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lam = c => new T.MeshLambertMaterial({ color: c }), teal = lam(0x8ccac4), teal2 = lam(0x6fb3ae), dark = lam(0x2f6f78), gold = lam(0xe9ad38)
+    const { x0, x1, z0, z1, door: [a, b] } = OFFICE, W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lam = c => new T.MeshLambertMaterial({ color: c }), teal = lam(0x8ccac4), teal2 = lam(0x6fb3ae), dark = lam(0x2f6f78)
     const wood = paint(256, 256, g => { const r = rng(12); for (let i = 0; i < 4; i++) { g.fillStyle = ['#c98d55', '#c08349', '#d0965e', '#b97c44'][i]; g.fillRect(0, i * 64, 256, 64); g.fillStyle = '#8d5a2c'; g.fillRect(0, i * 64, 256, 3); g.fillRect(40 + r() * 170, i * 64, 3, 64) } }); wood.wrapS = wood.wrapT = T.RepeatWrapping; wood.repeat.set(4, 4)
     ground(sc, W, D, new T.MeshLambertMaterial({ map: wood }), 0, cx, cz)
     P(W, 6, cx, 3, z0, 0, teal); P(W, 1, cx, .5, z0 + .02, 0, dark); P(D, 6, x1, 3, cz, -PI / 2, teal2); P(D, 1, x1 - .02, .5, cz, -PI / 2, dark); P(W, 6, cx, 3, z1, PI, teal); P(W, 1, cx, .5, z1 - .02, PI, dark)
     // vách ngăn có cửa: mỗi bên một mặt, chỉ hiện mặt của phòng đang đứng để máy quay không bị che
-    this.split = [-1, 1].map(s => { const g = new T.Group(), ry = s * PI / 2, x = x0 + s * .06, m = s < 0 ? gold : teal2; for (const [p, q] of [[z0, a], [b, s < 0 ? 8 : z1]]) g.add(P(q - p, 6, x, 3, (p + q) / 2, ry, m)); g.add(P(b - a, 3.1, x, 4.45, (a + b) / 2, ry, m)); sc.add(g); return g })
+    this.split = [-1, 1].map(s => { const g = new T.Group(), ry = s * PI / 2, x = x0 + s * .06, R = ROOM_H, put = (w, h, y, z) => g.add(s < 0 ? wall(w, h, x, y, z, ry, 0xe4e6ea) : P(w, h, x, y, z, ry, teal2)); for (const [p, q] of [[z0, a], [b, s < 0 ? 7 : z1]]) put(q - p, R, R / 2, (p + q) / 2); put(b - a, R - 2.9, (R + 2.9) / 2, (a + b) / 2); sc.add(g); return g })
     for (const z of [a, b]) k.box([x0, 1.45, z], [.3, 2.9, .14], M.brown); k.box([x0, 2.93, (a + b) / 2], [.32, .14, b - a + .28], M.brown)
   }
   refresh() { this.key = null; this.layout(decorOf(this.G.state)) }
@@ -188,27 +189,28 @@ export class Garage extends Place {
     this.t += dt; const G = this.G, s = G.state, w = this.w, f = G.focus, O = this.orb; if (O.f != f) { if (!O.f) { O.a0 = O.a; O.p0 = O.p } O.f = f; O.a = f ? 0 : O.a0; O.p = f ? 0 : O.p0 }
     if (input.drag) { O.a -= input.dx * .006; O.p += input.dy * .005 }
     w.update(dt, f || G.ui.busy ? { x: 0, y: 0 } : input, -PI / 2 - O.a, this.map, this.t)
-    const off = f == 'edit' ? !!this.room : inOffice(w); this.box.visible = f == 'edit' && this.sel >= 0; for (const g of this.decor.children) { const o = this.list[g.userData.i], x = o.x; g.visible = !(DECOR[o.t].wall && o.r == 4 && cam.position.z > o.z) && (x < 8.2 || x > 8.8 || (x > 8.5) == off) && (f == 'edit' || this.list[g.userData.i].t != 'colan') } for (const g of this.bikes.children) if (g.userData.tune) g.visible = f == 'tune'; this.split[0].visible = !off; this.split[1].visible = off; if (this.soon) this.soon.visible = !off; this.sun(off ? 13 : 0, 0)
+    const off = f == 'edit' ? !!this.room : inOffice(w); this.box.visible = f == 'edit' && this.sel >= 0; for (const g of this.decor.children) { const o = this.list[g.userData.i], x = o.x; g.visible = !(DECOR[o.t].wall && o.r == 4 && cam.position.z > o.z) && (x < 8.2 || x > 8.8 || (x > 8.5) == off) && (f == 'edit' || this.list[g.userData.i].t != 'colan') } for (const g of this.bikes.children) if (g.userData.tune) g.visible = f == 'tune'; this.split[0].visible = !off; this.split[1].visible = off; if (this.soon) this.soon.visible = !off; this.roof.visible = !off && f != 'edit' && cam.position.y < 6; for (const g of this.decor.children) { const o = this.list[g.userData.i]; if (DECOR[o.t].over) fade(g, f == 'edit' && this.sel != g.userData.i) } this.sun(off ? 13 : 0, 0)
     const greet = f == 'intro' || !s.origin; if (greet) { this.lan.visible = true; put(this.lan, 3.1, 0, 1.5, -PI * .75); this.lan.scale.setScalar(1); this.walk = null; pose(this.lan, null, this.t, { act: f == 'intro' ? 'vay' : '' }) } else this.stroll(dt, w, f); let want, look, c = null
     if (f == 'choose') { const g = this.dusty[G.pick].position; want = V(g.x * .9 + .5, g.y + 1.25, g.z + 4.6); look = V(g.x + .55, g.y + .5, g.z); c = g }
-    else if (f == 'tune') [want, look, c] = this.view(['banxe'], [1.5, 1.35, 4.1], [.95, .62, 0])
+    else if (f == 'tune') [want, look, c] = this.view(['banxe'], [1.5, 1.6, 4.3], [.95, .85, 0])
     else if (f == 'sale') [want, look, c] = this.view(SALE, [1.7, 2.7, 8.1], [1.7, 1, -.1])
     else if (f == 'edit') { // thấy trọn phòng trong phần màn hình không bị bảng che; W A S D dời khung nhìn, lăn chuột để lại gần
       const [x0, x1, z0, z1] = this.bounds(this.room), P = this.pan ??= { x: 0, z: 0, k: 1 }, a = O.a, v = dt * 8 * P.k; P.x += (input.x * Math.cos(a) - input.y * Math.sin(a)) * v; P.z += (-input.x * Math.sin(a) - input.y * Math.cos(a)) * v
       const X = (x0 + x1) / 2, Z = (z0 + z1) / 2, W = innerWidth, H = innerHeight, side = Math.min(470, W * .6); P.x = Math.max(x0 - X, Math.min(x1 - X, P.x)); P.z = Math.max(z0 - Z, Math.min(z1 - Z, P.z)); if (input.zoom) { const R = this.ray ??= new T.Raycaster(), q = V(0, 0, 0); R.setFromCamera({ x: input.mx, y: input.my }, cam); if (R.ray.intersectPlane(new T.Plane(V(0, 1, 0), 0), q)) this.zoom(Math.exp(Math.max(-240, Math.min(240, input.zoom)) * .0012), q) }
       const d = (x1 - x0) * Math.max(1, 1.2 * H / (W - side)) * 1.35 * P.k; c = V(X + P.x, .8, Z + P.z); look = c.clone(); want = V(c.x, c.y + d * .62, c.z + d * .78); cam.setViewOffset(W, H, side / 2, 0, W, H)
     }
-    else if (f == 'mine') [want, look, c] = this.view(MINE, [5.1, 3.1, 5.8], [1.6, .6, .1])
+    else if (f == 'mine') [want, look, c] = this.view(MINE, [4.9, 2.35, 3.7], [1.5, .55, .1])
     else if (f == 'pc') { [want, look] = this.view(['maytinh'], [.35, 1.55, 2.5], [.55, 1.12, -.15]) }
     else if (f == 'look') { const q = w; want = V(q.x + Math.cos(q.h) * 3.7 + .2, 1.3, q.z + Math.sin(q.h) * 3.7); look = V(q.x + .62, 1.04, q.z); c = V(q.x, 0, q.z) }
     else if (f == 'intro') { want = V(1.6, 1.65, 4.5); look = V(3, 1, 1.5) }
     else if (off) { const x = 13.4 + (w.x - 13.4) * .45; want = V(x, 4.6, 8.3); look = V(x, .9, w.z * .2 - 1.4); c = look.clone() }
-    else { want = V(w.x * .5, 5, 10.4); look = V(w.x * .55, .7, w.z * .2 - .1); c = look.clone() }
+    else { want = V(w.x * .5, 4.35, 11.7); look = V(w.x * .55, 1.4, w.z * .2 - .1); c = look.clone() }
     if (c) { // kéo ngang thì quay quanh vật đang xem, kéo dọc thì nâng hoặc hạ máy quay
       const v = want.clone().sub(look), r = v.length(), e = Math.asin(v.y / r), E = Math.max(.07, Math.min(1.4, e + O.p)), h = Math.atan2(v.x, v.z); O.p = E - e
       const Y = V(0, 1, 0); look.sub(c).applyAxisAngle(Y, O.a).add(c); want.set(Math.sin(h + O.a) * Math.cos(E) * r, Math.sin(E) * r, Math.cos(h + O.a) * Math.cos(E) * r).add(look)
     }
     if (f != 'edit' && cam.view?.enabled) { cam.clearViewOffset(); this.cam = null }
+    const fov = f ? 42 : 47; if (cam.fov != fov) { cam.fov = fov; cam.updateProjectionMatrix() }
     const k = this.cam ? Math.min(1, dt * (input.drag ? 16 : 6)) : 1; this.cam ??= { p: want.clone(), l: look.clone() }; this.cam.p.lerp(want, k); this.cam.l.lerp(look, k); cam.position.copy(this.cam.p); cam.lookAt(this.cam.l)
     w.hero.visible = !['tune', 'choose', 'sale', 'pc', 'mine', 'edit', 'intro'].includes(f); this.show.forEach(g => g.rotation.y += dt * .35); if (s.started && s.origin) { const o = objective(s), go = (t, x, z) => { const q = t && this.find(t); if (!q) return this.target(); const p = this.at(q, x, z); this.target(p.x, p.z) }; f ? this.target() : o.to == 'garage' ? go(...(s.dock?.length && /nhận xe/.test(o.text) ? [DOCK.find(t => this.find(t)), -1.6, 0] : /mua/.test(o.text) ? ['maytinh', -.7, 1.5] : ['banxe', 0, 1])) : this.target(0, 3.6) } else this.target()
     return w

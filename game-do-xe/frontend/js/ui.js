@@ -131,7 +131,7 @@ export class UI {
     this.open(() => {
       const s = this.G.state, show = shelf(s), on = show[slot], put = id => this.act({ type: 'showBike', slot, id }, () => { sfx.bolt(); this.G.scene.refresh() }), list = [...s.bikes].sort((a, b) => (b.id == on) - (a.id == on))
       return [h('p', { class: 'lead' }, on ? `Bục ${slot + 1} đang bày ${BIKES[on].name}.` : `Bục ${slot + 1} đang trống. Chọn một chiếc bạn muốn bày.`), list.map(b => {
-        const B = BIKES[b.id], at = show.indexOf(b.id), cur = b.id == s.current; return h('div', { class: 'card' }, h('img', { src: this.G.thumb(b.id, b.paint), alt: `Xe ${B.name}`, class: 'thumb' }), h('h3', null, `${B.name}, ${B.cc} cc`), h('p', null, `${score(b)} điểm. ${cur ? 'Xe đang dùng, nằm ở bàn độ xe.' : at >= 0 ? `Đang ở bục ${at + 1}.` : 'Đang cất trong kho xe.'}`),
+        const B = BIKES[b.id], at = show.indexOf(b.id), cur = b.id == s.current; return h('div', { class: 'card' }, h('img', { src: this.G.thumb(b.id, b.paint), alt: `Xe ${B.name}`, class: 'thumb' }), h('h3', null, `${B.name}, ${B.cc} cc`), h('p', null, `${score(b)} điểm. ${cur ? 'Xe đang dùng, nằm ở cầu nâng.' : at >= 0 ? `Đang ở bục ${at + 1}.` : 'Đang cất trong kho xe.'}`),
           hear(b.id), !cur && h('div', { class: 'row' }, at == slot ? btn('Cất vào kho xe', () => put(null), { class: 'plain' }) : btn('Bày ở bục này', () => put(b.id), { class: 'main' }), btn('Dùng xe này', () => { this.close(); this.G.swapBike(b.id) }, { class: 'plain' })))
       })]
     }, { title: 'Xe trưng bày của bạn', cls: 'side', focus: 'mine' })
@@ -166,7 +166,7 @@ export class UI {
         h('div', { class: 'row' }, btn('Hoàn tác (Z)', back, { disabled: !undo.length, id: 'd-undo' }), btn('Xóa hết', () => { S.sel = -1; save([]); this.toast('Đã dọn trống. Bấm Hoàn tác nếu muốn lấy lại.') }, { disabled: !n, id: 'd-het' }), btn('Về như ban đầu', async () => { S.sel = -1; const was = JSON.stringify(decorOf(G.state)); if (await G.act({ type: 'decor', list: null })) { undo.push(was); S.layout(decorOf(G.state)); this.redraw() } }, { id: 'd-dau' })),
         h('h3', null, `Thêm đồ (${n}/${DECOR_MAX})`), h('div', { class: 'row tabs' }, groups.map((g, i) => btn(g, () => { tab = g; sfx.tap(); this.redraw() }, { 'aria-pressed': tab == g, id: 'nhom-' + i }))),
         h('div', { class: 'goods' }, Object.entries(DECOR).filter(([, d]) => d.g == tab).map(([t, d]) => btn([h('img', { src: G.decorThumb(t), alt: '' }), d.n, d.one && S.find(t) && h('small', null, 'Đang có')], () => add(t), { id: 'them-' + t }))),
-        h('p', { class: 'dim' }, 'Mọi món đều miễn phí và xóa được. Xóa bục xe, bàn độ xe hay bàn máy tính thì xe và tiền của bạn vẫn còn nguyên, mở việc đó từ nút Tạm dừng.')]
+        h('p', { class: 'dim' }, 'Mọi món đều miễn phí và xóa được. Xóa bục xe, cầu nâng hay bàn máy tính thì xe và tiền của bạn vẫn còn nguyên, mở việc đó từ nút Tạm dừng.')]
     }, { title: 'Sửa gara', cls: 'side', focus: 'edit', onClose: () => { if (typing) save(now(), false); S.sel = -1; S.mark1(); this.moved = null } })
     this.key = c => { if (c == 'KeyR') turn(); if (c == 'Delete' || c == 'Backspace') del(); if (c == 'KeyZ') back(); if (c == 'KeyB') this.close(); if (c == 'Equal' || c == 'NumpadAdd') S.zoom(.72); if (c == 'Minus' || c == 'NumpadSubtract') S.zoom(1.39) }
   }

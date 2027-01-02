@@ -90,7 +90,7 @@ test('nơi trưng bày xe của bạn: tự bày xe mới, đổi chỗ, cất �
   let s = start(); s.xu = 200000; assert.deepEqual(s.show, [null, null, null, null]); delete s.show
   for (const id of newBikes(s)) s = run(s, { type: 'orderBike', id }); s = run(s, { type: 'tripStart' }, { type: 'tripEnd' }); for (const id of [...s.dock]) s = run(s, { type: 'takeBike', id })
   assert.equal(s.bikes.length, Object.keys(BIKES).length); assert.equal(new Set(s.show).size, 4); assert.ok(!s.show.includes(s.current) && !s.show.includes(null)); const [a, b] = s.show, was = s.current
-  s = run(s, { type: 'setBike', id: a }); assert.equal(s.show[0], was); s = run(s, { type: 'setBike', id: a }); assert.equal(s.show[0], was); assert.throws(() => run(s, { type: 'showBike', slot: 0, id: a }), /bàn độ/)
+  s = run(s, { type: 'setBike', id: a }); assert.equal(s.show[0], was); s = run(s, { type: 'setBike', id: a }); assert.equal(s.show[0], was); assert.throws(() => run(s, { type: 'showBike', slot: 0, id: a }), /cầu nâng/)
   s = run(s, { type: 'showBike', slot: 0, id: b }); assert.deepEqual(s.show.slice(0, 2), [b, was]); s = run(s, { type: 'showBike', slot: 0, id: null }); assert.equal(s.show[0], null)
   const hid = s.bikes.find(x => x.id != s.current && !s.show.includes(x.id)).id; s = run(s, { type: 'showBike', slot: 0, id: hid }); assert.equal(s.show[0], hid)
   for (const bad of [{ slot: 4, id: b }, { slot: -1, id: b }, { slot: 0, id: 'constructor' }, { slot: '0', id: b }]) assert.throws(() => run(s, { type: 'showBike', ...bad }))
@@ -121,11 +121,12 @@ test('sửa gara: thêm, xóa, về như ban đầu, chặn dữ liệu sai', ()
   let s = start(); const put = l => { s = apply(s, { type: 'decor', list: l }).state }
   assert.equal(decorOf(s), DECOR_START); assert.ok(DECOR_START.every(o => DECOR[o.t]))
   put([...DECOR_START, { t: 'cottron', x: 1, z: 2, r: 3, c: 0xff0000 }, { t: 'neon', x: 99, z: 0, r: 0, txt: '  xin   chào '.repeat(9) }]); const n = decorOf(s).at(-1); assert.equal(decorOf(s).length, DECOR_START.length + 2); assert.ok(n.x <= 18.5 && n.txt.length <= 24)
-  for (const bad of [[{ t: 'constructor', x: 0, z: 0, r: 0 }], [{ t: 'cay', x: NaN, z: 0, r: 0 }], [{ t: 'cay', x: 0, z: 0, r: 9 }], [{ t: 'buc1', x: 0, z: 0, r: 0 }, { t: 'buc1', x: 3, z: 0, r: 0 }], Array(121).fill({ t: 'cay', x: 0, z: 0, r: 0 }), 'x']) assert.throws(() => put(bad), RuleError)
+  for (const bad of [[{ t: 'constructor', x: 0, z: 0, r: 0 }], [{ t: 'cay', x: NaN, z: 0, r: 0 }], [{ t: 'cay', x: 0, z: 0, r: 9 }], [{ t: 'buc1', x: 0, z: 0, r: 0 }, { t: 'buc1', x: 3, z: 0, r: 0 }], Array(161).fill({ t: 'cay', x: 0, z: 0, r: 0 }), 'x']) assert.throws(() => put(bad), RuleError)
   put([]); assert.equal(decorOf(s).length, 0); put(null); assert.equal(decorOf(s), DECOR_START)
-  s.decor = [{ t: 'cay', x: 0, z: 0, r: 0 }]; delete s.decorV; const old = decorOf(s); assert.ok(old.some(o => o.t == 'banxe') && old.at(-1).t == 'cay') // bản lưu trước khi bàn và bục là món xóa được
-  s.decorV = 2; assert.deepEqual(decorOf(s).map(o => o.t), ['colan', 'cay']); delete s.decorV // bản lưu trước khi cô Lan dời được
-  put(old.filter(o => o.t != 'banxe')); assert.ok(!decorOf(s).some(o => o.t == 'banxe')); assert.equal(s.bikes.length, 1)
+  // bản lưu từ trước khi gara đổi kiểu: bày theo kiểu mới, giữ món tự thêm, bỏ món cũ bày sẵn, không mất bản cũ
+  for (const v of [undefined, 2, 3]) { s.decor = [{ t: 'cay', x: -3, z: 4.4, r: 0 }, { t: 'ke', x: 0, z: -5.2, r: 0 }, { t: 'banxe', x: 1, z: 1, r: 2 }, { t: 'poster', x: 2, y: 2.4, z: -5.44, r: 0 }, { t: 'coc', x: .7, z: -2.5, r: 0 }]; s.decorV = v; const l = decorOf(s); assert.ok(l.some(o => o.t == 'gaclung') && l.some(o => o.t == 'cay' && o.z == 4.4) && !l.some(o => o.t == 'ke' || o.t == 'coc')); assert.equal(l.filter(o => o.t == 'banxe').length, 1); assert.equal(l.find(o => o.t == 'poster').y, 1.9) }
+  const old = decorOf(s)
+  put(old.filter(o => o.t != 'banxe')); assert.ok(!decorOf(s).some(o => o.t == 'banxe')); assert.equal(s.bikes.length, 1); assert.equal(s.decorCu.length, 5)
 })
 test('lái thử: xe nào cũng nổ máy được ở cả ba mức, mức cao hơn thì nhiều điểm hơn', () => {
   for (const id in BIKES) { const [a, b, c] = [1, 2, 3].map(l => demoBike(id, l)); assert.ok(ready(a) && ready(c)); assert.ok(score(a) < score(b) && score(b) < score(c), id); for (const k of SLOTS) assert.ok(fit({ ...a, slots: { ...a.slots, [k]: null } }, a.slots[k]).ok, id + k) }
