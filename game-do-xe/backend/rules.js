@@ -87,6 +87,9 @@ export const tinMatches = (s, p) => !!s.tin.want && sameWant(s.tin.want, p) && p
 export const ordered = (s, id) => !!s.orders?.includes(id)
 export const arrived = (s, id) => !!s.dock?.includes(id) // đã giao tới khu nhận xe, chờ người chơi ra nhận
 export const newBikes = s => s.origin ? Object.keys(BIKES).filter(id => !s.bikes.some(b => b.id == id)).sort((a, b) => BIKES[a].price - BIKES[b].price) : []
+// Nơi trưng bày xe của bạn: mỗi bục giữ id một xe hoặc null. Xe đang dùng nằm ở bàn độ xe, xe không bày thì cất trong kho xe.
+export const SHELF = 4
+export const shelf = s => s.show ?? Array.from({ length: SHELF }, (_, i) => s.bikes.filter(b => b.id != s.current)[i]?.id ?? null)
 export const forSale = s => s.sale ?? []
 export const has150 = s => s.bikes.some(b => BIKES[b.id].cc >= 150 && BIKES[b.id].cc <= 200)
 export const raceRivals = (s, id) => id == 'free' ? RACES.free.rivals.map(d => score(currentBike(s)) + d) : RACES[id].rivals
@@ -157,10 +160,17 @@ const ACTIONS = {
   chooseBike(s, a) {
     need(!s.origin, 'Bạn đã chọn xe gốc rồi'); need(STARTERS.includes(a.id), 'Xe này không nằm trong ba xe được tặng')
     const slots = {}; for (const k of SLOTS) slots[k] = { ...part(s, k, 1, 40), old: 1 }
-    s.bikes.push({ id: a.id, slots, kit: false }); s.origin = s.current = a.id; stockSale(s, 'tiachop')
+    s.bikes.push({ id: a.id, slots, kit: false }); s.origin = s.current = a.id; s.show = Array(SHELF).fill(null); stockSale(s, 'tiachop')
   },
   setLook(s, a) { s.look = cleanLook(a.look) },
-  setBike(s, a) { bikeOf(s, a.id); s.current = a.id },
+  setBike(s, a) {
+    bikeOf(s, a.id); if (a.id == s.current) return; const was = s.current, i = s.show.indexOf(a.id); s.current = a.id
+    if (i >= 0) s.show[i] = was; else toShelf(s, was)
+  },
+  showBike(s, a) {
+    need(Number.isInteger(a.slot) && a.slot >= 0 && a.slot < SHELF, 'Không có bục này'); if (a.id == null) { s.show[a.slot] = null; return }
+    bikeOf(s, a.id); need(a.id != s.current, 'Xe đang dùng nằm ở bàn độ xe'); const i = s.show.indexOf(a.id); if (i >= 0) s.show[i] = s.show[a.slot]; s.show[a.slot] = a.id
+  },
   acceptQuest(s, a) { need(a.id in s.quests && s.quests[a.id] == 'new', 'Nhiệm vụ này đã nhận'); if (a.id == 'brake') need(s.trial, 'Chạy thử trước đã'); s.quests[a.id] = 'active' },
   claimQuest(s, a, ev) {
     if (a.id == 'brake') { need(s.quests.brake == 'active' && brakeQuestDone(s), 'Xe gốc chưa lắp phanh tốt hơn'); s.quests.brake = 'done'; s.ticket = true; ev.push({ t: 'ticket' }) }
@@ -194,7 +204,7 @@ const ACTIONS = {
   buyRod(s) { const r = RODS[s.rod + 1]; need(r, 'Cần câu đã tốt nhất trong bản này'); pay(s, r.price); s.rod++ },
   buyBike(s, a) {
     const x = forSale(s).find(x => x.id == a.id) ?? fail('Xe này không có ở khu trưng bày'); pay(s, x.price); s.sale = s.sale.filter(y => y != x)
-    s.bikes.push({ id: x.id, kit: false, paint: x.paint, slots: x.slots })
+    s.bikes.push({ id: x.id, kit: false, paint: x.paint, slots: x.slots }); toShelf(s, x.id)
   },
   takeBike(s, a) { need(arrived(s, a.id), 'Xe này chưa được giao tới'); s.dock = s.dock.filter(id => id != a.id); addBike(s, a.id) },
   orderBike(s, a) {
@@ -259,7 +269,8 @@ const ACTIONS = {
   },
   pickRare(s, a) { need(s.rare > 0, 'Chưa có linh kiện thưởng'); need(Object.hasOwn(PARTS, a.part ?? ''), 'Chọn một chỗ lắp'); s.rare--; s.store.push(part(s, a.part, 3, 100, 1, 1)) },
 }
-function addBike(s, id) { s.bikes.push({ id, kit: false, slots: Object.fromEntries(SLOTS.map(k => [k, part(s, k, 1, 100, BIKES[id].frame)])) }); s.sale = forSale(s).filter(x => x.id != id) }
+function addBike(s, id) { s.bikes.push({ id, kit: false, slots: Object.fromEntries(SLOTS.map(k => [k, part(s, k, 1, 100, BIKES[id].frame)])) }); s.sale = forSale(s).filter(x => x.id != id); toShelf(s, id) }
+function toShelf(s, id) { const i = s.show.indexOf(null); if (i >= 0 && !s.show.includes(id)) s.show[i] = id }
 const PAINT = [0xd8352a, 0xf4b52a, 0x3b9b7a, 0x2b7a9b, 0x7a5bb5, 0x3a3d48, 0xe77aa0]
 function stockSale(s, sure) {
   const ids = newBikes(s).filter(id => !ordered(s, id) && !arrived(s, id)); for (let i = ids.length - 1; i > 0; i--) { const j = int(s, 0, i);[ids[i], ids[j]] = [ids[j], ids[i]] }
@@ -277,6 +288,7 @@ export function apply(state, action) {
   const f = Object.hasOwn(ACTIONS, action?.type ?? '') ? ACTIONS[action.type] : fail('Lệnh không hợp lệ')
   const s = structuredClone(state), events = []
   need(s.started || action.type == 'newGame', 'Chưa bắt đầu trò chơi')
+  if (s.origin && !s.show) s.show = shelf(s)
   if (s.origin && !s.sale) stockSale(s, 'tiachop') // bản lưu từ trước khi có khu trưng bày
   f(s, action, events)
   return { state: s, events }

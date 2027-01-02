@@ -129,7 +129,7 @@ const v3 = new T.Vector3(); function pointer(me) {                     // mũi t
 
 async function boot() {
   await Promise.race([document.fonts?.load('800 40px "Baloo 2"', 'GARA ĐỒ ĐUA PHỐ ĐÊM') ?? 0, pause(2500)]).catch(() => { }); G.back = await connect(); G.state = G.back.state; G.saved = G.back.where
-  if (!G.state.started || !G.state.origin) await G.intro(); else if (G.state.trip) { G.left = G.state.trip.left; await G.go('yard') } else { if (!G.state.sale) await G.act({ type: 'setLook', look: G.state.look }); await G.go('garage') }
+  if (!G.state.started || !G.state.origin) await G.intro(); else if (G.state.trip) { G.left = G.state.trip.left; await G.go('yard') } else { if (!G.state.sale || !G.state.show) await G.act({ type: 'setLook', look: G.state.look }); await G.go('garage') }
   $('boot').remove(); re.setAnimationLoop(frame)
 }
 boot().catch(e => { console.error(e); $('bootText').textContent = 'Máy này chưa mở được game. Hãy thử trình duyệt Chrome hoặc Edge bản mới.' })

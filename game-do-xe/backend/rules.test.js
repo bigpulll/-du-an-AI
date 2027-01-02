@@ -86,6 +86,15 @@ test('máy tính bán xe mới: đủ mẫu, đồ 100%, trả tiền trước, 
   assert.ok(SLOTS.every(k => s.bikes[1].slots[k].cond == 100)); assert.deepEqual(s.orders, []); assert.equal(raceBlock(run(s, { type: 'setBike', id: 'tiachop' }), 'c150'), '')
   const o = newBikes(s)[0]; s.ticket = true; s = run(s, { type: 'orderBike', id: o }, { type: 'raceStart', id: 'small' }, { type: 'raceFinish', rank: 4 }, { type: 'takeBike', id: o }); assert.ok(s.bikes.some(b => b.id == o))
 })
+test('nơi trưng bày xe của bạn: tự bày xe mới, đổi chỗ, cất đi, xe đang dùng không nằm trên bục', () => {
+  let s = start(); s.xu = 50000; assert.deepEqual(s.show, [null, null, null, null]); delete s.show
+  for (const id of newBikes(s)) s = run(s, { type: 'orderBike', id }); s = run(s, { type: 'tripStart' }, { type: 'tripEnd' }); for (const id of [...s.dock]) s = run(s, { type: 'takeBike', id })
+  assert.equal(s.bikes.length, 6); assert.equal(new Set(s.show).size, 4); assert.ok(!s.show.includes(s.current) && !s.show.includes(null)); const [a, b] = s.show, was = s.current
+  s = run(s, { type: 'setBike', id: a }); assert.equal(s.show[0], was); s = run(s, { type: 'setBike', id: a }); assert.equal(s.show[0], was); assert.throws(() => run(s, { type: 'showBike', slot: 0, id: a }), /bàn độ/)
+  s = run(s, { type: 'showBike', slot: 0, id: b }); assert.deepEqual(s.show.slice(0, 2), [b, was]); s = run(s, { type: 'showBike', slot: 0, id: null }); assert.equal(s.show[0], null)
+  const hid = s.bikes.find(x => x.id != s.current && !s.show.includes(x.id)).id; s = run(s, { type: 'showBike', slot: 0, id: hid }); assert.equal(s.show[0], hid)
+  for (const bad of [{ slot: 4, id: b }, { slot: -1, id: b }, { slot: 0, id: 'constructor' }, { slot: '0', id: b }]) assert.throws(() => run(s, { type: 'showBike', ...bad }))
+})
 test('đua tự do: xe nào cũng chạy được, đối thủ ngang sức, thưởng 20 xu, không có đồ hiếm', () => {
   let s = start(); delete s.races.free; const me = score(s.bikes[0]), x = s.xu; assert.deepEqual(raceRivals(s, 'free'), [me + 2, me - 10, me - 20])
   for (let i = 0; i < 40; i++) s = run(s, { type: 'raceStart', id: 'free' }, { type: 'raceFinish', rank: 1 }); assert.equal(s.xu, x + 800); assert.equal(s.rare, 0)

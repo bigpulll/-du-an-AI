@@ -1,5 +1,5 @@
 // Mọi thứ chữ và nút bấm trên màn hình. Nhận trạng thái từ G.state, gửi lệnh qua G.act.
-import { SLOTS, PARTS, SIZE, BIKES, RACES, RODS, BAG, KIT_PRICE, SALE_EVERY, STARTERS, partName, partPoints, partPrice, sellPrice, tinPrice, repairCost, repairMax, tinMatches, stats, score, fit, preview, bagUsed, currentBike, forSale, newBikes, ordered, arrived, raceBlock, objective, ready } from '../backend/rules.js'
+import { SLOTS, PARTS, SIZE, BIKES, RACES, RODS, BAG, KIT_PRICE, SALE_EVERY, STARTERS, partName, partPoints, partPrice, sellPrice, tinPrice, repairCost, repairMax, tinMatches, stats, score, fit, preview, bagUsed, currentBike, forSale, newBikes, shelf, ordered, arrived, raceBlock, objective, ready } from '../backend/rules.js'
 import { sfx, snd, mute, wake } from './sound.js'
 import { LEVEL, tier } from './world.js'
 
@@ -101,6 +101,16 @@ export class UI {
           btn(s.xu < q.price ? `Cần ${xu(q.price)}, còn thiếu ${xu(q.price - s.xu)}` : `Mua ${xu(q.price)}`, () => this.act({ type: 'buyBike', id: q.id }, async () => { sfx.win(); this.close(); this.G.scene.refresh(); if (await this.ask('Cô Lan', `${b.name} là của con rồi đó. Lấy ra dùng luôn không?`, [['yes', 'Dùng xe này luôn'], ['no', 'Để trong gara']]) == 'yes') this.G.swapBike(q.id) }), { class: 'main', disabled: s.xu < q.price }))
       }) : h('p', null, 'Ba bục đang trống. Đi tìm đồ thêm rồi quay lại nhé.')]
     }, { title: 'Khu trưng bày', cls: 'side', focus: 'sale' })
+  }
+  // Bục trưng bày xe của bạn: chọn xe nào đứng trên bục này.
+  mine(slot) {
+    this.open(() => {
+      const s = this.G.state, show = shelf(s), on = show[slot], put = id => this.act({ type: 'showBike', slot, id }, () => { sfx.bolt(); this.G.scene.refresh() }), list = [...s.bikes].sort((a, b) => (b.id == on) - (a.id == on))
+      return [h('p', { class: 'lead' }, on ? `Bục ${slot + 1} đang bày ${BIKES[on].name}.` : `Bục ${slot + 1} đang trống. Chọn một chiếc bạn muốn bày.`), list.map(b => {
+        const B = BIKES[b.id], at = show.indexOf(b.id), cur = b.id == s.current; return h('div', { class: 'card' }, h('img', { src: this.G.thumb(b.id, b.paint), alt: `Xe ${B.name}`, class: 'thumb' }), h('h3', null, `${B.name}, ${B.cc} cc`), h('p', null, `${score(b)} điểm. ${cur ? 'Xe đang dùng, nằm ở bàn độ xe.' : at >= 0 ? `Đang ở bục ${at + 1}.` : 'Đang cất trong kho xe.'}`),
+          !cur && h('div', { class: 'row' }, at == slot ? btn('Cất vào kho xe', () => put(null), { class: 'plain' }) : btn('Bày ở bục này', () => put(b.id), { class: 'main' }), btn('Dùng xe này', () => { this.close(); this.G.swapBike(b.id) }, { class: 'plain' })))
+      })]
+    }, { title: 'Xe trưng bày của bạn', cls: 'side', focus: 'mine' })
   }
   // Máy tính: xe mới, đặt rồi chờ giao.
   store() {

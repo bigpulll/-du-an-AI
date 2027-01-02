@@ -32,3 +32,4 @@ Muốn đổi hình nhân vật hoặc xe thì thay `models.js`. Muốn đổi g
 - Khu trưng bày ở giữa bán xe cũ ngẫu nhiên: ba bục xếp theo giá, bục 1 cao nhất, bục 3 rẻ nhất, mua là dùng được ngay. Đổi xe sau mỗi `SALE_EVERY` chuyến tìm đồ.
 - Máy tính trong phòng làm việc (cửa bên phải gara) bán xe mới: trả tiền khi đặt, xe tới khu nhận xe sau một chuyến tìm đồ hoặc một giải đua, ra đó bấm E để nhận.
 - Kéo chuột để xoay ngang, xoay dọc góc nhìn.
+- Bên trái là bốn bục trưng bày xe của bạn: bấm E để chọn xe bày, cất đi hoặc lấy ra dùng. Khu nhận xe nằm cạnh cửa ra phố.
