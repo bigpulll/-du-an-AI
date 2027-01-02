@@ -56,7 +56,7 @@ export const DECOR = {
   cay: { n: 'Chậu cây', g: 'Cây và thảm', w: .6, d: .6, c: 0xd8673a }, caycau: { n: 'Cây cau', g: 'Cây và thảm', w: .6, d: .6, c: 0xf6efe0 }, xuongrong: { n: 'Xương rồng', g: 'Cây và thảm', w: .5, d: .5, c: 0xf4b52a }, tham: { n: 'Thảm vuông', g: 'Cây và thảm', w: 2.5, d: 2.5, flat: 1, c: 0x2f7fc2 }, thamtron: { n: 'Thảm tròn', g: 'Cây và thảm', w: 3, d: 3, flat: 1, c: 0xe8402c }, thamlon: { n: 'Thảm lớn', g: 'Cây và thảm', w: 7.3, d: 3.9, flat: 1, c: 0xd99a2b }, thamcaro: { n: 'Thảm ca rô', g: 'Cây và thảm', w: 3, d: 3, flat: 1 },
   bang: { n: 'Bảng chữ', g: 'Treo tường', w: 2, d: .1, wall: 1, y: 3, c: 0xd8352a, txt: 1 }, neon: { n: 'Chữ đèn neon', g: 'Treo tường', w: 2, d: .1, wall: 1, y: 3, c: 0x39c6ff, txt: 1 }, cuacuon: { n: 'Cửa cuốn', g: 'Treo tường', w: 3.6, d: .2, wall: 1, y: 1.4, c: 0xffd23f }, poster: { n: 'Tranh xe', g: 'Treo tường', w: 1.3, d: .1, wall: 1, y: 2.2, c: 0xd8352a }, dongho: { n: 'Đồng hồ', g: 'Treo tường', w: .9, d: .1, wall: 1, y: 3, c: 0xd8352a }, lopxe: { n: 'Bánh xe treo', g: 'Treo tường', w: 1.1, d: .3, wall: 1, y: 2.4, c: 0xffd23f }, co: { n: 'Cờ ca rô', g: 'Treo tường', w: 5.9, d: .1, wall: 1, y: 2.3, c: 0x7a3fb0 }, dayco: { n: 'Dây cờ', g: 'Treo tường', w: 4.2, d: .1, wall: 1, y: 4, c: 0xffffff }, cuaso: { n: 'Cửa sổ', g: 'Treo tường', w: 2.3, d: .2, wall: 1, y: 2.35 }, bangkh: { n: 'Bảng kế hoạch', g: 'Treo tường', w: 2.8, d: .2, wall: 1, y: 2.35 },
 }
-export const DECOR_MAX = 120, WALL = { back: -5.44, left: -8.44, right: 18.44 }
+export const DECOR_MAX = 120, WALL = { back: -5.44, left: -8.44, right: 18.44, front: 6.94 }
 const B = WALL.back
 // Chỗ chơi, đèn và biển có sẵn. Bản lưu cũ chưa có các món này trong danh sách nên được nối thêm vào.
 const LAN = { t: 'colan', x: 4.3, z: -2.2, r: 7 }
@@ -76,7 +76,7 @@ export const decorOf = s => !s.decor ? DECOR_START : s.decorV > 2 ? s.decor : [.
 const num = (v, a, b) => { need(Number.isFinite(v), 'Vị trí không hợp lệ'); return Math.round(Math.max(a, Math.min(b, v)) * 100) / 100 }
 const cleanDecor = o => {
   const D = o && typeof o.t == 'string' && Object.hasOwn(DECOR, o.t) ? DECOR[o.t] : fail('Không có món này'); need(Number.isInteger(o.r) && o.r >= 0 && o.r < 8, 'Hướng không hợp lệ')
-  const q = { t: o.t, x: num(o.x, WALL.left, WALL.right), z: num(o.z, B, 5.1), r: o.r, s: num(o.s ?? 1, .5, 2) }; if (D.wall) q.y = num(o.y ?? D.y, .3, 5.6)
+  const q = { t: o.t, x: num(o.x, WALL.left, WALL.right), z: num(o.z, B, WALL.front), r: o.r, s: num(o.s ?? 1, .5, 2) }; if (D.wall) q.y = num(o.y ?? D.y, .3, 5.6)
   if (D.c != null && Number.isInteger(o.c) && o.c >= 0 && o.c <= 0xffffff) q.c = o.c; if (D.walk && o.st) q.st = 1; if (D.txt) q.txt = String(o.txt ?? '').replace(/\s+/g, ' ').trim().slice(0, 24); return q
 }
 const JUNK = ['Vỏ lon bẹp', 'Chiếc giày rách', 'Cục sắt gỉ nát', 'Cái nồi thủng']

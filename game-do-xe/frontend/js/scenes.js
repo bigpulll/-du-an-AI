@@ -105,12 +105,24 @@ export class Garage extends Place {
     if (!D) return false
     if (kind == 'up') { this.drag = null; return D.moved }
     const q = this.list[this.sel], a = q && this.aimAt(q, R.ray); if (!a) return true; D.moved = true
-    if (DECOR[q.t].wall) { if (a.r != q.r) D.dx = D.dz = D.dy = 0; q.r = a.r; q.x = a.r == 0 ? a.x + D.dx : a.x; q.z = a.r == 0 ? a.z : a.z + D.dz; q.y = Math.max(.3, Math.min(5.6, a.y + D.dy)) } else { q.x = a.x + D.dx; q.z = a.z + D.dz }
-    q.x = Math.max(WALL.left, Math.min(WALL.right, q.x)); q.z = Math.max(WALL.back, Math.min(q.x > 8.5 ? 2.8 : 5.1, q.z)); place(this.decor.children[this.sel], q); for (const h of this.bikes.children) if (h.userData.t == q.t) { h.position.x = q.x; h.position.z = q.z } this.mark1(); return true
+    if (DECOR[q.t].wall) { if (a.r != q.r) D.dx = D.dz = D.dy = 0; q.r = a.r; q.x = a.r % 4 ? a.x : a.x + D.dx; q.z = a.r % 4 ? a.z + D.dz : a.z; q.y = Math.max(.3, Math.min(5.6, a.y + D.dy)) } else { q.x = a.x + D.dx; q.z = a.z + D.dz }
+    this.fit(q); place(this.decor.children[this.sel], q); for (const h of this.bikes.children) if (h.userData.t == q.t) { h.position.x = q.x; h.position.z = q.z } this.mark1(); return true
+  }
+  // Phóng to hoặc thu nhỏ khung nhìn lúc sửa gara, giữ điểm đang chỉ (hoặc món đang chọn) ở gần chỗ cũ.
+  zoom(n, at) {
+    const P = this.pan ??= { x: 0, z: 0, k: 1 }, k = Math.max(.18, Math.min(1.2, P.k * n)), [x0, x1, z0, z1] = this.bounds(this.room), m = 1 - k / P.k; at ??= this.list[this.sel]
+    if (at && m > 0) { P.x += (at.x - (x0 + x1) / 2 - P.x) * m; P.z += (at.z - (z0 + z1) / 2 - P.z) * m } else if (k > P.k) { const b = Math.min(1, (k - P.k) / Math.max(.01, 1 - P.k)); P.x *= 1 - b; P.z *= 1 - b } P.k = k
+  }
+  bounds(room) { return room ? [8.6, WALL.right, WALL.back, 2.94] : [WALL.left, 8.4, WALL.back, WALL.front] }
+  // Giữ món đồ nằm gọn trong phòng, sát được mọi bức tường mà không lún vào tường.
+  fit(q) {
+    const D = DECOR[q.t], [x0, x1, z0, z1] = this.bounds(q.x > 8.5), k = (q.s ?? 1) / 2, a = q.r * PI / 4, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), w = D.wall ? 0 : (D.w * c + D.d * s) * k, d = D.wall ? 0 : (D.w * s + D.d * c) * k
+    q.x = Math.max(x0 + w, Math.min(x1 - w, q.x)); q.z = Math.max(z0 + d, Math.min(z1 - d, q.z))
   }
   aimAt(q, ray) {
     const hit = (n, c) => ray.intersectPlane(new T.Plane(n, c), V(0, 0, 0)); if (!DECOR[q.t].wall) return hit(V(0, 1, 0), DECOR[q.t].up ? -4.7 : 0)
-    const L = [[hit(V(0, 0, 1), -WALL.back), 0], ...(this.room ? [[hit(V(1, 0, 0), -WALL.right), 6], [hit(V(1, 0, 0), -8.6), 2]] : [[hit(V(1, 0, 0), -WALL.left), 2], [hit(V(1, 0, 0), -8.4), 6]])].filter(([p]) => p && p.y > -.5 && p.y < 7 && p.z > WALL.back - .1 && p.x > WALL.left - .1 && p.x < WALL.right + .1 && p.z < 7).sort((a, b) => a[0].distanceTo(ray.origin) - b[0].distanceTo(ray.origin))
+    // các mặt tường của phòng đang xem, chỉ tính mặt đang quay về phía máy quay
+    const [x0, x1, , z1] = this.bounds(this.room), d = ray.direction, L = [[hit(V(0, 0, 1), -WALL.back), 0, d.z < 0], [hit(V(0, 0, 1), -z1), 4, d.z > 0], [hit(V(1, 0, 0), -x0), 2, d.x < 0], [hit(V(1, 0, 0), -x1), 6, d.x > 0]].filter(([p, , on]) => on && p && p.y > -.5 && p.y < 7 && p.z > WALL.back - .1 && p.z < z1 + .1 && p.x > x0 - .1 && p.x < x1 + .1).sort((a, b) => a[0].distanceTo(ray.origin) - b[0].distanceTo(ray.origin))
     return L.length ? Object.assign(L[0][0], { r: L[0][1] }) : null
   }
   // Phòng làm việc: bàn máy tính sát tường sau, bảng kế hoạch, cửa sổ, tủ sách, góc tiếp khách.
@@ -175,12 +187,16 @@ export class Garage extends Place {
     this.t += dt; const G = this.G, s = G.state, w = this.w, f = G.focus, O = this.orb; if (O.f != f) { if (!O.f) { O.a0 = O.a; O.p0 = O.p } O.f = f; O.a = f ? 0 : O.a0; O.p = f ? 0 : O.p0 }
     if (input.drag) { O.a -= input.dx * .006; O.p += input.dy * .005 }
     w.update(dt, f || G.ui.busy ? { x: 0, y: 0 } : input, -PI / 2 - O.a, this.map, this.t)
-    const off = f == 'edit' ? !!this.room : inOffice(w); this.box.visible = f == 'edit' && this.sel >= 0; for (const g of this.decor.children) { const x = this.list[g.userData.i].x; g.visible = (x < 8.2 || x > 8.8 || (x > 8.5) == off) && (f == 'edit' || this.list[g.userData.i].t != 'colan') } for (const g of this.bikes.children) if (g.userData.tune) g.visible = f == 'tune'; this.split[0].visible = !off; this.split[1].visible = off; if (this.soon) this.soon.visible = !off; this.sun(off ? 13 : 0, 0)
+    const off = f == 'edit' ? !!this.room : inOffice(w); this.box.visible = f == 'edit' && this.sel >= 0; for (const g of this.decor.children) { const o = this.list[g.userData.i], x = o.x; g.visible = !(DECOR[o.t].wall && o.r == 4 && cam.position.z > o.z) && (x < 8.2 || x > 8.8 || (x > 8.5) == off) && (f == 'edit' || this.list[g.userData.i].t != 'colan') } for (const g of this.bikes.children) if (g.userData.tune) g.visible = f == 'tune'; this.split[0].visible = !off; this.split[1].visible = off; if (this.soon) this.soon.visible = !off; this.sun(off ? 13 : 0, 0)
     const greet = f == 'intro' || !s.origin; if (greet) { this.lan.visible = true; put(this.lan, 3.1, 0, 1.5, -PI * .75); this.lan.scale.setScalar(1); this.walk = null; pose(this.lan, null, this.t, { act: f == 'intro' ? 'vay' : '' }) } else this.stroll(dt, w, f); let want, look, c = null
     if (f == 'choose') { const g = this.dusty[G.pick].position; want = V(g.x * .9 + .5, g.y + 1.25, g.z + 4.6); look = V(g.x + .55, g.y + .5, g.z); c = g }
     else if (f == 'tune') [want, look, c] = this.view(['banxe'], [1.5, 1.35, 4.1], [.95, .62, 0])
     else if (f == 'sale') [want, look, c] = this.view(SALE, [1.7, 2.7, 8.1], [1.7, 1, -.1])
-    else if (f == 'edit') { const x = this.room ? 13.5 : 0, d = this.room ? .82 : 1; want = V(x + 3.2 * d, 8.2 * d, 12.6 * d); look = V(x + 3.2 * d, this.room ? 1.3 : .6, -.6); c = V(x, 0, -.6) }
+    else if (f == 'edit') { // thấy trọn phòng trong phần màn hình không bị bảng che; W A S D dời khung nhìn, lăn chuột để lại gần
+      const [x0, x1, z0, z1] = this.bounds(this.room), P = this.pan ??= { x: 0, z: 0, k: 1 }, a = O.a, v = dt * 8 * P.k; P.x += (input.x * Math.cos(a) - input.y * Math.sin(a)) * v; P.z += (-input.x * Math.sin(a) - input.y * Math.cos(a)) * v
+      const X = (x0 + x1) / 2, Z = (z0 + z1) / 2, W = innerWidth, H = innerHeight, side = Math.min(470, W * .6); P.x = Math.max(x0 - X, Math.min(x1 - X, P.x)); P.z = Math.max(z0 - Z, Math.min(z1 - Z, P.z)); if (input.zoom) { const R = this.ray ??= new T.Raycaster(), q = V(0, 0, 0); R.setFromCamera({ x: input.mx, y: input.my }, cam); if (R.ray.intersectPlane(new T.Plane(V(0, 1, 0), 0), q)) this.zoom(Math.exp(Math.max(-240, Math.min(240, input.zoom)) * .0012), q) }
+      const d = (x1 - x0) * Math.max(1, 1.2 * H / (W - side)) * 1.35 * P.k; c = V(X + P.x, .8, Z + P.z); look = c.clone(); want = V(c.x, c.y + d * .62, c.z + d * .78); cam.setViewOffset(W, H, side / 2, 0, W, H)
+    }
     else if (f == 'mine') [want, look, c] = this.view(MINE, [5.1, 3.1, 5.8], [1.6, .6, .1])
     else if (f == 'pc') { [want, look] = this.view(['maytinh'], [.35, 1.55, 2.5], [.55, 1.12, -.15]) }
     else if (f == 'look') { const q = w; want = V(q.x + Math.cos(q.h) * 3.1 + .2, 1.25, q.z + Math.sin(q.h) * 3.1); look = V(q.x + .55, .85, q.z); c = V(q.x, 0, q.z) }
@@ -191,6 +207,7 @@ export class Garage extends Place {
       const v = want.clone().sub(look), r = v.length(), e = Math.asin(v.y / r), E = Math.max(.07, Math.min(1.4, e + O.p)), h = Math.atan2(v.x, v.z); O.p = E - e
       const Y = V(0, 1, 0); look.sub(c).applyAxisAngle(Y, O.a).add(c); want.set(Math.sin(h + O.a) * Math.cos(E) * r, Math.sin(E) * r, Math.cos(h + O.a) * Math.cos(E) * r).add(look)
     }
+    if (f != 'edit' && cam.view?.enabled) { cam.clearViewOffset(); this.cam = null }
     const k = this.cam ? Math.min(1, dt * (input.drag ? 16 : 6)) : 1; this.cam ??= { p: want.clone(), l: look.clone() }; this.cam.p.lerp(want, k); this.cam.l.lerp(look, k); cam.position.copy(this.cam.p); cam.lookAt(this.cam.l)
     w.hero.visible = !['tune', 'choose', 'sale', 'pc', 'mine', 'edit', 'intro'].includes(f); this.show.forEach(g => g.rotation.y += dt * .35); if (s.started && s.origin) { const o = objective(s), go = (t, x, z) => { const q = t && this.find(t); if (!q) return this.target(); const p = this.at(q, x, z); this.target(p.x, p.z) }; f ? this.target() : o.to == 'garage' ? go(...(s.dock?.length && /nhận xe/.test(o.text) ? [DOCK.find(t => this.find(t)), -1.6, 0] : /mua/.test(o.text) ? ['maytinh', -.7, 1.5] : ['banxe', 0, 1])) : this.target(0, 3.6) } else this.target()
     return w

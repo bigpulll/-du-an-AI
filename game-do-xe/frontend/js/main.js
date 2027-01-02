@@ -116,7 +116,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys.delete(e.code); axis(); if (e.code == 'KeyE') input.e = false })
 addEventListener('blur', () => { keys.clear(); axis(); input.e = false; input.drag = false; if (G.where == 'race' && !G.ui.busy && !G.moving && !G.scene.done) G.ui.menu() })
 const grab = (kind, e) => G.focus == 'edit' && G.scene.pointer(kind, e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, cam)
-re.domElement.addEventListener('pointerdown', e => { wake(); document.activeElement?.blur?.(); input.held = grab('down', e); if (G.focus == 'edit') G.ui.redraw(); input.drag = !input.held; re.domElement.setPointerCapture(e.pointerId); document.activeElement?.blur?.() }); re.domElement.addEventListener('pointermove', e => { if (input.held) grab('move', e); else if (input.drag) { input.dx += e.movementX; input.dy += e.movementY } }); for (const t of ['pointerup', 'pointercancel']) re.domElement.addEventListener(t, e => { input.drag = false; if (input.held && grab('up', e)) G.ui.moved?.(); input.held = false })
+re.domElement.addEventListener('pointerdown', e => { wake(); document.activeElement?.blur?.(); input.held = grab('down', e); if (G.focus == 'edit') G.ui.redraw(); input.drag = !input.held; re.domElement.setPointerCapture(e.pointerId); document.activeElement?.blur?.() }); re.domElement.addEventListener('pointermove', e => { if (input.held) grab('move', e); else if (input.drag) { input.dx += e.movementX; input.dy += e.movementY } }); re.domElement.addEventListener('wheel', e => { if (G.focus == 'edit') { e.preventDefault(); input.zoom = (input.zoom ?? 0) + e.deltaY * (e.deltaMode ? 33 : 1); input.mx = e.clientX / innerWidth * 2 - 1; input.my = 1 - e.clientY / innerHeight * 2 } }, { passive: false }); for (const t of ['pointerup', 'pointercancel']) re.domElement.addEventListener(t, e => { input.drag = false; if (input.held && grab('up', e)) G.ui.moved?.(); input.held = false })
 
 // ----- vòng lặp -----
 let scale = 1; function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; re.setPixelRatio((G.pretty ? Math.min(devicePixelRatio, 2) : 1) * (G.pretty ? scale : .8)); re.shadowMap.enabled = G.pretty; re.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix() }
@@ -126,7 +126,7 @@ function frame(ms) {
   const raw = (ms - last) / 1000, dt = Math.min(.1, Math.max(.001, raw)); last = ms; if (!G.scene || G.moving) return
   // Máy chậm thì tự giảm độ nét, không giảm tốc độ game.
   if (raw < .5 && !document.hidden) { frames++; slow += raw; if (frames == 90) { if (slow / frames > .03 && scale > .55 && G.pretty) { scale -= .15; size() } frames = slow = 0 } }
-  G.fishTick?.(dt); const me = G.scene.update(dt, cam, input); input.dx = input.dy = 0
+  G.fishTick?.(dt); const me = G.scene.update(dt, cam, input); input.dx = input.dy = input.zoom = 0
   if (G.where == 'yard' && G.state.trip && !G.ending) { if (!G.ui.busy || G.focus == 'fish') G.left -= dt; G.ui.timer(Math.max(0, G.left)); if (G.left <= 0) G.endTrip(true) }
   const s = G.near = G.ui.busy || G.focus || G.ending || !G.state.origin ? null : G.scene.nearest(me); if (s?.hold) { if (input.e && !G.held) { G.holding = Math.min(1, G.holding + dt / s.hold); if (G.holding >= 1) { G.holding = 0; G.held = true; s.run() } } else { G.holding = 0; if (!input.e) G.held = false } } else { G.holding = 0; if (!input.e) G.held = false }
   $('keys').hidden = G.ui.busy || !!G.focus; G.ui.prompt(s?.label, G.holding); pointer(me); re.render(G.scene.sc, cam)
