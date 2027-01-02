@@ -6,12 +6,12 @@ import { drive, newBike, tune, Track, Rival, walls, even, RIVAL_SKILL, HALF } fr
 import { stats, currentBike, ready, forSale, shelf, decorOf, DECOR, DECOR_START, WALL, raceRivals, BIKES, RACES, objective } from '../backend/rules.js'
 import { engine, slide, sfx } from './sound.js'
 import { Crowd } from './crowd.js'
-import { makeDecor, footprint, blocks, place } from './decor.js'
+import { makeDecor, footprint, blocks, place, LAN_LOOK } from './decor.js'
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, x, z) => Math.hypot(a.x - x, a.z - z)
 export const CAST = {
   tu: { name: 'Bác Tư', look: { hair: 'vuot', hairC: 0xe4e4e4, skin: 0xd49a68, outfit: 'tho', top: 0xf2efe6, helmet: 'khong' } },
-  lan: { name: 'Cô Lan', look: { hair: 'bob', hairC: 0x2a1b17, skin: 0xffdcc0, outfit: 'thun', top: 0xe77aa0, helmet: 'khong' } },
+  lan: { name: 'Cô Lan', look: LAN_LOOK },
   tin: { name: 'Tín', look: { hair: 'ngan', hairC: 0x6b3a1e, skin: 0xf0bd8f, outfit: 'khoac', top: 0xf4b52a, helmet: 'khong' } },
   ha: { name: 'Hạ', look: { hair: 'duoi', hairC: 0xc9432f, skin: 0xf0bd8f, outfit: 'giap', top: 0x3a3d48, helmet: 'khong' } },
 }
@@ -152,6 +152,20 @@ export class Garage extends Place {
     for (const o of this.list) this.map.solid.push(...blocks(o))
     if (!this.reach()) { this.ghost = true; this.map.solid.length = this.fixed } // đồ chắn hết lối thì cho đi xuyên qua
   }
+  // Cô Lan đi dạo quanh chỗ bạn đặt cô, tránh đồ đạc, gặp bạn thì dừng lại nhìn.
+  stroll(dt, me, f) {
+    const o = this.find('colan'), g = this.lan; g.visible = !!o && f != 'edit'; if (!o) return; const key = [o.x, o.z, o.r, o.st].join()
+    if (this.walk?.key != key) this.walk = { key, x: o.x, z: o.z, h: PI / 2 - o.r * PI / 4, tx: null, wait: 1.5, w: 0, ph: 0 }
+    const p = this.walk, gap = near(me, p.x, p.z), close = gap < 1.5 && !f; let go = 0, want = p.tx == null && o.st ? PI / 2 - o.r * PI / 4 : p.h
+    if (close) want = Math.atan2(me.z - p.z, me.x - p.x)
+    else if (!o.st) {
+      if (p.tx == null) { if ((p.wait -= dt) < 0) { p.wait = .5; for (let n = 0; n < 12; n++) { const a = Math.random() * 2 * PI, r = 1 + Math.random() * 2.6, x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r; if (near(p, x, z) > 1 && this.clear(p, x, z)) { p.tx = x; p.tz = z; break } } } }
+      else if (near(p, p.tx, p.tz) < .15) { p.tx = null; p.wait = 1.5 + Math.random() * 3.5 } else { go = 1; want = Math.atan2(p.tz - p.z, p.tx - p.x) }
+    }
+    p.h += angle(want - p.h) * Math.min(1, dt * 6); if (go) { const v = Math.min(1.25 * dt, near(p, p.tx, p.tz)), a = Math.atan2(p.tz - p.z, p.tx - p.x); p.x += Math.cos(a) * v; p.z += Math.sin(a) * v }
+    p.w += (go - p.w) * Math.min(1, dt * 8); p.ph += dt * 6; put(g, p.x, 0, p.z, -p.h); g.scale.setScalar(o.s ?? 1); pose(g, null, this.t, { walk: p.w, phase: p.ph })
+  }
+  clear(p, x, z) { const n = Math.ceil(near(p, x, z) / .2); for (let i = 1; i <= n; i++) if (collide({ x: p.x + (x - p.x) * i / n, z: p.z + (z - p.z) * i / n }, .34, this.map)) return false; return true }
   enter() { this.w?.hero && this.sc.remove(this.w.hero); this.w = new Walker(this.G.state.look); Object.assign(this.w, { x: 1.2, z: 2.6, h: -PI / 2 }); this.sc.add(this.w.hero); this.refresh(); this.cam = null }
   spots() {
     const b = this.find('banxe'), p = this.find('maytinh')
@@ -161,8 +175,8 @@ export class Garage extends Place {
     this.t += dt; const G = this.G, s = G.state, w = this.w, f = G.focus, O = this.orb; if (O.f != f) { if (!O.f) { O.a0 = O.a; O.p0 = O.p } O.f = f; O.a = f ? 0 : O.a0; O.p = f ? 0 : O.p0 }
     if (input.drag) { O.a -= input.dx * .006; O.p += input.dy * .005 }
     w.update(dt, f || G.ui.busy ? { x: 0, y: 0 } : input, -PI / 2 - O.a, this.map, this.t)
-    const off = f == 'edit' ? !!this.room : inOffice(w); this.box.visible = f == 'edit' && this.sel >= 0; for (const g of this.decor.children) { const x = this.list[g.userData.i].x; g.visible = x < 8.2 || x > 8.8 || (x > 8.5) == off } for (const g of this.bikes.children) if (g.userData.tune) g.visible = f == 'tune'; this.split[0].visible = !off; this.split[1].visible = off; if (this.soon) this.soon.visible = !off; this.sun(off ? 13 : 0, 0)
-    const greet = f == 'intro' || !s.origin; this.lan.position.set(greet ? 3.1 : 4.3, 0, greet ? 1.5 : -2.2); pose(this.lan, null, this.t, { act: f == 'intro' ? 'vay' : '' }); let want, look, c = null
+    const off = f == 'edit' ? !!this.room : inOffice(w); this.box.visible = f == 'edit' && this.sel >= 0; for (const g of this.decor.children) { const x = this.list[g.userData.i].x; g.visible = (x < 8.2 || x > 8.8 || (x > 8.5) == off) && (f == 'edit' || this.list[g.userData.i].t != 'colan') } for (const g of this.bikes.children) if (g.userData.tune) g.visible = f == 'tune'; this.split[0].visible = !off; this.split[1].visible = off; if (this.soon) this.soon.visible = !off; this.sun(off ? 13 : 0, 0)
+    const greet = f == 'intro' || !s.origin; if (greet) { this.lan.visible = true; put(this.lan, 3.1, 0, 1.5, -PI * .75); this.lan.scale.setScalar(1); this.walk = null; pose(this.lan, null, this.t, { act: f == 'intro' ? 'vay' : '' }) } else this.stroll(dt, w, f); let want, look, c = null
     if (f == 'choose') { const g = this.dusty[G.pick].position; want = V(g.x * .9 + .5, g.y + 1.25, g.z + 4.6); look = V(g.x + .55, g.y + .5, g.z); c = g }
     else if (f == 'tune') [want, look, c] = this.view(['banxe'], [1.5, 1.35, 4.1], [.95, .62, 0])
     else if (f == 'sale') [want, look, c] = this.view(SALE, [1.7, 2.7, 8.1], [1.7, 1, -.1])

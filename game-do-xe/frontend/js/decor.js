@@ -1,8 +1,9 @@
 // Từng món trang trí trong gara. Mỗi món dựng quanh gốc toạ độ, mặt trước quay về +z. Danh mục và kích thước nằm ở rules.js.
-import { T, PI, V, M, Kit } from './models.js'
+import { T, PI, V, M, Kit, makeHero, pose } from './models.js'
 import { col, glow, rng, paint, sign, put, crate, tires, blob } from './world.js'
 import { DECOR } from '../backend/rules.js'
 
+export const LAN_LOOK = { hair: 'bob', hairC: 0x2a1b17, skin: 0xffdcc0, outfit: 'thun', top: 0xe77aa0, helmet: 'khong' }
 const FONT = "'Baloo 2', sans-serif"
 const shade = (c, k) => { const q = new T.Color(c).multiplyScalar(k); return q.setRGB(Math.min(1, q.r), Math.min(1, q.g), Math.min(1, q.b)).getHex() }
 const pic = (w, h, W, H, draw, x = 0, y = 0, z = 0, lit = false) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new (lit ? T.MeshBasicMaterial : T.MeshLambertMaterial)({ map: paint(W, H, draw) })); m.position.set(x, y, z); return m }
@@ -19,6 +20,8 @@ const mine = (k, g, c) => k.box([0, .1, 0], [2.4, .2, 1.06], col(0xf6efe0)).box(
 const pallet = k => { for (let i = 0; i < 5; i++) k.box([0, .15, -.4 + i * .2], [2.2, .04, .15], col(0xc08a4e)); for (const a of [-.95, 0, .95]) k.box([a, .065, 0], [.14, .13, .96], col(0x8d5f31)) }
 const MAKE = {
   buc1: podium(1, .62, 0xffc42e), buc2: podium(2, .42, 0xb9c4d4), buc3: podium(3, .24, 0xd08a4e), mine1: mine, mine2: mine, mine3: mine, mine4: mine, pallet1: pallet, pallet2: pallet, pallet3: pallet,
+  // hình đứng yên của cô Lan, dùng lúc sửa gara; lúc chơi thì cảnh gara vẽ cô đang đi lại
+  colan(k, g) { const h = makeHero(LAN_LOOK); pose(h, null, 0, {}); h.traverse(o => o.userData = {}); h.rotation.y = -PI / 2; g.add(h) },
   banxe(k, g, c) { k.box([0, .06, 0], [2.9, .12, 1.3], col(c)).box([0, .13, 0], [2.6, .03, 1], M.metal) },
   maytinh(k, g) {
     const x = 0, z = 0, X = 0; k.box([x, .74, z], [3, .07, .8], M.brown); for (const a of [-1.42, 1.42]) k.box([x + a, .36, z], [.07, .74, .72], M.brown); k.box([x, .5, z - .36], [2.8, .42, .04], M.brown); k.box([x + .42, .3, z + .05], [.2, .44, .46], M.black).box([x + .42, .42, z + .29], [.12, .03, .02], glow(0x39e0a0)).box([x, .8, z - .1], [.34, .03, .2], M.black).box([x, .9, z - .14], [.06, .2, .05], M.black).box([x, 1.24, z - .12], [.92, .58, .06], M.black).box([x - .04, .79, z + .18], [.5, .03, .17], col(0xf6efe0)).box([x + .34, .79, z + .18], [.08, .03, .12], col(0xf6efe0))

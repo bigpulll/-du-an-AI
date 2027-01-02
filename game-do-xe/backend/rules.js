@@ -49,6 +49,7 @@ export const DECOR = {
   buc1: { n: 'Bục bán số 1', g: 'Chỗ chơi', w: 1.8, d: 1.8, one: 1 }, buc2: { n: 'Bục bán số 2', g: 'Chỗ chơi', w: 1.8, d: 1.8, one: 1 }, buc3: { n: 'Bục bán số 3', g: 'Chỗ chơi', w: 1.8, d: 1.8, one: 1 },
   mine1: { n: 'Bục xe bạn 1', g: 'Chỗ chơi', w: 2.4, d: 1.06, one: 1, c: 0x7a3fb0 }, mine2: { n: 'Bục xe bạn 2', g: 'Chỗ chơi', w: 2.4, d: 1.06, one: 1, c: 0x7a3fb0 }, mine3: { n: 'Bục xe bạn 3', g: 'Chỗ chơi', w: 2.4, d: 1.06, one: 1, c: 0x7a3fb0 }, mine4: { n: 'Bục xe bạn 4', g: 'Chỗ chơi', w: 2.4, d: 1.06, one: 1, c: 0x7a3fb0 },
   pallet1: { n: 'Chỗ nhận xe 1', g: 'Chỗ chơi', w: 2.2, d: 1, one: 1 }, pallet2: { n: 'Chỗ nhận xe 2', g: 'Chỗ chơi', w: 2.2, d: 1, one: 1 }, pallet3: { n: 'Chỗ nhận xe 3', g: 'Chỗ chơi', w: 2.2, d: 1, one: 1 }, vachnhan: { n: 'Vạch nhận xe', g: 'Chỗ chơi', w: 4.6, d: 3.7, flat: 1 },
+  colan: { n: 'Cô Lan', g: 'Chỗ chơi', w: .6, d: .6, one: 1, flat: 1, walk: 1 },
   dentran: { n: 'Đèn chụp', g: 'Đèn', w: .9, d: .9, y: 5.9, up: 1, c: 0x2456d6 }, denroi: { n: 'Đèn rọi', g: 'Đèn', w: .5, d: .5, y: 5.9, up: 1, c: 0x2f3542 }, dentron: { n: 'Đèn tròn', g: 'Đèn', w: 1, d: 1, y: 5.9, up: 1, c: 0xf6efe0 },
   ke: { n: 'Kệ phụ tùng', g: 'Đồ gara', w: 4.5, d: .6 }, tudo: { n: 'Tủ đồ nghề', g: 'Đồ gara', w: 1.15, d: .8, c: 0xd8352a }, banthosua: { n: 'Bàn thợ', g: 'Đồ gara', w: 2.05, d: .85, c: 0x2b7a9b }, lop: { n: 'Chồng lốp', g: 'Đồ gara', w: 1.1, d: 1.1 }, thung: { n: 'Thùng gỗ', g: 'Đồ gara', w: .85, d: .85 }, phuy: { n: 'Thùng phuy', g: 'Đồ gara', w: .7, d: .7, c: 0x2456d6 }, cup: { n: 'Cúp vàng', g: 'Đồ gara', w: .65, d: .65, c: 0x7a3fb0 }, loa: { n: 'Loa', g: 'Đồ gara', w: .6, d: .55, c: 0xe8402c },
   sofa: { n: 'Ghế sofa', g: 'Nội thất', w: 2.8, d: 1.05, c: 0x2b7a9b }, bantra: { n: 'Bàn trà', g: 'Nội thất', w: 1.45, d: .85 }, ghe: { n: 'Ghế xoay', g: 'Nội thất', w: .5, d: .5, c: 0xd8352a }, tivi: { n: 'Tivi', g: 'Nội thất', w: 1.85, d: .5 }, tusach: { n: 'Tủ sách', g: 'Nội thất', w: 2.3, d: .6 }, tuhoso: { n: 'Tủ hồ sơ', g: 'Nội thất', w: 1.5, d: .7, c: 0x2f7fc2 }, maynuoc: { n: 'Máy bán nước', g: 'Nội thất', w: 1, d: .8, c: 0xe8402c }, tulanh: { n: 'Tủ lạnh', g: 'Nội thất', w: .8, d: .7, c: 0x8ccac4 },
@@ -58,7 +59,8 @@ export const DECOR = {
 export const DECOR_MAX = 120, WALL = { back: -5.44, left: -8.44, right: 18.44 }
 const B = WALL.back
 // Chỗ chơi, đèn và biển có sẵn. Bản lưu cũ chưa có các món này trong danh sách nên được nối thêm vào.
-const FIXED = [
+const LAN = { t: 'colan', x: 4.3, z: -2.2, r: 7 }
+const FIXED = [LAN,
   { t: 'banxe', x: -4.3, z: 2, r: 0 }, { t: 'maytinh', x: 13.2, z: -4.7, r: 0 }, { t: 'ghe', x: 13.1, z: -3.65, r: 7 }, { t: 'buc1', x: 0, z: -3.1, r: 0 }, { t: 'buc2', x: -2.35, z: -2.8, r: 0 }, { t: 'buc3', x: 2.35, z: -2.8, r: 0 },
   ...[-4.5, -3.1, -1.7, -.3].map((z, i) => ({ t: 'mine' + (i + 1), x: -6.5, z, r: 0 })), ...[2.4, 3.5, 4.6].map((z, i) => ({ t: 'pallet' + (i + 1), x: 5.8, z, r: 0 })), { t: 'vachnhan', x: 6.15, z: 3.5, r: 0 },
   { t: 'cuacuon', x: 8.4, y: 1.4, z: 3.55, r: 6 }, { t: 'bang', x: 8.4, y: 3.35, z: 3.55, r: 6, s: .9, c: 0x1c2340, txt: 'KHU NHẬN XE' }, { t: 'bang', x: 8.4, y: 3.5, z: -.1, r: 6, s: .9, c: 0x1f6f78, txt: 'PHÒNG LÀM VIỆC' }, { t: 'bang', x: 8.6, y: 3.5, z: -.1, r: 2, s: .9, txt: 'GARA' },
@@ -70,12 +72,12 @@ export const DECOR_START = [...FIXED,
   { t: 'bang', x: 0, y: 5, z: B, r: 0, s: 1.3, txt: 'GARA CHÚ BẢY' }, { t: 'bang', x: 0, y: 3.85, z: B, r: 0, s: 1.1, c: 0x1d6b4f, txt: 'KHU TRƯNG BÀY' }, { t: 'bang', x: -5.9, y: 3.1, z: B, r: 0, s: .75, c: 0x7a3fb0, txt: 'XE TRƯNG BÀY CỦA BẠN' }, { t: 'co', x: WALL.left, y: 2.3, z: -2.4, r: 2 },
   { t: 'cuaso', x: 10.3, y: 2.35, z: B, r: 0 }, { t: 'bang', x: 13.2, y: 2.75, z: B, r: 0, s: .85, c: 0xc2487a, txt: 'CHỢ XE ONLINE' }, { t: 'bangkh', x: 16.5, y: 2.35, z: B, r: 0 }, { t: 'tuhoso', x: 10.4, z: -5.1, r: 0 }, { t: 'tusach', x: 18.2, z: -3.1, r: 6 }, { t: 'thamlon', x: 15.9, z: .9, r: 2, s: .5, c: 0xe9694a }, { t: 'sofa', x: 17.75, z: .9, r: 6 }, { t: 'bantra', x: 15.9, z: .9, r: 2 }, { t: 'cay', x: 9.15, z: 2.35, r: 0 }, { t: 'cay', x: 18, z: -1.25, r: 0, s: .8 }, { t: 'cay', x: 15.1, z: -5, r: 0, s: .7 },
 ]
-export const decorOf = s => !s.decor ? DECOR_START : s.decorV ? s.decor : [...FIXED, ...s.decor]
+export const decorOf = s => !s.decor ? DECOR_START : s.decorV > 2 ? s.decor : [...(s.decorV ? [LAN] : FIXED), ...s.decor]
 const num = (v, a, b) => { need(Number.isFinite(v), 'Vị trí không hợp lệ'); return Math.round(Math.max(a, Math.min(b, v)) * 100) / 100 }
 const cleanDecor = o => {
   const D = o && typeof o.t == 'string' && Object.hasOwn(DECOR, o.t) ? DECOR[o.t] : fail('Không có món này'); need(Number.isInteger(o.r) && o.r >= 0 && o.r < 8, 'Hướng không hợp lệ')
   const q = { t: o.t, x: num(o.x, WALL.left, WALL.right), z: num(o.z, B, 5.1), r: o.r, s: num(o.s ?? 1, .5, 2) }; if (D.wall) q.y = num(o.y ?? D.y, .3, 5.6)
-  if (D.c != null && Number.isInteger(o.c) && o.c >= 0 && o.c <= 0xffffff) q.c = o.c; if (D.txt) q.txt = String(o.txt ?? '').replace(/\s+/g, ' ').trim().slice(0, 24); return q
+  if (D.c != null && Number.isInteger(o.c) && o.c >= 0 && o.c <= 0xffffff) q.c = o.c; if (D.walk && o.st) q.st = 1; if (D.txt) q.txt = String(o.txt ?? '').replace(/\s+/g, ' ').trim().slice(0, 24); return q
 }
 const JUNK = ['Vỏ lon bẹp', 'Chiếc giày rách', 'Cục sắt gỉ nát', 'Cái nồi thủng']
 const SMALL = ['Nắm đinh ốc', 'Sợi xích cũ', 'Lò xo']
@@ -200,7 +202,7 @@ const ACTIONS = {
     const slots = {}; for (const k of SLOTS) slots[k] = { ...part(s, k, 1, 40), old: 1 }
     s.bikes.push({ id: a.id, slots, kit: false }); s.origin = s.current = a.id; s.show = Array(SHELF).fill(null); stockSale(s, 'tiachop')
   },
-  decor(s, a) { if (a.list == null) { delete s.decor; delete s.decorV; return } const one = new Set(); need(Array.isArray(a.list) && a.list.length <= DECOR_MAX, `Gara để được tối đa ${DECOR_MAX} món`); s.decor = a.list.map(cleanDecor); for (const o of s.decor) if (DECOR[o.t].one) { need(!one.has(o.t), `${DECOR[o.t].n} chỉ có một cái`); one.add(o.t) } s.decorV = 2 },
+  decor(s, a) { if (a.list == null) { delete s.decor; delete s.decorV; return } const one = new Set(); need(Array.isArray(a.list) && a.list.length <= DECOR_MAX, `Gara để được tối đa ${DECOR_MAX} món`); s.decor = a.list.map(cleanDecor); for (const o of s.decor) if (DECOR[o.t].one) { need(!one.has(o.t), `${DECOR[o.t].n} chỉ có một cái`); one.add(o.t) } s.decorV = 3 },
   setLook(s, a) { s.look = cleanLook(a.look) },
   setBike(s, a) {
     bikeOf(s, a.id); if (a.id == s.current) return; const was = s.current, i = s.show.indexOf(a.id); s.current = a.id
