@@ -6,7 +6,7 @@ import { drive, newBike, tune, Track, Rival, walls, even, RIVAL_SKILL, HALF } fr
 import { stats, currentBike, ready, forSale, shelf, decorOf, DECOR, DECOR_START, WALL, raceRivals, BIKES, RACES, objective } from '../backend/rules.js'
 import { engine, slide, sfx } from './sound.js'
 import { Crowd } from './crowd.js'
-import { makeDecor, footprint, place } from './decor.js'
+import { makeDecor, footprint, blocks, place } from './decor.js'
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, x, z) => Math.hypot(a.x - x, a.z - z)
 export const CAST = {
@@ -149,7 +149,7 @@ export class Garage extends Place {
     this.list = list.map(o => ({ ...o })); this.decor.clear(); this.list.forEach((o, i) => { const g = makeDecor(o); g.userData.i = i; this.decor.add(g) }); if (this.sel >= this.list.length) this.sel = -1; this.mark1()
     const key = JSON.stringify(this.list.filter(o => DECOR[o.t].one)); if (key != this.key) { this.key = key; this.stock() }
     this.map.solid.length = this.fixed; this.ghost = false
-    for (const o of this.list) { const f = footprint(o); if (f) this.map.solid.push(f) }
+    for (const o of this.list) this.map.solid.push(...blocks(o))
     if (!this.reach()) { this.ghost = true; this.map.solid.length = this.fixed } // đồ chắn hết lối thì cho đi xuyên qua
   }
   enter() { this.w?.hero && this.sc.remove(this.w.hero); this.w = new Walker(this.G.state.look); Object.assign(this.w, { x: 1.2, z: 2.6, h: -PI / 2 }); this.sc.add(this.w.hero); this.refresh(); this.cam = null }
