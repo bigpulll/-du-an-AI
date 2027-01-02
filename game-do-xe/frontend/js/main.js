@@ -3,9 +3,9 @@ import { T, makeBike } from './models.js'
 import { lights } from './world.js'
 import { makeDecor, setCamera } from './decor.js'
 import { connect, RuleError } from './api.js'
-import { UI, $ } from './ui.js'
+import { UI, $, fmt } from './ui.js'
 import { Garage, Town, Yard, Race, CAST } from './scenes.js'
-import { STARTERS, BIKES, brakeQuestDone, currentBike, partName, score, ready } from '../backend/rules.js'
+import { STARTERS, BIKES, brakeQuestDone, currentBike, partName, score, ready, demoBike } from '../backend/rules.js'
 import { sfx, wake, rev } from './sound.js'
 
 const re = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); re.shadowMap.enabled = true; re.shadowMap.type = T.PCFSoftShadowMap
@@ -38,7 +38,7 @@ const G = self.GARA = {
   setPretty(p) { G.pretty = p; try { localStorage.setItem('gara-hinh', p ? '1' : '0') } catch { } size() },
   async go(name, ...more) {
     if (G.moving) return; G.moving = true; const from = G.where; $('fade').classList.add('on'); $('fadeText').textContent = { garage: 'Gara chú Bảy', town: 'Khu phố', yard: 'Bãi Phế Liệu', race: 'Phố Đêm' }[name]
-    await pause(made[name] ? 260 : 380); G.scene?.exit(); G.ui.raceHud(null); G.ui.timer(null); made[name] ??= new KIND[name](G); G.where = name; G.scene = made[name]; G.focus = null; G.scene.shot = false; cam.fov = name == 'garage' ? 42 : 52; cam.updateProjectionMatrix(); G.scene.enter(from, ...more); G.hud(); G.moving = false; $('fade').classList.remove('on')
+    await pause(made[name] ? 260 : 380); G.scene?.exit(); G.ui.raceHud(null); G.ui.timer(null); made[name] ??= new KIND[name](G); cam.clearViewOffset(); G.where = name; G.scene = made[name]; G.focus = null; G.scene.shot = false; cam.fov = name == 'garage' ? 42 : 52; cam.updateProjectionMatrix(); G.scene.enter(from, ...more); G.hud(); G.moving = false; $('fade').classList.remove('on')
   },
 
   // ----- bắt đầu -----
@@ -65,6 +65,17 @@ const G = self.GARA = {
     if (await G.ui.ask('Anh giao xe', `${BIKES[id].name} mới tinh của bạn đây. Lấy ra dùng luôn không?`, [['yes', 'Dùng xe này luôn'], ['no', 'Để trong gara']]) == 'yes') G.swapBike(id)
   },
   leaveGarage() { if (!ready(currentBike(G.state))) G.ui.toast('Xe thiếu động cơ hoặc bộ nồi, chưa đua được.'); G.go('town') },
+
+  // ----- lái thử: mở sẵn mọi xe, không đụng tới tiến trình đang chơi -----
+  demo: null, laps: {}, demoKey: () => G.demo && G.demo.current + G.demo.lvl,
+  async start() {                                         // màn hình chọn lúc mở game
+    if (!G.state.origin) Object.assign(G.scene.w, { x: .2, z: 2.2, h: Math.PI / 2 - .1 }); $('title').hidden = false; $('hud').hidden = true; const v = await G.ui.start(); $('title').hidden = true; if (v == 'thu') return G.tryOut(); if (!G.state.origin) return G.intro(); G.hud()
+  },
+  async tryOut() { if (G.moving) return; G.ui.close(); G.demo = { look: G.state.look ?? { ...DEFAULT }, from: G.where, lvl: 1 }; G.setDemo('noxaris'); await G.go('race', 'thu'); G.ui.demo() },
+  setDemo(id, lvl = G.demo.lvl) { const d = G.demo; Object.assign(d, { current: id, lvl, bikes: [demoBike(id, lvl)] }); if (G.where == 'race') G.scene.swap(); G.hud() },
+  nextDemo(d) { const l = G.ui.demoList(), id = l[(l.indexOf(G.demo.current) + d + l.length) % l.length]; G.setDemo(id); return id },
+  lapDone(t) { const k = G.demoKey(), b = G.laps[k]; if (!b || t < b) { G.laps[k] = t; G.ui.toast(`${b ? 'Kỷ lục mới' : 'Vòng đầu tiên'} của ${BIKES[G.demo.current].name}: ${fmt(t)}`, 'good') } else G.ui.toast(`Xong một vòng: ${fmt(t)}`) },
+  async endDemo() { const to = G.demo.from; G.ui.close(); G.demo = null; await G.go(to); if (!G.state.origin) G.start() },
 
   // ----- nhân vật -----
   async say(id, ...lines) { G.focus = id; for (const l of lines) await G.ui.ask(CAST[id].name, l); G.focus = null },
@@ -98,6 +109,7 @@ const G = self.GARA = {
   async startRace(id) { const r = await G.act({ type: 'raceStart', id }); if (!r) return; G.raceId = id; G.ui.close(); G.focus = null; await G.go('race', id) },
   quitRace() { G.ui.close(); G.act({ type: 'raceQuit' }); G.go('town') },
   async finish(rank, time) {
+    if (G.demo) { G.ui.big(`Hạng ${rank}`); await pause(1900); $('raceHud').hidden = true; const v = await G.ui.result({ rank, time, pts: score(currentBike(G.demo)), lines: [], tip: 'Đua thử không cộng xu và không làm mòn xe của bạn.', title: 'Đua thử xong', again: true, out: 'Chọn xe khác' }); await G.go('race', v == 'again' ? 'free' : 'thu'); if (v != 'again') G.ui.demo(); return }
     const id = G.raceId, pts = score(currentBike(G.state)); G.ui.big(`Hạng ${rank}`); const r = await G.act({ type: 'raceFinish', rank }); await pause(1900); const ev = r?.events ?? [], lines = ev.map(e => e.t == 'prize' ? `+${e.n} xu${e.again ? ' tiền đua lại' : ''}` : e.t == 'rare' ? 'Nhận 1 linh kiện Hiếm! Về gara để chọn.' : e.t == 'deliver' ? `${BIKES[e.id].name} đã giao tới khu nhận xe ở gara` : '').filter(Boolean); if (lines.length) ev.some(e => e.t == 'rare') ? sfx.rare() : sfx.coin(); $('raceHud').hidden = true
     const tip = id == 'trial' ? 'Chạy tới đích là được rồi. Về gặp bác Tư nhé.' : rank == 1 ? id == 'small' ? 'Phố Đêm là của bạn! Lắp thử linh kiện Hiếm rồi đua tiếp xem xe khác thế nào.' : 'Bạn đã thắng mọi giải trong bản chơi thử này.' : 'Vào cua nhớ nhả ga sớm. Độ thêm điểm thì xe chạy nhanh hơn thấy rõ.'
     const v = await G.ui.result({ rank, time, pts, lines, tip, title: id == 'trial' ? 'Chạy thử xong' : 'Kết quả', again: id != 'trial' }); if (v == 'again') return G.startRace(id); G.go('town')
@@ -117,8 +129,9 @@ addEventListener('keydown', e => {
   if (e.repeat) return; keys.add(e.code); axis(); if (e.code == 'KeyE') input.e = true
   if (G.moving) return
   if (G.ui.key) { if (e.code == 'Enter' && e.target.matches?.('button')) { if (!G.ui.dialog) return } e.preventDefault(); const before = G.ui.key; before(e.code); if (G.ui.dialog || e.code != 'Escape') return }
-  if (e.code == 'Escape') { if (G.ui.stack) { if (G.ui.stack.esc) G.ui.close() } else if (!G.focus && G.state?.origin) G.ui.menu(); return }
-  if (G.ui.busy || G.focus) return; if (e.code == 'KeyE') G.pressE(); if (e.code == 'KeyB' && G.where == 'garage' && G.state.origin) G.ui.edit(); if (e.code == 'KeyR' && G.where == 'race' && G.scene.time > 0 && !G.scene.done) G.scene.reset()
+  if (e.code == 'Escape') { if (G.ui.stack) { if (G.ui.stack.esc) G.ui.close() } else if (!G.focus && (G.state?.origin || G.demo)) G.ui.menu(); return }
+  if (G.ui.busy || G.focus) return; if (G.demo && G.scene.free) { const d = { KeyQ: -1, KeyE: 1 }[e.code]; if (d) { const b = BIKES[G.nextDemo(d)]; sfx.tap(); G.ui.toast(`${b.name}, ${b.cc} cc`) } if (e.code == 'KeyC') G.ui.demo() }
+  if (e.code == 'KeyE') G.pressE(); if (e.code == 'KeyB' && G.where == 'garage' && G.state.origin) G.ui.edit(); if (e.code == 'KeyR' && G.where == 'race' && G.scene.time > 0 && !G.scene.done) G.scene.reset()
 })
 addEventListener('keyup', e => { keys.delete(e.code); axis(); if (e.code == 'KeyE') input.e = false })
 addEventListener('blur', () => { keys.clear(); axis(); input.e = false; input.drag = false; if (G.where == 'race' && !G.ui.busy && !G.moving && !G.scene.done) G.ui.menu() })
@@ -145,7 +158,7 @@ const v3 = new T.Vector3(); function pointer(me) {                     // mũi t
 async function boot() {
   await Promise.race([document.fonts?.load('800 40px "Baloo 2"', 'GARA ĐỒ ĐUA PHỐ ĐÊM') ?? 0, pause(2500)]).catch(() => { }); G.back = await connect(); G.state = G.back.state; G.saved = G.back.where
   const cu = G.state.started && G.state.origin && !G.state.look?.v; if (cu) await G.act({ type: 'setLook', look: { ...DEFAULT, helmet: G.state.look?.helmet } }) // bản lưu từ trước khi đổi nhân vật
-  if (!G.state.started || !G.state.origin) await G.intro(); else if (G.state.trip) { G.left = G.state.trip.left; await G.go('yard') } else { if (!G.state.sale || !G.state.show) await G.act({ type: 'setLook', look: G.state.look }); await G.go('garage') }
-  $('boot').remove(); re.setAnimationLoop(frame); if (cu) G.ui.toast('Nhân vật đã đổi sang kiểu mới. Muốn chỉnh thì bấm Tạm dừng, Đổi nhân vật.')
+  const moi = !G.state.started || !G.state.origin; if (moi) { G.state = { ...G.state, look: { ...DEFAULT }, bikes: [], origin: null, trips: 0 }; await G.go('garage') } else if (G.state.trip) { G.left = G.state.trip.left; await G.go('yard') } else { if (!G.state.sale || !G.state.show) await G.act({ type: 'setLook', look: G.state.look }); await G.go('garage') }
+  $('boot').remove(); re.setAnimationLoop(frame); G.start(); if (cu) G.ui.toast('Nhân vật đã đổi sang kiểu mới. Muốn chỉnh thì bấm Tạm dừng, Đổi nhân vật.')
 }
 boot().catch(e => { console.error(e); $('bootText').textContent = 'Máy này chưa mở được game. Hãy thử trình duyệt Chrome hoặc Edge bản mới.' })

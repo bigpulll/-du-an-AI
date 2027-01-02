@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { apply, view, emptyState, stats, score, fit, objective, raceBlock, BIKES, SLOTS, STARTERS, bagUsed, BAG, OLD_REPAIR_MAX, ready, brakeQuestDone, RODS, repairCost, sellPrice, tinPrice, RuleError, newBikes, forSale, raceRivals, decorOf, DECOR, DECOR_START } from './rules.js'
+import { apply, view, emptyState, stats, score, fit, objective, raceBlock, BIKES, SLOTS, STARTERS, bagUsed, BAG, OLD_REPAIR_MAX, ready, brakeQuestDone, RODS, repairCost, sellPrice, tinPrice, RuleError, newBikes, forSale, raceRivals, decorOf, DECOR, DECOR_START, demoBike } from './rules.js'
 
 const run = (s, ...list) => list.reduce((s, a) => apply(s, a).state, s)
 const start = (id = 'bopho', seed = 7) => run(emptyState(), { type: 'newGame', name: 'Thử', seed }, { type: 'chooseBike', id })
@@ -126,4 +126,7 @@ test('sửa gara: thêm, xóa, về như ban đầu, chặn dữ liệu sai', ()
   s.decor = [{ t: 'cay', x: 0, z: 0, r: 0 }]; delete s.decorV; const old = decorOf(s); assert.ok(old.some(o => o.t == 'banxe') && old.at(-1).t == 'cay') // bản lưu trước khi bàn và bục là món xóa được
   s.decorV = 2; assert.deepEqual(decorOf(s).map(o => o.t), ['colan', 'cay']); delete s.decorV // bản lưu trước khi cô Lan dời được
   put(old.filter(o => o.t != 'banxe')); assert.ok(!decorOf(s).some(o => o.t == 'banxe')); assert.equal(s.bikes.length, 1)
+})
+test('lái thử: xe nào cũng nổ máy được ở cả ba mức, mức cao hơn thì nhiều điểm hơn', () => {
+  for (const id in BIKES) { const [a, b, c] = [1, 2, 3].map(l => demoBike(id, l)); assert.ok(ready(a) && ready(c)); assert.ok(score(a) < score(b) && score(b) < score(c), id); for (const k of SLOTS) assert.ok(fit({ ...a, slots: { ...a.slots, [k]: null } }, a.slots[k]).ok, id + k) }
 })

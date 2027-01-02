@@ -350,16 +350,27 @@ export class Race extends Place {
     this.beam = pool(0xfff3c4, 9, 5, .5); this.beam.rotation.set(-PI / 2, 0, 0); this.beamG = new T.Group(); this.beam.position.set(5, .05, 0); this.beamG.add(this.beam); sc.add(this.beamG)
   }
   enter(from, id) {
-    const s = this.G.state, b = currentBike(s), R = RACES[id], TK = this.track; for (const o of this.out ?? []) this.sc.remove(o); this.out = []; this.id = id; this.laps = R.laps
-    const g = TK.at(-16, 2); this.b = newBike(g.x, g.z, g.h); this.loc = { s: TK.len - 16, lat: 2, h: g.h }; this.s = -16; this.best = -16; this.ride = new Mount(dressBike(b), s.look); this.tune = tune(stats(b)); this.out.push(this.ride.g)
-    this.rivals = raceRivals(s, id).map((p, i) => { const c = RIVALS[i], m = new Mount(makeBike((id == 'c150' || id == 'free' && BIKES[b.id].cc >= 125 ? BIKES[b.id].cc > 200 ? ['zarok', 'shinobyx', 'ronaro'] : ['tiachop', 'corvano', 'xavior'] : [])[i] ?? c.bike, c.c), { ...c.look, gon: 1 }, c.c), r = new Rival(TK, even(p), -4 - i * 4, i % 2 ? 2 : -2, RIVAL_SKILL, i * 2.3); r.mount = m; r.name = c.name; this.out.push(m.g); return r })
-    this.sc.add(...this.out); this.time = -3.6; this.count = 4; this.done = false; this.wrong = 0; this.chase.cut = true; this.shake = 0; this.hud()
+    const s = this.G.demo ?? this.G.state, b = currentBike(s), TK = this.track; for (const o of this.out ?? []) this.sc.remove(o); this.out = []; this.id = id; this.free = id == 'thu'; this.laps = this.free ? Infinity : RACES[id].laps; this.who = b.id
+    const g = TK.at(-16, 2); this.b = newBike(g.x, g.z, g.h); this.loc = { s: TK.len - 16, lat: 2, h: g.h }; this.s = -16; this.best = -16; this.ride = this.mount(b, s.look); this.tune = tune(stats(b)); this.out.push(this.ride.g); this.lapN = -1; this.lapT = null
+    this.rivals = (this.free ? [] : raceRivals(s, id)).map((p, i) => { const c = RIVALS[i], m = new Mount(makeBike((id == 'c150' || id == 'free' && BIKES[b.id].cc >= 125 ? BIKES[b.id].cc > 200 ? ['zarok', 'shinobyx', 'ronaro'] : ['tiachop', 'corvano', 'xavior'] : [])[i] ?? c.bike, c.c), { ...c.look, gon: 1 }, c.c), r = new Rival(TK, even(p), -4 - i * 4, i % 2 ? 2 : -2, RIVAL_SKILL, i * 2.3); r.mount = m; r.name = c.name; this.out.push(m.g); return r })
+    this.sc.add(...this.out); this.time = this.free ? .001 : -3.6; this.count = this.free ? 0 : 4; this.done = false; this.wrong = 0; this.chase.cut = true; this.shake = 0; this.hud()
   }
+  // ----- lái thử: xe đã dựng thì giữ lại để đổi qua lại cho nhanh -----
+  mount(b, look) { if (!this.G.demo) return new Mount(dressBike(b), look); const k = b.id + b.slots.engine.lvl; if (this.kept?.look != look) this.kept = { look }; const m = this.kept[k] ??= new Mount(dressBike(b), look); m.hero.visible = true; return m }
+  swap() { const s = this.G.demo, b = currentBike(s); this.sc.remove(this.ride.g); this.out = this.out.filter(o => o != this.ride.g); this.ride = this.mount(b, s.look); this.out.push(this.ride.g); this.sc.add(this.ride.g); this.tune = tune(stats(b)); this.who = b.id; this.lapT = null; this.ride.draw(this.b, 0, this.t) }
+  bright(on) { this.lamps ??= this.sc.children.filter(o => o.isLight).map(l => [l, l.intensity, l.color.clone()]); for (const [l, i, c] of this.lamps) { l.intensity = on ? l.isAmbientLight ? .62 : .8 : i; l.color.copy(c); if (on) l.color.set(0xffffff) } }
+  show(dt, cam, input) {                                  // xoay quanh xe đang chọn, bảng chọn xe nằm bên phải
+    const b = this.b, w = innerWidth, side = Math.min(470, w) / 2; if (!this.shown) { this.shown = true; this.reset(); this.lapT = null; this.sy = b.h + .75; this.sp = .2; this.bright(true); engine(false); slide(0) }
+    this.t += dt; this.sy += input.drag ? input.dx * .008 : dt * .22; this.sp = Math.max(.03, Math.min(1, this.sp + input.dy * .005)); b.v = b.steer = b.lean = 0; this.ride.hero.visible = false; this.ride.draw(b, dt, this.t); this.beamG.visible = false
+    const d = 4.1, c = Math.cos(this.sp) * d; cam.fov = 40; cam.position.set(b.x + Math.cos(this.sy) * c, .62 + Math.sin(this.sp) * d, b.z + Math.sin(this.sy) * c); cam.lookAt(b.x, .6, b.z); cam.setViewOffset(w, innerHeight, side, 0, w, innerHeight); this.sun(b.x, b.z); this.target(); return b
+  }
+  unshow(cam) { this.shown = false; this.bright(false); this.ride.hero.visible = true; this.beamG.visible = true; cam.clearViewOffset(); this.chase.cut = true }
+  exit() { super.exit(); this.shown && this.unshow({ clearViewOffset() { } }) }
   rank() { return 1 + this.rivals.filter(r => r.end ? !this.done : r.s > this.s).length }
-  hud() { this.G.ui.raceHud({ rank: this.rank(), n: 4, lap: Math.max(1, Math.min(this.laps, Math.floor(this.s / this.track.len) + 1)), laps: this.laps, v: Math.abs(this.b.v) * 3.6, time: Math.max(0, this.time), wrong: this.wrong > 1, track: this.track, me: this.b, rivals: this.rivals }) }
+  hud() { this.G.ui.raceHud({ rank: this.rank(), n: 4, lap: Math.max(1, Math.min(this.laps, Math.floor(this.s / this.track.len) + 1)), laps: this.laps, v: Math.abs(this.b.v) * 3.6, time: Math.max(0, this.time), free: this.free && { lap: Math.max(1, this.lapN + 1), time: this.lapT == null ? null : this.time - this.lapT, best: this.G.laps[this.G.demoKey()] }, wrong: this.wrong > 1, track: this.track, me: this.b, rivals: this.rivals }) }
   reset() { const q = this.track.at(this.loc.s, 0); Object.assign(this.b, { x: q.x, z: q.z, h: q.h, v: 0 }); this.chase.cut = true }
   update(dt, cam, input) {
-    const G = this.G, TK = this.track, b = this.b, pause = G.ui.busy && !this.done; if (pause) { engine(false); slide(0); return b }
+    const G = this.G, TK = this.track, b = this.b, pause = G.ui.busy && !this.done; if (G.focus == 'thu') return this.show(dt, cam, input); if (this.shown) this.unshow(cam); if (pause) { engine(false); slide(0); return b }
     this.t += dt; this.time += dt; const c = Math.ceil(-this.time); if (c != this.count && !this.done && this.time < 1.2) { this.count = c; if (c > 0 && c <= 3) { G.ui.big(String(c)); sfx.beep() } else if (c == 0) { G.ui.big('CHẠY!'); sfx.go() } }
     const go = this.time > 0, end = this.done, n = Math.max(1, Math.ceil(dt * 60 - .01)), h = dt / n; let slip = false
     for (let i = 0; i < n; i++) {
@@ -374,9 +385,9 @@ export class Race extends Place {
         if (!r.end && r.s >= TK.len * this.laps) { r.end = true; r.endT = this.time }
       }
     }
-    if (go && !end) { this.best = Math.max(this.best, this.s); const back = Math.abs(angle(b.h - this.loc.h)) > 2; this.wrong = back && b.v > 1 ? this.wrong + dt : 0; if (this.s >= TK.len * this.laps) { const rank = 1 + this.rivals.filter(r => r.end).length; this.done = true; rank == 1 ? sfx.win() : sfx.found(); G.finish(rank, this.time) } }
+    if (go && !end) { this.best = Math.max(this.best, this.s); const back = Math.abs(angle(b.h - this.loc.h)) > 2; this.wrong = back && b.v > 1 ? this.wrong + dt : 0; if (this.free) { const L = Math.floor(this.best / TK.len); if (L > this.lapN) { if (this.lapT != null) G.lapDone(this.time - this.lapT); this.lapN = L; this.lapT = this.time } } if (this.s >= TK.len * this.laps) { const rank = 1 + this.rivals.filter(r => r.end).length; this.done = true; rank == 1 ? sfx.win() : sfx.found(); G.finish(rank, this.time) } }
     this.ride.draw(b, dt, this.t); for (const r of this.rivals) { const q = TK.at(r.s, r.lat); r.mount.draw({ x: q.x, z: q.z, h: q.h, v: r.v, lean: r.lean, steer: 0 }, dt, this.t + r.seed) }
-    this.beamG.position.set(b.x, 0, b.z); this.beamG.rotation.y = -b.h; engine(true, Math.max(0, b.v) / 32, go ? Math.max(0, input.y) : input.y > 0 ? .8 : 0, currentBike(this.G.state).id); slide(slip ? 1 : 0)
+    this.beamG.position.set(b.x, 0, b.z); this.beamG.rotation.y = -b.h; engine(true, Math.max(0, b.v) / 32, go ? Math.max(0, input.y) : input.y > 0 ? .8 : 0, this.who); slide(slip ? 1 : 0)
     const f = Math.max(0, b.v) / 30; cam.fov = 58 + f * 14; cam.updateProjectionMatrix(); this.chase.set(cam, b.x, b.z, b.h + (end ? this.t * .25 : 0), dt, { dist: 5.2 + f * .9, up: 2.7, aim: 1.15, lead: 5, k: 7 }); if (this.shake > 0) { this.shake -= dt; cam.position.x += (Math.random() - .5) * this.shake * .6; cam.position.y += (Math.random() - .5) * this.shake * .6 }
     this.sun(b.x, b.z); if (!end) this.hud(); this.target(); return b
   }

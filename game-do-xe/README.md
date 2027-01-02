@@ -22,6 +22,10 @@ Giao diện không tự sửa tiền hay kho, chỉ gửi lệnh. Thứ hạng �
 
 Nhân vật nằm ở `hero.js`: thân, mặt, tóc, quần áo và dáng đi. Muốn đổi hình xe thì sửa `models.js`, các xe làm thêm nằm ở `bikes.js`, chi tiết nhỏ của từng xe (ốc, tem, sên, cần đạp, dây ga) nằm ở `details.js`. Thêm xe mới thì khai báo ở ba chỗ: hình trong `bikes.js`, giá và chỉ số trong `BIKES` của `rules.js`, tiếng máy trong `VOICE` của `sound.js`. `npm test` báo nếu thiếu chỗ nào hoặc xe có mảnh rời. Muốn đổi giá, tỷ lệ, điểm thì sửa đầu file `rules.js`.
 
+## Lái thử mọi xe
+
+Mở game rồi chọn "Lái thử cả 17 xe", hoặc bấm Tạm dừng ở gara hay khu phố. Mọi xe mở sẵn ở ba mức độ, lái tự do có bấm giờ từng vòng hoặc đua với 3 đối thủ ngang sức. Chế độ này chỉ nằm ở giao diện (`G.demo` trong `main.js`), không gửi lệnh nào tới phần luật nên không đổi xu, xe hay nhiệm vụ.
+
 ## Kiểm tra
 
 `npm test` trong thư mục này chạy luật, máy chủ, bản đồ và cân bằng đường đua.

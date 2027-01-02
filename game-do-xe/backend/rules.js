@@ -112,6 +112,8 @@ export function stats(bike) {
   return { speed: v[0], accel: v[1], grip: v[2], brake: v[3], total: v[0] + v[1] + v[2] + v[3] }
 }
 export const score = bike => Math.round(stats(bike).total)
+// Xe trong chế độ lái thử: đủ năm món cùng một cấp, mới nguyên.
+export const demoBike = (id, lvl = 1) => ({ id, slots: Object.fromEntries(SLOTS.map(k => [k, { type: k, lvl, cond: 100, size: BIKES[id].frame }])) })
 export const ready = bike => !!(bike?.slots.engine && bike.slots.clutch)
 export const currentBike = s => s.bikes.find(b => b.id == s.current)
 export function fit(bike, p) {
