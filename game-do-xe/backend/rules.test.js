@@ -1,0 +1,82 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { apply, view, emptyState, stats, score, fit, objective, raceBlock, BIKES, SLOTS, STARTERS, bagUsed, BAG, RODS, repairCost, sellPrice, tinPrice, RuleError } from './rules.js'
+
+const run = (s, ...list) => list.reduce((s, a) => apply(s, a).state, s)
+const start = (id = 'bopho', seed = 7) => run(emptyState(), { type: 'newGame', name: 'Thử', seed }, { type: 'chooseBike', id })
+const P = (o) => ({ uid: 900 + Math.floor(Math.random() * 1e6), lvl: 1, cond: 100, ...o })
+
+test('ba xe khởi đầu đều 146 điểm, thay phanh cấp 1 tình trạng 80% lên 150', () => {
+  for (const id of STARTERS) {
+    let s = start(id); assert.equal(score(s.bikes[0]), 146); assert.equal(s.xu, 200)
+    const p = P({ type: 'brake', cond: 80 }); s.store.push(p)
+    s = run(s, { type: 'install', bike: id, uid: p.uid }); assert.equal(score(s.bikes[0]), 150); assert.equal(s.store.length, 1)
+  }
+})
+test('ví dụ giá trong kịch bản: phanh cấp 2 tình trạng 50%', () => {
+  const p = P({ type: 'brake', lvl: 2, cond: 50 })
+  assert.equal(sellPrice(p), 75); assert.equal(repairCost(p), 60); assert.equal(tinPrice({ ...p, cond: 100 }), 240)
+})
+test('quy tắc lắp động cơ, bộ gá, bộ nồi', () => {
+  let s = start(); s.xu = 400
+  const e1 = P({ type: 'engine', size: 1 }), e2 = P({ type: 'engine', size: 2 }), c1 = P({ type: 'clutch', size: 1 }); s.store.push(e1, e2, c1)
+  assert.match(fit(s.bikes[0], e2).reason, /Khung xe quá nhỏ/); assert.ok(fit(s.bikes[0], e1).needKit)
+  assert.throws(() => run(s, { type: 'install', bike: 'bopho', uid: e1.uid }), RuleError)
+  assert.throws(() => run(s, { type: 'install', bike: 'bopho', uid: c1.uid }), /không khớp/)
+  s = run(s, { type: 'buyKit', bike: 'bopho' }, { type: 'install', bike: 'bopho', uid: e1.uid })
+  assert.equal(s.xu, 0); assert.equal(s.bikes[0].slots.clutch, null)
+  assert.match(raceBlock(s, 'trial'), /thiếu/)
+  s = run(s, { type: 'install', bike: 'bopho', uid: c1.uid }); assert.equal(raceBlock(s, 'trial'), '')
+  assert.match(fit({ id: 'tiachop', slots: {} }, P({ type: 'engine', size: 0 })).reason, /quá nhỏ/)
+})
+test('15 phút đầu: chạy thử, tìm phanh, nhận vé, vào giải', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    let s = start('traucon', seed)
+    assert.match(raceBlock(s, 'small'), /vé/)
+    s = run(s, { type: 'raceStart', id: 'trial' }, { type: 'raceFinish', rank: 4 }, { type: 'acceptQuest', id: 'brake' }, { type: 'tripStart' })
+    assert.equal(s.trip.spots.length, 10); assert.equal(new Set(s.trip.spots.map(x => x.at)).size, 10)
+    assert.ok(view(s).trip.spots.every(x => !x.item), 'không lộ món chưa lục')
+    let got
+    for (const x of s.trip.spots.slice(0, 3)) { s = run(s, { type: 'tripSearch', at: x.at }); const it = s.trip.spots.find(y => y.at == x.at).item; if (!got && it.type == 'brake' && it.cond == 80 && it.lvl == 1) { got = it; s = run(s, { type: 'tripTake', at: x.at }) } }
+    assert.ok(got); s = run(s, { type: 'tripEnd' }); assert.equal(objective(s).to, 'garage')
+    s = run(s, { type: 'install', bike: 'traucon', uid: got.uid }, { type: 'claimQuest', id: 'brake' }); assert.equal(raceBlock(s, 'small'), '')
+    s = run(s, { type: 'raceStart', id: 'small' }, { type: 'raceFinish', rank: 3 }); assert.equal(s.xu, 300)
+    s = run(s, { type: 'raceStart', id: 'small' }, { type: 'raceFinish', rank: 1 }); assert.equal(s.xu, 900); assert.equal(s.rare, 1)
+    s = run(s, { type: 'pickRare', part: 'brake' }); const r = s.store.at(-1)
+    s = run(s, { type: 'install', bike: 'traucon', uid: r.uid }); assert.equal(stats(s.bikes[0]).brake, 35 + 23)
+  }
+})
+test('balo không vượt 6 ô, hết giờ chỉ giữ một món', () => {
+  let s = run(start(), { type: 'tripStart' })
+  for (const x of s.trip.spots) { s = run(s, { type: 'tripSearch', at: x.at }); try { s = run(s, { type: 'tripTake', at: x.at }) } catch (e) { assert.match(e.message, /Balo/) } }
+  assert.ok(bagUsed(s.trip.bag) <= BAG && s.trip.bag.length)
+  assert.throws(() => run(s, { type: 'tripEnd', timeout: true }), /Chọn một món/)
+  const keep = s.trip.bag[0].uid; s = run(s, { type: 'tripEnd', timeout: true, keep }); assert.deepEqual(s.store.map(p => p.uid), [keep])
+})
+test('tỷ lệ câu đúng bảng', () => {
+  for (const rod of [1, 2, 3]) {
+    let s = run(start(), { type: 'tripStart' }); s.rod = rod; const n = { junk: 0, small: 0, good: 0, normal: 0, goodPart: 0 }, N = 8000
+    for (let i = 0; i < N; i++) { s.trip.bag = []; s = apply(s, { type: 'fishCast', deep: i % 2 }).state; const f = s.trip.fish; n[f.kind == 'part' ? f.good ? 'goodPart' : 'normal' : f.kind]++
+      if (f.item) assert.ok(f.good ? f.item.lvl == 2 && f.item.cond >= 70 : f.item.lvl == 1) ; s.trip.fish = null }
+    assert.ok(Math.abs(n.junk / N * 100 - RODS[rod].junk) < 2.5); assert.ok(Math.abs((n.good + n.goodPart) / N * 100 - RODS[rod].good) < 2)
+    if (rod == 1) assert.equal(n.normal, 0)
+  }
+})
+test('xe bán xuất hiện sau 3 chuyến, mua xong chỉ có động cơ và bộ nồi', () => {
+  let s = start(); s.xu = 5000
+  for (let i = 0; i < 3; i++) { assert.throws(() => run(s, { type: 'buyBike', id: 'tiachop' })); s = run(s, { type: 'tripStart' }, { type: 'tripEnd' }) }
+  s = run(s, { type: 'buyBike', id: 'tiachop' }, { type: 'setBike', id: 'tiachop' })
+  assert.equal(score(s.bikes[1]), 155 + 10 + 2.5 + .5); assert.equal(raceBlock(s, 'c150'), ''); assert.match(raceBlock(s, 'small'), /vé|xe gốc/)
+  assert.throws(() => run(s, { type: 'buyBike', id: 'tiachop' }))
+})
+test('nhiệm vụ của cô Lan và đơn của Tín', () => {
+  let s = run(start(), { type: 'acceptQuest', id: 'lan' }, { type: 'tripStart' })
+  s.trip.bag.push(P({ type: 'brake' }), P({ type: 'tire' }), P({ type: 'susp' })); s = run(s, { type: 'tripEnd' }, { type: 'claimQuest', id: 'lan' }); assert.equal(s.xu, 250)
+  s = run(s, { type: 'acceptTin' }); const w = { ...s.tin.want }, bad = P({ ...w, cond: 69 }), ok = P({ ...w, cond: 70 }); s.store.push(bad, ok)
+  assert.throws(() => run(s, { type: 'deliverTin', uid: bad.uid })); const x = s.xu; s = run(s, { type: 'deliverTin', uid: ok.uid }); assert.equal(s.xu, x + tinPrice(ok))
+})
+test('lệnh lạ, thiếu tiền, và trạng thái không đổi khi sai luật', () => {
+  const s = start(), before = JSON.stringify(s)
+  for (const a of [null, {}, { type: 'constructor' }, { type: 'toString' }, { type: 'buyRod' }, { type: 'raceFinish', rank: 1 }, { type: 'chooseBike', id: 'socl' }, { type: 'sell', uid: -1 }, { type: 'pickRare', part: 'brake' }]) assert.throws(() => apply(s, a), RuleError)
+  assert.equal(JSON.stringify(s), before); assert.equal(SLOTS.length, 5); assert.ok(BIKES.tiachop)
+})

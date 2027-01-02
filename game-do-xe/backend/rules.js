@@ -1,0 +1,258 @@
+// Luật của game: tiền, kho, lắp ráp, mua bán, nhiệm vụ, chuyến tìm đồ, câu, thưởng giải.
+// File này không đụng tới màn hình hay ổ đĩa, nên chạy được cả trong máy chủ lẫn trong trình duyệt.
+// Mọi thay đổi đi qua apply(state, action). Sai luật thì ném RuleError kèm câu giải thích cho người chơi.
+
+export class RuleError extends Error {}
+const fail = m => { throw new RuleError(m) }
+const need = (ok, m) => ok || fail(m)
+
+export const SLOTS = ['engine', 'clutch', 'tire', 'susp', 'brake']
+export const STATS = ['speed', 'accel', 'grip', 'brake']
+export const SIZE = ['Nhỏ', 'Vừa', 'Lớn']
+export const PARTS = {
+  engine: { name: 'Động cơ', stat: 'speed', bag: 3, sized: true, pts: [[10, 15, 20], [20, 25, 30], [30, 35, 40]], price: [300, 900, 2700] },
+  clutch: { name: 'Bộ nồi', stat: 'accel', bag: 2, sized: true, pts: [5, 10, 15], price: [200, 600, 1800] },
+  tire: { name: 'Lốp nhựa', stat: 'grip', bag: 1, pts: [10, 15, 20], price: [100, 300, 900] },
+  susp: { name: 'Giảm xóc', stat: 'grip', bag: 1, pts: [5, 10, 15], price: [100, 300, 900] },
+  brake: { name: 'Phanh', stat: 'brake', bag: 1, pts: [10, 15, 20], price: [100, 300, 900] },
+}
+export const BIKES = {
+  bopho: { name: 'Bọ Phố', cc: 50, kind: 'Xe số', frame: 0, base: [30, 35, 35, 30], price: 1000, about: 'Cân bằng, dễ làm quen.' },
+  socl: { name: 'Sóc Lửa', cc: 110, kind: 'Xe số', frame: 0, base: [35, 45, 25, 25], price: 1000, about: 'Vọt nhanh, nhưng vào cua phải giảm ga sớm.' },
+  traucon: { name: 'Trâu Con', cc: 100, kind: 'Côn tay', frame: 0, base: [25, 25, 45, 35], price: 1000, about: 'Chắc tay lái, vào cua giỏi, chạy thẳng hơi chậm.' },
+  tiachop: { name: 'Tia Chớp', cc: 150, kind: 'Côn tay', frame: 1, base: [45, 45, 30, 35], price: 1000, about: 'Khung Vừa, lắp được động cơ Vừa. Có giải riêng cho xe 150 đến 200 cc.' },
+}
+export const STARTERS = ['bopho', 'traucon', 'socl']
+export const RACES = {
+  trial: { name: 'Chạy thử', laps: 1, rivals: [168, 158, 150] },
+  small: { name: 'Giải nhỏ Phố Đêm', laps: 2, rivals: [168, 158, 148], hint: [170, 160, 150], prize: [400, 200, 100] },
+  c150: { name: 'Hạng 150 đến 200 cc', laps: 2, rivals: [198, 188, 178], hint: [200, 190, 180], prize: [400, 0, 0] },
+}
+export const RODS = [null,
+  { price: 0, junk: 50, good: 5 },
+  { price: 300, junk: 40, good: 10, parts: ['brake', 'susp'] },
+  { price: 900, junk: 35, good: 15, parts: ['brake', 'susp', 'clutch', 'engine'] },
+]
+export const KIT_PRICE = 400, BAG = 6, TRIP_SECONDS = 300, SPOTS = 10, CANDIDATES = 16, SALE_AFTER = 3
+const JUNK = ['Vỏ lon bẹp', 'Chiếc giày rách', 'Cục sắt gỉ nát', 'Cái nồi thủng']
+const SMALL = ['Nắm đinh ốc', 'Sợi xích cũ', 'Lò xo']
+
+// ---------- phép tính không đổi trạng thái ----------
+export const partPoints = p => { const d = PARTS[p.type], t = d.sized && p.type == 'engine' ? d.pts[p.size] : d.pts; return (t[p.lvl - 1] + (p.rare ? 3 : 0)) * p.cond / 100 }
+export const partPrice = p => PARTS[p.type].price[p.lvl - 1]
+export const partName = p => `${PARTS[p.type].name}${PARTS[p.type].sized ? ' ' + SIZE[p.size] : ''} cấp ${p.lvl}${p.rare ? ' Hiếm' : ''}`
+export const sellPrice = p => Math.round(partPrice(p) * .5 * p.cond / 100)
+export const tinPrice = p => Math.round(partPrice(p) * .8 * p.cond / 100)
+export const repairCost = (p, to = 100) => Math.round(partPrice(p) * .04 * (to - p.cond) / 10)
+export const bagUsed = bag => bag.reduce((n, p) => n + PARTS[p.type].bag, 0)
+export function stats(bike) {
+  const v = [...BIKES[bike.id].base]
+  for (const k of SLOTS) { const p = bike.slots[k]; if (p) v[STATS.indexOf(PARTS[k].stat)] += partPoints(p) }
+  return { speed: v[0], accel: v[1], grip: v[2], brake: v[3], total: v[0] + v[1] + v[2] + v[3] }
+}
+export const score = bike => Math.round(stats(bike).total)
+export const ready = bike => !!(bike?.slots.engine && bike.slots.clutch)
+export const currentBike = s => s.bikes.find(b => b.id == s.current)
+export function fit(bike, p) {
+  const frame = BIKES[bike.id].frame
+  if (p.type == 'engine') {
+    if (p.size < frame) return { ok: false, reason: `Động cơ ${SIZE[p.size]} quá nhỏ cho khung ${SIZE[frame]}` }
+    if (p.size > frame + 1) return { ok: false, reason: 'Khung xe quá nhỏ cho động cơ này' }
+    if (p.size > frame && !bike.kit) return { ok: false, needKit: true, reason: `Khung xe quá nhỏ, cần bộ gá ${KIT_PRICE} xu` }
+    if (bike.slots.clutch && bike.slots.clutch.size != p.size) return { ok: true, detach: true, reason: `Bộ nồi ${SIZE[bike.slots.clutch.size]} không hợp, sẽ tháo về kho. Cần lắp bộ nồi ${SIZE[p.size]} thì xe mới chạy` }
+  }
+  if (p.type == 'clutch') {
+    if (!bike.slots.engine) return { ok: false, reason: 'Phải lắp động cơ trước' }
+    if (bike.slots.engine.size != p.size) return { ok: false, reason: `Bộ nồi ${SIZE[p.size]} không khớp động cơ ${SIZE[bike.slots.engine.size]} đang lắp` }
+  }
+  return { ok: true }
+}
+export function preview(bike, p) {
+  const b = { ...bike, slots: { ...bike.slots } }
+  if (fit(bike, p).detach) b.slots.clutch = null
+  b.slots[p.type] = p
+  return score(b)
+}
+export const brakeQuestDone = s => { const b = s.bikes.find(b => b.id == s.origin)?.slots.brake; return !!b && partPoints(b) > 4 }
+const sameWant = (w, p) => p.type == w.type && p.lvl == w.lvl && (w.size == null || p.size == w.size)
+export const tinMatches = (s, p) => !!s.tin.want && sameWant(s.tin.want, p) && p.cond >= 70
+export const forSale = s => s.trips < SALE_AFTER ? [] : Object.keys(BIKES).filter(id => !s.bikes.some(b => b.id == id)).sort((a, b) => (b == 'tiachop') - (a == 'tiachop'))
+export const raceBlock = (s, id) => {
+  const b = currentBike(s)
+  if (!b) return 'Chưa có xe'
+  if (!ready(b)) return 'Xe thiếu động cơ hoặc bộ nồi, chưa chạy được'
+  if (id == 'c150') return BIKES[b.id].cc >= 150 && BIKES[b.id].cc <= 200 ? '' : 'Giải này chỉ cho xe 150 đến 200 cc. Mua Tia Chớp ở gara rồi lái tới đây'
+  if (s.current != s.origin) return `Giải này chạy bằng xe gốc ${BIKES[s.origin].name}`
+  if (id == 'small' && !s.ticket) return 'Cần vé của bác Tư'
+  return ''
+}
+// Việc nên làm tiếp theo, để giao diện chỉ đường.
+export function objective(s) {
+  const q = s.quests.brake
+  if (!s.trial) return { to: 'tu', text: 'Lái xe tới gặp bác Tư để chạy thử' }
+  if (q == 'new') return { to: 'tu', text: 'Nói chuyện với bác Tư' }
+  if (q == 'active') {
+    if (brakeQuestDone(s)) return { to: 'tu', text: 'Báo cho bác Tư: phanh đã thay xong' }
+    if (s.store.some(p => p.type == 'brake' && partPoints(p) > 4)) return { to: 'garage', text: 'Về gara, tới bàn độ xe và lắp phanh mới' }
+    return { to: 'yard', text: 'Vào Bãi Phế Liệu tìm bộ phanh tốt hơn' }
+  }
+  if (s.rare) return { to: 'garage', text: 'Về gara nhận linh kiện Hiếm' }
+  if (!s.races.small.runs) return { to: 'race', text: 'Có vé rồi, tới cổng Phố Đêm để dự giải nhỏ' }
+  if (s.races.small.best != 1) return { to: score(s.bikes.find(b => b.id == s.origin)) >= 165 ? 'race' : 'yard', text: 'Độ xe gốc lên khoảng 170 điểm rồi về nhất giải Phố Đêm' }
+  if (!s.bikes.some(b => b.id == 'tiachop')) return s.trips < SALE_AFTER
+    ? { to: 'yard', text: `Đi thêm ${SALE_AFTER - s.trips} chuyến tìm đồ, cô Lan sẽ dắt Tia Chớp tới gara` }
+    : { to: 'garage', text: 'Dành dụm 1.000 xu mua Tia Chớp ở góc bán xe trong gara' }
+  if (s.races.c150.best != 1) return { to: 'race', text: 'Lái Tia Chớp thắng giải hạng 150 đến 200 cc' }
+  return { to: 'yard', text: 'Bạn đã chơi hết bản thử. Cứ thoải mái độ xe và đua tiếp' }
+}
+
+// ---------- ngẫu nhiên có hạt giống, nằm trong trạng thái để kiểm tra lại được ----------
+const rnd = s => { s.seed = (s.seed + 0x6D2B79F5) | 0; let t = Math.imul(s.seed ^ s.seed >>> 15, 1 | s.seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+const int = (s, a, b) => a + Math.floor(rnd(s) * (b - a + 1))
+const pick = (s, a) => a[Math.floor(rnd(s) * a.length)]
+const part = (s, type, lvl, cond, size = 0, rare = 0) => ({ uid: ++s.uid, type, lvl, cond, ...(PARTS[type].sized ? { size } : {}), ...(rare ? { rare } : {}) })
+const LOOT = [['tire', 0, 22], ['brake', 0, 22], ['susp', 0, 22], ['clutch', 0, 12], ['engine', 0, 10], ['clutch', 1, 6], ['engine', 1, 6]]
+const loot = s => { let r = rnd(s) * 100; const [t, z] = LOOT.find(l => (r -= l[2]) < 0) ?? LOOT[0]; return part(s, t, rnd(s) < .7 ? 1 : 2, int(s, 30, 80), z) }
+const restock = s => { s.shop = Array.from({ length: 4 }, () => { const [t, z] = pick(s, LOOT); return part(s, t, rnd(s) < .7 ? 1 : 2, 100, z) }) }
+const newOrder = s => { const type = pick(s, ['brake', 'tire', 'susp', 'clutch', 'engine']); s.tin = { st: 'new', want: { type, lvl: rnd(s) < .7 ? 1 : 2, ...(PARTS[type].sized ? { size: 0 } : {}) } } }
+
+export const emptyState = () => ({ v: 1, started: false })
+const LOOK = { hair: ['ngan', 'vuot', 'duoi', 'bob'], outfit: ['thun', 'tho', 'khoac', 'giap'], helmet: ['nua', 'baphan', 'kin'] }
+const cleanLook = l => {
+  const o = {}
+  for (const k in LOOK) o[k] = LOOK[k].includes(l?.[k]) ? l[k] : LOOK[k][0]
+  for (const k of ['hairC', 'skin', 'top']) o[k] = Number.isInteger(l?.[k]) && l[k] >= 0 && l[k] <= 0xffffff ? l[k] : 0x2b7a9b
+  return o
+}
+const take = (s, uid) => { const i = s.store.findIndex(p => p.uid == uid); need(i >= 0, 'Không thấy món này trong kho'); return s.store.splice(i, 1)[0] }
+const bikeOf = (s, id) => s.bikes.find(b => b.id == id) ?? fail('Bạn chưa có xe này')
+const pay = (s, n) => { need(s.xu >= n, `Thiếu ${n - s.xu} xu`); s.xu -= n }
+const trip = s => s.trip ?? fail('Bạn không ở trong bãi')
+const anyPart = (s, uid) => s.store.find(p => p.uid == uid) ?? s.bikes.flatMap(b => Object.values(b.slots)).find(p => p?.uid == uid) ?? fail('Không thấy món này')
+const tick = (s, a) => { if (Number.isFinite(a.left)) s.trip.left = Math.max(0, Math.min(s.trip.left, a.left)) }
+
+const ACTIONS = {
+  newGame(s, a) {
+    const name = String(a.name ?? '').trim().slice(0, 16) || 'Bạn'
+    for (const k of Object.keys(s)) delete s[k]
+    Object.assign(s, { v: 1, started: true, name, look: cleanLook(a.look), seed: a.seed | 0, uid: 0, xu: 200, origin: null, current: null, bikes: [], store: [], small: 0, good: 0, rod: 1,
+      trips: 0, trip: null, trial: false, ticket: false, rare: 0, racing: null, gaveBrake: false, quests: { brake: 'new', lan: 'new' },
+      races: { small: { runs: 0, best: 0, paid: [] }, c150: { runs: 0, best: 0, paid: [] } } })
+    restock(s); newOrder(s)
+  },
+  chooseBike(s, a) {
+    need(!s.origin, 'Bạn đã chọn xe gốc rồi'); need(STARTERS.includes(a.id), 'Xe này không nằm trong ba xe được tặng')
+    const slots = {}; for (const k of SLOTS) slots[k] = part(s, k, 1, 40)
+    s.bikes.push({ id: a.id, slots, kit: false }); s.origin = s.current = a.id
+  },
+  setLook(s, a) { s.look = cleanLook(a.look) },
+  setBike(s, a) { bikeOf(s, a.id); s.current = a.id },
+  acceptQuest(s, a) { need(a.id in s.quests && s.quests[a.id] == 'new', 'Nhiệm vụ này đã nhận'); if (a.id == 'brake') need(s.trial, 'Chạy thử trước đã'); s.quests[a.id] = 'active' },
+  claimQuest(s, a, ev) {
+    if (a.id == 'brake') { need(s.quests.brake == 'active' && brakeQuestDone(s), 'Xe gốc chưa lắp phanh tốt hơn'); s.quests.brake = 'done'; s.ticket = true; ev.push({ t: 'ticket' }) }
+    else if (a.id == 'lan') { need(s.quests.lan == 'ready', 'Chưa đủ 3 món trong một chuyến'); s.quests.lan = 'done'; s.xu += 50; ev.push({ t: 'xu', n: 50 }) }
+    else fail('Không có nhiệm vụ này')
+  },
+  acceptTin(s) { need(s.tin.st == 'new', 'Đơn này đã nhận'); s.tin.st = 'active' },
+  dropTin(s) { newOrder(s) },
+  deliverTin(s, a, ev) {
+    need(s.tin.st == 'active', 'Chưa nhận đơn của Tín')
+    const p = s.store.find(p => p.uid == a.uid) ?? fail('Không thấy món này trong kho')
+    need(tinMatches(s, p), 'Tín cần đúng món và tình trạng từ 70%')
+    const n = tinPrice(take(s, a.uid)); s.xu += n; s.tin.st = 'done'; ev.push({ t: 'xu', n })
+  },
+
+  install(s, a) {
+    const b = bikeOf(s, a.bike), p = s.store.find(p => p.uid == a.uid) ?? fail('Không thấy món này trong kho'), f = fit(b, p)
+    need(f.ok, f.reason); take(s, a.uid)
+    if (f.detach) { s.store.push(b.slots.clutch); b.slots.clutch = null }
+    if (b.slots[p.type]) s.store.push(b.slots[p.type])
+    b.slots[p.type] = p
+  },
+  remove(s, a) { const b = bikeOf(s, a.bike); need(SLOTS.includes(a.slot) && b.slots[a.slot], 'Chỗ này đang trống'); s.store.push(b.slots[a.slot]); b.slots[a.slot] = null },
+  buyKit(s, a) { const b = bikeOf(s, a.bike); need(!b.kit, 'Xe này đã có bộ gá'); pay(s, KIT_PRICE); b.kit = true },
+  repair(s, a) { const p = anyPart(s, a.uid), to = a.full ? 100 : Math.min(100, p.cond + 10); need(p.cond < 100, 'Món này còn mới nguyên'); pay(s, repairCost(p, to)); p.cond = to },
+
+  sell(s, a, ev) { const n = sellPrice(take(s, a.uid)); s.xu += n; ev.push({ t: 'xu', n }) },
+  buy(s, a) { const i = s.shop.findIndex(p => p.uid == a.uid); need(i >= 0, 'Món này đã bán'); pay(s, partPrice(s.shop[i])); s.store.push(s.shop.splice(i, 1)[0]) },
+  sellSmall(s, a, ev) { const n = s.small * 10 + s.good * 50; need(n, 'Chưa có đồ nhỏ nào'); s.small = s.good = 0; s.xu += n; ev.push({ t: 'xu', n }) },
+  swapSmall(s, a) { need(['brake', 'susp'].includes(a.part), 'Chỉ đổi được phanh hoặc giảm xóc'); need(s.small >= 10, 'Cần 10 món đồ nhỏ'); s.small -= 10; s.store.push(part(s, a.part, 1, 100)) },
+  buyRod(s) { const r = RODS[s.rod + 1]; need(r, 'Cần câu đã tốt nhất trong bản này'); pay(s, r.price); s.rod++ },
+  buyBike(s, a) {
+    need(forSale(s).includes(a.id), 'Xe này chưa được bán'); pay(s, BIKES[a.id].price); const z = BIKES[a.id].frame
+    s.bikes.push({ id: a.id, kit: false, slots: { engine: part(s, 'engine', 1, 50, z), clutch: part(s, 'clutch', 1, 50, z), tire: null, susp: null, brake: null } })
+  },
+
+  tripStart(s) {
+    need(s.origin, 'Chọn xe trước đã'); need(!s.trip, 'Bạn đang ở trong bãi rồi')
+    const at = Array.from({ length: CANDIDATES }, (_, i) => i); for (let i = at.length - 1; i > 0; i--) { const j = int(s, 0, i);[at[i], at[j]] = [at[j], at[i]] }
+    s.trip = { left: TRIP_SECONDS, bag: [], small: 0, good: 0, found: 0, fish: null, spots: at.slice(0, SPOTS).map(at => ({ at, open: false, item: loot(s) })) }
+  },
+  tripSearch(s, a) {
+    const t = trip(s), x = t.spots.find(x => x.at == a.at) ?? fail('Chỗ này không có gì'); tick(s, a); need(!x.open, 'Chỗ này lục rồi'); x.open = true; t.found++
+    // Chuyến đầu chắc chắn có phanh cấp 1, tình trạng 80%, chậm nhất là ở chỗ lục thứ ba.
+    if (!s.gaveBrake && (t.found >= 3 || rnd(s) < .35)) { x.item = part(s, 'brake', 1, 80); s.gaveBrake = true }
+  },
+  tripTake(s, a) {
+    const t = trip(s), x = t.spots.find(x => x.at == a.at && x.open && x.item) ?? fail('Không có gì để lấy'); tick(s, a)
+    need(bagUsed(t.bag) + PARTS[x.item.type].bag <= BAG, 'Balo hết chỗ, bỏ bớt món khác ra'); t.bag.push(x.item); x.item = null
+  },
+  bagDrop(s, a) { const t = trip(s), i = t.bag.findIndex(p => p.uid == a.uid); need(i >= 0, 'Không có món này trong balo'); t.bag.splice(i, 1) },
+  fishCast(s, a, ev) {
+    const t = trip(s), r = RODS[s.rod]; tick(s, a)
+    // Thả sâu bớt 5% rác, thả nông thêm 5% rác: trung bình vẫn đúng bảng trong kịch bản.
+    const junk = r.junk + (a.deep ? -5 : 5), x = rnd(s) * 100; let f
+    if (x < junk) f = { kind: 'junk', name: pick(s, JUNK), heavy: 0 }
+    else if (x >= 100 - r.good) f = r.parts ? { kind: 'part', good: true, item: fishPart(s, r, 2, 70, 90) } : { kind: 'good', name: 'Hộp ốc còn mới', heavy: 0 }
+    else f = r.parts && rnd(s) < .5 ? { kind: 'part', item: fishPart(s, r, 1, 30, 80) } : { kind: 'small', name: pick(s, SMALL), heavy: 0 }
+    if (f.item) f.heavy = f.item.type == 'engine' ? 2 : f.item.type == 'clutch' ? 1.5 : 1
+    t.fish = f; ev.push({ t: 'bite', heavy: f.heavy })
+  },
+  fishLand(s, a, ev) {
+    const t = trip(s), f = t.fish ?? fail('Chưa có gì cắn nam châm'); tick(s, a); t.fish = null
+    if (!a.ok) return void ev.push({ t: 'lost' })
+    if (f.kind == 'small') t.small++; if (f.kind == 'good') t.good++
+    if (f.kind == 'part') {
+      if (bagUsed(t.bag) + PARTS[f.item.type].bag > BAG) { t.spots.push({ at: 100 + t.spots.length, open: true, item: f.item }); ev.push({ t: 'full', at: 99 + t.spots.length, item: f.item }) }
+      else { t.bag.push(f.item); ev.push({ t: 'fish', item: f.item, good: f.good }) }
+    } else ev.push({ t: 'fish', name: f.name, kind: f.kind })
+  },
+  tripEnd(s, a, ev) {
+    const t = trip(s), kept = a.timeout ? t.bag.filter(p => p.uid == a.keep).slice(0, 1) : t.bag
+    if (a.timeout && t.bag.length) need(kept.length, 'Chọn một món để giữ lại')
+    s.store.push(...kept); s.small += t.small; s.good += t.good; s.trip = null; s.trips++
+    const q = s.quests; if (q.lan == 'active' && kept.length >= 3) { q.lan = 'ready'; ev.push({ t: 'quest', id: 'lan' }) } else if (q.lan == 'done') q.lan = 'new'
+    if (s.tin.st != 'active') newOrder(s)
+    restock(s); ev.push({ t: 'trip', n: kept.length, sale: s.trips == SALE_AFTER })
+  },
+
+  raceStart(s, a) { need(RACES[a.id], 'Không có giải này'); const r = raceBlock(s, a.id); need(!r, r); need(a.id != 'trial' || !s.trial, 'Đã chạy thử rồi'); s.racing = a.id },
+  raceQuit(s) { s.racing = null },
+  raceFinish(s, a, ev) {
+    const id = s.racing ?? fail('Chưa vào giải nào'), rank = a.rank | 0; need(rank >= 1 && rank <= 4, 'Hạng không hợp lệ'); s.racing = null
+    if (id == 'trial') { s.trial = true; return }
+    const r = s.races[id], R = RACES[id]; let n = 0
+    R.prize.forEach((x, i) => { if (x && rank <= i + 1 && !r.paid.includes(i)) { n += x; r.paid.push(i) } })
+    const first = rank == 1 && r.best != 1
+    r.runs++; r.best = r.best ? Math.min(r.best, rank) : rank
+    const again = !n; if (again) n = 20
+    s.xu += n; ev.push({ t: 'prize', n, again })
+    if (rank == 1 && (first ? id == 'small' : rnd(s) < .1)) { s.rare++; ev.push({ t: 'rare' }) }
+  },
+  pickRare(s, a) { need(s.rare > 0, 'Chưa có linh kiện thưởng'); need(Object.hasOwn(PARTS, a.part ?? ''), 'Chọn một chỗ lắp'); s.rare--; s.store.push(part(s, a.part, 3, 100, 1, 1)) },
+}
+function fishPart(s, r, lvl, a, b) { const type = pick(s, r.parts); return part(s, type, lvl, int(s, a, b), int(s, 0, 1)) }
+
+export function apply(state, action) {
+  const f = Object.hasOwn(ACTIONS, action?.type ?? '') ? ACTIONS[action.type] : fail('Lệnh không hợp lệ')
+  const s = structuredClone(state), events = []
+  need(s.started || action.type == 'newGame', 'Chưa bắt đầu trò chơi')
+  f(s, action, events)
+  return { state: s, events }
+}
+// Thứ giao diện được thấy: giấu món chưa lục và món đang cắn nam châm.
+export function view(state) {
+  if (!state.trip) return state
+  const { spots, fish, ...t } = state.trip
+  return { ...state, trip: { ...t, fish: fish && { heavy: fish.heavy }, spots: spots.map(x => x.open ? x : { at: x.at, open: false }) } }
+}

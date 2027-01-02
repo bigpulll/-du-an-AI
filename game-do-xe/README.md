@@ -1,0 +1,28 @@
+# Gara Hồi Sinh
+
+Game độ xe máy 3D, chơi một mình trên máy tính. Bản đầu chỉ có Trái Đất. Thư mục này tách riêng khỏi web điều hành agent.
+
+## Chơi trên Windows
+
+Bấm đúp `choi-game.bat`. Trình duyệt tự mở `http://127.0.0.1:8790`. Không cần `npm install`, chỉ cần Node.js từ 22.13. Tiến trình nằm trong `data/game.sqlite`.
+
+## Chia phần
+
+| Phần | Thư mục | Việc |
+| --- | --- | --- |
+| Back-end | `backend/rules.js` | Toàn bộ luật: tiền, kho, lắp ráp, mua bán, nhiệm vụ, chuyến tìm đồ, câu, thưởng giải |
+| | `backend/server.js` | Máy chủ và SQLite, chỉ nghe ở máy này |
+| Front-end | `frontend/js/scenes.js`, `world.js`, `models.js` | Gara, khu phố, bãi phế liệu, đường đua, nhân vật, xe |
+| | `frontend/js/physics.js`, `maps.js` | Cách xe chạy, đối thủ máy, bản đồ |
+| | `frontend/js/ui.js`, `main.js`, `sound.js` | Bảng, lời thoại, phím bấm, âm thanh |
+| Cầu nối | `frontend/js/api.js` | Gửi lệnh tới máy chủ. Khi mở bằng link thì chạy chính `rules.js` trong trang |
+
+Giao diện không tự sửa tiền hay kho, chỉ gửi lệnh. Thứ hạng đua do giao diện báo lên, nên trước khi làm bản online phải cho máy chủ tự tính.
+
+Muốn đổi hình nhân vật hoặc xe thì thay `models.js`. Muốn đổi giá, tỷ lệ, điểm thì sửa đầu file `rules.js`.
+
+## Kiểm tra
+
+`npm test` trong thư mục này chạy luật, máy chủ, bản đồ và cân bằng đường đua.
+
+`frontend/vendor/three.min.js` là three.js 0.128.0, giấy phép MIT.
