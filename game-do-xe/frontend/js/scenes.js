@@ -54,16 +54,22 @@ class Place {
 
 // ---------- Gara ----------
 // Ba bục ở giữa phòng: [x, z, cao]. Bục 1 đắt nhất đứng giữa, bục 2 bên trái, bục 3 rẻ nhất bên phải.
-const STAND = [[0, -3.1, .62], [-2.35, -2.8, .42], [2.35, -2.8, .24]], BENCH = [-4.3, 2], PC = [7.15, -4.7]
+const STAND = [[0, -3.1, .62], [-2.35, -2.8, .42], [2.35, -2.8, .24]], BENCH = [-4.3, 2], PC = [13.2, -4.7]
+// Phòng làm việc nối dài bên phải gara. Cửa thông nằm ở z từ -1.5 tới 1.3.
+// Khu nhận xe đối diện phòng làm việc: ba pallet. Xe khác của bạn đỗ ở góc phải trước.
+const DOCK = [[-6.2, -3.9], [-6.2, -2.3], [-6.2, -.7]], PARKING = [[6.9, 2.3], [6.9, 3.35], [6.9, 4.4], [4.7, 4.4], [4.7, 3.35]]
+// đồ đạc không đi xuyên qua được: [x, z, rộng x, rộng z]
+const DESKS = [[10.4, -5.1, 1.5, .8], [18.2, -3.1, .6, 2.3], [17.7, .9, 1.1, 2.6], [15.9, .9, .9, 1.5], [9.15, 2.35, .5, .5], [18, -1.25, .5, .5], [14.95, -5, .4, .4]]
+const OFFICE = { x0: 8.5, x1: 18.5, z0: -5.5, z1: 3, door: [-1.5, 1.3] }, inOffice = p => p.x > OFFICE.x0
 export class Garage extends Place {
   constructor(G) {
-    super(G); const sc = this.sc; sc.background = new T.Color(0x5b3a1c); lights(sc, { dir: [5, 15, 11], span: 11, a: .62, s: .62 }); this.mark.scale.setScalar(.5)
+    super(G); const sc = this.sc; sc.background = new T.Color(0x5b3a1c); this.sun = lights(sc, { dir: [5, 15, 11], span: 11, a: .62, s: .62 }); this.mark.scale.setScalar(.5)
     const tile = paint(256, 256, g => { for (let i = 0; i < 4; i++) { g.fillStyle = i == 0 || i == 3 ? '#b9543c' : '#c4614a'; g.fillRect(i % 2 * 128, (i >> 1) * 128, 128, 128); g.strokeStyle = '#96402d'; g.lineWidth = 4; g.strokeRect(i % 2 * 128, (i >> 1) * 128, 128, 128) } }); tile.wrapS = tile.wrapT = T.RepeatWrapping; tile.repeat.set(9, 7)
     ground(sc, 17, 14, new T.MeshLambertMaterial({ map: tile }), 0, 0, 1)
     const wall = new T.MeshLambertMaterial({ color: 0xffcf5e }), side = new T.MeshLambertMaterial({ color: 0xe9ad38 }), P = (w, h, x, y, z, ry, m) => { const q = put(new T.Mesh(new T.PlaneGeometry(w, h), m), x, y, z, ry); q.receiveShadow = true; sc.add(q); return q }
-    P(17, 6, 0, 3, -5.5, 0, wall); P(14, 6, -8.5, 3, 1, PI / 2, side); P(14, 6, 8.5, 3, 1, -PI / 2, side); P(17, .4, 0, .2, -5.48, 0, new T.MeshLambertMaterial({ color: 0xd99a2b }))
+    P(17, 6, 0, 3, -5.5, 0, wall); P(14, 6, -8.5, 3, 1, PI / 2, side); P(17, .4, 0, .2, -5.48, 0, new T.MeshLambertMaterial({ color: 0xd99a2b }))
     sc.add(put(sign('GARA CHÚ BẢY', 5.2, 1, {}), 0, 5, -5.4)); this.saleSign = put(sign('KHU TRƯNG BÀY', 4.2, .78, { bg: '#1d6b4f' }), 0, 3.85, -5.35); sc.add(this.saleSign)
-    sc.add(put(sign('XE CỦA BẠN', 2.6, .62, { bg: '#163f8c' }), -6.2, 3.1, -5.4)); sc.add(put(sign('CHỢ XE ONLINE', 2.7, .56, { bg: '#c2487a' }), PC[0] - .1, 2.5, -5.4))
+    sc.add(put(sign('KHU NHẬN XE', 3.3, .68, { bg: '#1c2340', ink: '#ffd23f' }), -6.1, 3.1, -5.4));
     // tường trước chỉ thấy khi xoay máy quay vào trong
     P(17, 6, 0, 3, 7, PI, wall); P(6.4, 3.9, 0, 1.95, 6.98, PI, new T.MeshLambertMaterial({ map: paint(64, 256, (g, w, h) => { for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#57a0da' : '#2f7fc2'; g.fillRect(0, i * h / 12, w, h / 12 + 1) } }) })); sc.add(put(sign('RA PHỐ', 3, .8, { bg: '#163f8c' }), 0, 4.5, 6.9, PI))
     const k = new Kit(), tb = col(0xd8352a, .3)
@@ -71,8 +77,14 @@ export class Garage extends Place {
     for (let i = 0; i < 3; i++) k.box([0, 1 + i * .85, -5.2], [4.4, .07, .5], M.brown); for (const x of [-2.15, 2.15]) k.box([x, 1.6, -5.2], [.08, 3.2, .5], M.brown)
     const r = rng(5), c = [0x2b7a9b, 0xe8402c, 0xf4b52a, 0x3b9b7a]; for (let i = 0; i < 3; i++) for (let j = 0; j < 7; j++) { const x = -1.85 + j * .6, y = 1.04 + i * .85; r() < .5 ? k.box([x, y + .18, -5.2], [.42, .36, .36], col(c[(i + j) % 4])) : r() < .6 ? k.add(new T.CylinderGeometry(.14, .14, .34, 14), col(c[(i * 2 + j) % 4]), [x, y + .17, -5.15]) : k.add(new T.TorusGeometry(.14, .05, 8, 16), M.steel, [x, y + .2, -5.1]) }
     k.box([-3.4, .5, -4.9], [1.1, 1, .7], tb); for (let i = 0; i < 4; i++) k.box([-3.4, .18 + i * .22, -4.54], [.95, .17, .03], M.metal).box([-3.4, .2 + i * .22, -4.52], [.4, .03, .04], M.black)
-    tires(k, 7.7, 4.6, 5); crate(k, -7.7, 4.4, .8); crate(k, -7.6, 3.4, .6, 0, .3)
-    k.box([0, .02, -2.9], [7.3, .03, 3.9], col(0xd99a2b)).box([-6.1, .02, -.6], [4.2, .03, 7.6], col(0x9c4631)).box([6.9, .02, -4], [2.9, .03, 2.9], col(0x2f7fc2))
+    crate(k, -7.7, 4.4, .8); crate(k, -7.6, 3.4, .6, 0, .3)
+    k.box([0, .02, -2.9], [7.3, .03, 3.9], col(0xd99a2b)).box([7.2, .02, -.1], [2.5, .03, 2.5], col(0x2f7fc2)); tires(k, 7.6, -4.7, 4); crate(k, 6.5, -4.8, .7, 0, .2)
+    this.office(k, P, sc)
+    // khu nhận xe: cửa cuốn bên vách trái, vạch sọc vàng đen, ba pallet gỗ
+    { const shut = paint(64, 256, (g, w, h) => { for (let i = 0; i < 14; i++) { g.fillStyle = i % 2 ? '#b9c0ca' : '#98a1ad'; g.fillRect(0, i * h / 14, w, h / 14 + 1) } }), tape = paint(256, 32, (g, w, h) => { g.fillStyle = '#ffd23f'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c2340'; for (let x = -32; x < w; x += 64) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 32, h); g.lineTo(x + 64, 0); g.lineTo(x + 32, 0); g.fill() } }); tape.wrapS = T.RepeatWrapping
+      P(4.9, 3.1, -8.46, 1.55, -2.3, PI / 2, new T.MeshLambertMaterial({ map: shut })); for (const z of [-4.8, .2]) k.box([-8.4, 1.6, z], [.16, 3.2, .16], col(0xffd23f)); k.box([-8.4, 3.2, -2.3], [.2, .2, 5.2], col(0xffd23f)); sc.add(put(sign('GIAO HÀNG', 2, .48, { bg: '#d8352a' }), -8.3, 3.62, -2.3, PI / 2))
+      for (const [x, z, w, r] of [[-6.2, .25, 4, 0], [-6.2, -4.85, 4, 0], [-4.28, -2.3, 5.1, PI / 2]]) { const t = tape.clone(); t.needsUpdate = true; t.repeat.set(w / 1.2, 1); const q = new T.Mesh(new T.PlaneGeometry(w, .16), new T.MeshLambertMaterial({ map: t })); q.rotation.set(-PI / 2, 0, r); q.position.set(x, .015, z); q.receiveShadow = true; sc.add(q) }
+      for (const [x, z] of DOCK) { for (let i = 0; i < 5; i++) k.box([x, .15, z - .44 + i * .22], [2.3, .04, .16], col(0xc08a4e)); for (const a of [-1, 0, 1]) k.box([x + a, .065, z], [.14, .13, 1.04], col(0x8d5f31)) } }
     // khu trưng bày: ba bục tròn, mỗi bục một đèn rọi
     STAND.forEach(([x, z, y], i) => {
       k.add(new T.CylinderGeometry(.98, 1.06, y - .03, 40), col(0xf6efe0), [x, (y - .03) / 2, z]); k.add(new T.CylinderGeometry(.9, .9, .03, 40), col([0xffc42e, 0xb9c4d4, 0xd08a4e][i], .3), [x, y - .015, z]); k.add(new T.TorusGeometry(.99, .03, 8, 48), glow(0xffe08a), [x, y - .03, z], [PI / 2, 0, 0])
@@ -80,14 +92,53 @@ export class Garage extends Place {
       const n = put(sign(String(i + 1), .5, .5, { bg: ['#ffc42e', '#b9c4d4', '#d08a4e'][i], ink: '#1c2340' }), x, 2.35 + y * .4, z - .6); sc.add(n); k.rod([x, y, z - .66], [x, 2.2 + y * .4, z - .66], .025, M.steel)
     })
     // bàn máy tính
-    { const [x, z] = PC; k.box([x, .74, z], [1.25, .07, .7], M.brown); for (const a of [-.55, .55]) k.box([x + a, .36, z], [.07, .74, .62], M.brown); k.box([x + .42, .3, z + .05], [.2, .44, .46], M.black).box([x + .42, .42, z + .29], [.12, .03, .02], glow(0x39e0a0)).box([x, .8, z - .1], [.34, .03, .2], M.black).box([x, .9, z - .14], [.06, .2, .05], M.black).box([x, 1.24, z - .12], [.92, .58, .06], M.black).box([x - .04, .79, z + .18], [.5, .03, .17], col(0xf6efe0)).box([x + .34, .79, z + .18], [.08, .03, .12], col(0xf6efe0))
+    { const [x, z] = PC; k.box([x, .74, z], [3, .07, .8], M.brown); for (const a of [-1.42, 1.42]) k.box([x + a, .36, z], [.07, .74, .72], M.brown); k.box([x, .5, z - .36], [2.8, .42, .04], M.brown); k.box([x + .42, .3, z + .05], [.2, .44, .46], M.black).box([x + .42, .42, z + .29], [.12, .03, .02], glow(0x39e0a0)).box([x, .8, z - .1], [.34, .03, .2], M.black).box([x, .9, z - .14], [.06, .2, .05], M.black).box([x, 1.24, z - .12], [.92, .58, .06], M.black).box([x - .04, .79, z + .18], [.5, .03, .17], col(0xf6efe0)).box([x + .34, .79, z + .18], [.08, .03, .12], col(0xf6efe0))
       const m = paint(512, 300, g => { g.fillStyle = '#0f2f6e'; g.fillRect(0, 0, 512, 300); g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 512, 62); g.fillStyle = '#0b2455'; g.font = '800 40px sans-serif'; g.textAlign = 'center'; g.fillText('CHỢ XE', 256, 46); for (let i = 0; i < 3; i++) { g.fillStyle = '#f6efe0'; g.fillRect(24 + i * 160, 84, 144, 120); g.fillStyle = ['#ffb400', '#e8402c', '#3b9b7a'][i]; g.fillRect(56 + i * 160, 118, 80, 26); g.fillStyle = '#1c2340'; for (const q of [62, 130]) { g.beginPath(); g.arc(q + i * 160, 160, 19, 0, 7); g.fill() } g.fillStyle = '#39c98a'; g.fillRect(24 + i * 160, 220, 144, 44) } }); sc.add(put(new T.Mesh(new T.PlaneGeometry(.84, .5), new T.MeshBasicMaterial({ map: m })), x, 1.24, z - .085))
       // ghế xoay
       const q = z + 1.05, c = col(0xd8352a), a = -.5; k.box([x - .1, .48, q], [.5, .09, .48], c, [0, a, 0]).box([x - .1 - Math.sin(a) * -.26, .84, q + Math.cos(a) * .26], [.46, .56, .07], c, [0, a, 0]).rod([x - .1, .1, q], [x - .1, .46, q], .035, M.steel); for (let i = 0; i < 5; i++) { const r = i * 1.257; k.rod([x - .1, .1, q], [x - .1 + Math.cos(r) * .27, .05, q + Math.sin(r) * .27], .025, M.black).ball([x - .1 + Math.cos(r) * .27, .04, q + Math.sin(r) * .27], .04, M.black) } }
     for (const x of [-4, 0, 4]) { k.rod([x, 5.8, 0], [x, 4.9, 0], .02, M.black); k.add(new T.ConeGeometry(.42, .36, 18, 1, true), M.blue, [x, 4.8, 0]); k.ball([x, 4.66, 0], .13, glow(0xfff0b8)) }
     sc.add(k.build()); this.door = put(sign('RA PHỐ', 2.4, .66, { bg: '#163f8c' }), 0, .03, 3.9); this.door.rotation.set(-PI / 2, 0, 0); sc.add(this.door)
-    this.map = { size: [8, 5.1], solid: [[...BENCH, 2.7, 1.1], [0, -5, 4.6, 1.2], [-3.4, -4.9, 1.2, .9], [PC[0], PC[1], 1.3, .8], [PC[0] - .1, PC[1] + 1.05, .5, .5], [7.7, 4.6, .9, .9], ...STAND.map(([x, z]) => [x, z, 1.8, 1.8])] }; this.fixed = this.map.solid.length; this.orb = { f: null, a: 0, p: 0, a0: 0, p0: 0 }
+    this.map = { size: [18.1, 5.1], solid: [[-13.1, 0, 10, 14], [8.5, (OFFICE.z0 + OFFICE.door[0]) / 2, .3, OFFICE.door[0] - OFFICE.z0], [8.5, (OFFICE.door[1] + 7) / 2, .3, 7 - OFFICE.door[1]], [13.7, OFFICE.z1 + 1.8, 10.2, 4], ...DESKS, [...BENCH, 2.7, 1.1], [0, -5, 4.6, 1.2], [-3.4, -4.9, 1.2, .9], [PC[0], PC[1], 3.1, .9], [PC[0] - .1, PC[1] + 1.05, .5, .5], ...DOCK.map(([x, z]) => [x, z, 2.3, 1]), ...STAND.map(([x, z]) => [x, z, 1.8, 1.8])] }; this.fixed = this.map.solid.length; this.orb = { f: null, a: 0, p: 0, a0: 0, p0: 0 }
     this.bikes = new T.Group(); sc.add(this.bikes); this.lan = npc(sc, 'lan', 3.1, 1.5, PI * .75)
+  }
+  // Phòng làm việc: bàn máy tính sát tường sau, bảng kế hoạch, cửa sổ, tủ sách, góc tiếp khách.
+  office(k, P, sc) {
+    const { x0, x1, z0, z1, door: [a, b] } = OFFICE, W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lam = c => new T.MeshLambertMaterial({ color: c }), teal = lam(0x8ccac4), teal2 = lam(0x6fb3ae), dark = lam(0x2f6f78), gold = lam(0xe9ad38)
+    const wood = paint(256, 256, g => { const r = rng(12); for (let i = 0; i < 4; i++) { g.fillStyle = ['#c98d55', '#c08349', '#d0965e', '#b97c44'][i]; g.fillRect(0, i * 64, 256, 64); g.fillStyle = '#8d5a2c'; g.fillRect(0, i * 64, 256, 3); g.fillRect(40 + r() * 170, i * 64, 3, 64) } }); wood.wrapS = wood.wrapT = T.RepeatWrapping; wood.repeat.set(4, 4)
+    ground(sc, W, D, new T.MeshLambertMaterial({ map: wood }), 0, cx, cz)
+    P(W, 6, cx, 3, z0, 0, teal); P(W, 1, cx, .5, z0 + .02, 0, dark); P(D, 6, x1, 3, cz, -PI / 2, teal2); P(D, 1, x1 - .02, .5, cz, -PI / 2, dark); P(W, 6, cx, 3, z1, PI, teal); P(W, 1, cx, .5, z1 - .02, PI, dark)
+    // vách ngăn có cửa: mỗi bên một mặt, chỉ hiện mặt của phòng đang đứng để máy quay không bị che
+    this.split = [-1, 1].map(s => { const g = new T.Group(), ry = s * PI / 2, x = x0 + s * .06, m = s < 0 ? gold : teal2; for (const [p, q] of [[z0, a], [b, s < 0 ? 8 : z1]]) g.add(P(q - p, 6, x, 3, (p + q) / 2, ry, m)); g.add(P(b - a, 3.1, x, 4.45, (a + b) / 2, ry, m)); g.add(put(sign(s < 0 ? 'PHÒNG LÀM VIỆC' : 'GARA', s < 0 ? 3.3 : 1.9, .62, { bg: s < 0 ? '#1f6f78' : '#d8352a' }), x + s * .04, 3.5, (a + b) / 2, ry)); sc.add(g); return g })
+    for (const z of [a, b]) k.box([x0, 1.45, z], [.3, 2.9, .14], M.brown); k.box([x0, 2.93, (a + b) / 2], [.32, .14, b - a + .28], M.brown)
+    const X = PC[0], back = z0 + .06
+    sc.add(put(sign('CHỢ XE ONLINE', 3, .6, { bg: '#c2487a' }), X, 2.75, back))
+    // màn hình phụ, đèn bàn, cốc, giấy tờ
+    k.box([X - .98, .8, PC[1] - .1], [.3, .03, .2], M.black).box([X - .98, .9, PC[1] - .14], [.06, .2, .05], M.black).box([X - .98, 1.2, PC[1] - .1], [.72, .48, .06], M.black, [0, .22, 0])
+    const info = paint(360, 240, g => { g.fillStyle = '#12352f'; g.fillRect(0, 0, 360, 240); g.strokeStyle = '#39e0a0'; g.lineWidth = 7; g.beginPath(); [200, 150, 168, 96, 112, 52].forEach((y, i) => g.lineTo(28 + i * 60, y)); g.stroke(); g.fillStyle = '#ffd23f'; [60, 90, 74, 120, 150].forEach((h, i) => g.fillRect(36 + i * 60, 222 - h * .5, 30, h * .5)) }); sc.add(put(new T.Mesh(new T.PlaneGeometry(.64, .4), new T.MeshBasicMaterial({ map: info })), X - .972, 1.2, PC[1] - .066, .22))
+    k.add(new T.CylinderGeometry(.13, .15, .04, 16), M.red, [X + 1.15, .8, PC[1] - .1]).rod([X + 1.15, .8, PC[1] - .1], [X + 1.25, 1.2, PC[1] - .2], .02, M.steel).rod([X + 1.25, 1.2, PC[1] - .2], [X + 1, 1.42, PC[1]], .02, M.steel).add(new T.ConeGeometry(.15, .2, 16, 1, true), M.red, [X + .96, 1.4, PC[1] + .03], [.3, 0, -.5]).ball([X + .94, 1.35, PC[1] + .04], .06, glow(0xfff0b8))
+    k.add(new T.CylinderGeometry(.06, .05, .13, 14), col(0xffd23f), [X + .72, .85, PC[1] + .2]); for (let i = 0; i < 4; i++) k.box([X - .85, .79 + i * .018, PC[1] + .2], [.32, .016, .24], col(i % 2 ? 0xffffff : 0xf0e2c0), [0, i * .16, 0])
+    // cửa sổ nhìn ra phố
+    const view = paint(300, 220, g => { const q = g.createLinearGradient(0, 0, 0, 220); q.addColorStop(0, '#4aa7e8'); q.addColorStop(1, '#fdf0cf'); g.fillStyle = q; g.fillRect(0, 0, 300, 220); ['#f7c04a', '#7fc8c2', '#f2a48a', '#9db8e8', '#e9899b'].forEach((c, i) => { const h = 70 + (i * 37) % 60; g.fillStyle = c; g.fillRect(i * 62 - 4, 220 - h, 60, h); g.fillStyle = '#2f5f8f'; for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) g.fillRect(i * 62 + 8 + x * 24, 232 - h + y * 30, 12, 16) }) })
+    sc.add(put(new T.Mesh(new T.PlaneGeometry(2, 1.45), new T.MeshBasicMaterial({ map: view })), 10.3, 2.35, back)); for (const q of [-1, 0, 1]) k.box([10.3 + q * 1.02, 2.35, back], [.08, 1.55, .1], col(0xf6efe0)); for (const q of [-.76, .76]) k.box([10.3, 2.35 + q, back], [2.2, .1, .14], col(0xf6efe0)); k.box([10.3, 1.52, back + .1], [2.3, .07, .3], col(0xf6efe0))
+    // bảng kế hoạch độ xe
+    const plan = paint(600, 360, (g, w, h) => {
+      g.fillStyle = '#fdfbf3'; g.fillRect(0, 0, w, h); g.fillStyle = '#163f8c'; g.font = "800 42px 'Baloo 2', sans-serif"; g.textAlign = 'center'; g.fillText('KẾ HOẠCH ĐỘ XE', w / 2, 50); g.strokeStyle = '#2f7fc2'; g.lineWidth = 7; for (const x of [150, 330]) { g.beginPath(); g.arc(x, 250, 52, 0, 7); g.stroke(); g.beginPath(); g.arc(x, 250, 10, 0, 7); g.stroke() }
+      g.fillStyle = '#2f7fc2'; g.beginPath(); g.moveTo(96, 176); g.lineTo(196, 168); g.quadraticCurveTo(250, 120, 296, 160); g.lineTo(286, 196); g.lineTo(262, 262); g.lineTo(196, 262); g.lineTo(186, 200); g.closePath(); g.fill(); g.lineWidth = 11; g.beginPath(); g.moveTo(330, 250); g.lineTo(286, 128); g.lineTo(252, 112); g.moveTo(150, 250); g.lineTo(220, 240); g.stroke(); g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(310, 160, 15, 0, 7); g.fill()
+      g.textAlign = 'left'; g.font = "600 27px 'Baloo 2', sans-serif"; ['Động cơ', 'Bộ nồi', 'Lốp nhựa', 'Giảm xóc', 'Phanh'].forEach((t, i) => { g.strokeStyle = g.fillStyle = i < 2 ? '#1d8a5a' : '#8a90a0'; g.lineWidth = 4; g.strokeRect(424, 100 + i * 46, 24, 24); if (i < 2) { g.beginPath(); g.moveTo(428, 112 + i * 46); g.lineTo(435, 121 + i * 46); g.lineTo(450, 98 + i * 46); g.stroke() } g.fillText(t, 462, 122 + i * 46) })
+      for (const [x, y, c] of [[30, 90, '#ffd23f'], [34, 290, '#ff9ab8']]) { g.fillStyle = c; g.fillRect(x, y, 52, 48) }
+    })
+    k.box([16.5, 2.35, back], [2.75, 1.7, .08], M.steel); sc.add(put(new T.Mesh(new T.PlaneGeometry(2.6, 1.56), new T.MeshLambertMaterial({ map: plan })), 16.5, 2.35, back + .05)); k.box([16.5, 1.47, back + .1], [2.4, .05, .16], M.steel)
+    // tủ hồ sơ và tủ sách
+    for (let j = 0; j < 2; j++) { k.box([10 + j * .75, .6, z0 + .4], [.7, 1.2, .6], col(0x2f7fc2)); for (let i = 0; i < 3; i++) k.box([10 + j * .75, .25 + i * .38, z0 + .71], [.6, .32, .03], col(0x57a0da)).box([10 + j * .75, .28 + i * .38, z0 + .74], [.2, .03, .03], M.steel) }
+    const r = rng(8), bx = x1 - .3; for (const z of [-4.2, -2]) k.box([bx, 1.35, z], [.5, 2.7, .07], M.brown); for (let i = 0; i < 4; i++) { k.box([bx, .1 + i * .82, -3.1], [.5, .07, 2.2], M.brown); if (i < 3) for (let z = -4.05; z < -2.2;) { const t = .09 + r() * .08, h = .42 + r() * .2; if (r() < .88) k.box([bx, .14 + i * .82 + h / 2, z + t / 2], [.32, h, t * .9], col([0xe8402c, 0xf4b52a, 0x3b9b7a, 0x2b7a9b, 0x7a5bb5, 0xf6efe0][Math.floor(r() * 6)])); z += t } }
+    k.add(new T.CylinderGeometry(.1, .04, .24, 14), M.gold, [bx, 2.82, -3.5]).ball([bx, 3, -3.5], .13, M.gold, [1, .9, 1]).add(new T.CylinderGeometry(.1, .12, .06, 14), M.black, [bx, 2.67, -3.5])
+    // góc tiếp khách
+    k.box([15.9, .02, .9], [4.2, .03, 3.2], col(0xf2c14e)).box([15.9, .03, .9], [3.8, .03, 2.8], col(0xe9694a))
+    const so = col(0x2b7a9b), cu = col(0x3b93b8); k.box([17.6, .3, .9], [.95, .4, 2.4], so).box([18, .72, .9], [.28, .7, 2.4], so); for (const z of [-.38, 2.18]) k.box([17.6, .5, z], [.95, .5, .22], so); for (const z of [.4, 1.4]) k.box([17.5, .56, z], [.78, .16, .94], cu); k.box([17.72, .84, .3], [.16, .42, .42], col(0xffd23f), [0, .2, .25])
+    k.box([15.9, .44, .9], [.8, .06, 1.4], M.brown); for (const p of [-.32, .32]) for (const q of [-.6, .6]) k.rod([15.9 + p, 0, .9 + q], [15.9 + p, .42, .9 + q], .035, M.brown); k.box([15.85, .49, .65], [.3, .03, .4], col(0xe8402c), [0, .3, 0]).add(new T.CylinderGeometry(.06, .05, .12, 14), col(0xffffff), [15.95, .53, 1.25])
+    // chậu cây
+    for (const [x, z, q] of [[9.15, 2.35, 1], [18, -1.25, .8], [14.95, -5, .7]]) { k.add(new T.CylinderGeometry(.27 * q, .2 * q, .46 * q, 16), col(0xd8673a), [x, .23 * q, z]); for (let i = 0; i < 7; i++) { const t = i * .9, l = .34 * q; k.ball([x + Math.cos(t) * l * .8, (.8 + i % 3 * .22) * q, z + Math.sin(t) * l * .8], .24 * q, col(i % 2 ? 0x4f9a4a : 0x6db65a), [1, 1.3, 1]) } }
+    for (const x of [11.3, 15.6]) { k.rod([x, 5.9, -.9], [x, 4.7, -.9], .02, M.black); k.add(new T.CylinderGeometry(.5, .5, .1, 24), col(0xf6efe0), [x, 4.65, -.9]); k.add(new T.CylinderGeometry(.44, .44, .03, 24), glow(0xfff0b8), [x, 4.59, -.9]) }
   }
   refresh() {
     const s = this.G.state, B = this.bikes; B.clear(); this.items = []; this.show = []
@@ -95,7 +146,13 @@ export class Garage extends Place {
     if (!s.origin) this.dusty = ['bopho', 'traucon', 'socl'].map((id, i) => { const [x, z, y] = STAND[[1, 0, 2][i]], g = add({ id, slots: {} }, x, z, .25); g.position.y = y; return g })
     else {
       const cur = add(currentBike(s), ...BENCH, 0); cur.position.y = .15
-      const rest = s.bikes.filter(b => b.id != s.current), gap = Math.min(1.5, 4.9 / Math.max(1, rest.length - 1)); rest.forEach((b, i) => { const x = -6.7, z = -4.3 + i * gap; add(b, x, z, 0); this.items.push({ x: x + 1, z, r: 1.3, label: `Dùng xe ${BIKES[b.id].name}`, run: () => this.G.swapBike(b.id) }) })
+      const rest = s.bikes.filter(b => b.id != s.current), turn = PI; rest.forEach((b, i) => { const [x, z] = PARKING[i % PARKING.length]; add(b, x, z, turn); this.items.push({ x: x - 1, z, r: 1.2, label: `Dùng xe ${BIKES[b.id].name}`, run: () => this.G.swapBike(b.id) }) })
+      const dock = s.dock ?? [], wait = s.orders ?? []
+      dock.slice(0, DOCK.length).forEach((id, i) => {
+        const [x, z] = DOCK[i], g = add({ id, slots: {} }, x, z, 0), bow = new Kit(), red = col(0xe8402c, .3); g.position.y = .17; for (const a of [-1, 1]) bow.add(new T.TorusGeometry(.13, .045, 8, 18), red, [0, 1.12, a * .14], [0, PI / 2, a * .5]); bow.ball([0, 1.1, 0], .07, red); const m = bow.build(); m.position.set(x - .12, .1, z); B.add(m)
+        this.items.push({ x: x + 1.6, z, r: 1.3, label: `Nhận xe ${BIKES[id].name}`, run: () => this.G.takeBike(id) })
+      })
+      if (wait.length) B.add(put(sign(`ĐANG GIAO ${wait.length} XE`, 2.1, .44, { bg: '#1d6b4f' }), -6.1, 2.45, -5.4))
       for (const q of forSale(s)) {
         const [x, z, y] = STAND[q.rank - 1], g = add(q, x, z, .35 + q.rank * .4); g.position.y = y; this.show.push(g)
         B.add(put(sign(`${q.price.toLocaleString('vi-VN')} xu`, 1.25, .34, { bg: '#ffd23f', ink: '#1c2340' }), x, Math.max(.2, y * .5), z + 1.09)); this.items.push({ x, z: z + 1.3, r: 1.25, label: `Xem bục ${q.rank}: ${BIKES[q.id].name}`, run: () => this.G.ui.sale(q.rank)})
@@ -112,20 +169,22 @@ export class Garage extends Place {
     this.t += dt; const G = this.G, s = G.state, w = this.w, f = G.focus, O = this.orb; if (O.f != f) { if (!O.f) { O.a0 = O.a; O.p0 = O.p } O.f = f; O.a = f ? 0 : O.a0; O.p = f ? 0 : O.p0 }
     if (input.drag) { O.a -= input.dx * .006; O.p += input.dy * .005 }
     w.update(dt, f || G.ui.busy ? { x: 0, y: 0 } : input, -PI / 2 - O.a, this.map, this.t)
+    const off = inOffice(w); this.split[0].visible = !off; this.split[1].visible = off; this.sun(off ? 13 : 0, 0)
     const greet = f == 'intro' || !s.origin; this.lan.position.set(greet ? 3.1 : 4.3, 0, greet ? 1.5 : -2.2); pose(this.lan, null, this.t, { act: f == 'intro' ? 'vay' : '' }); let want, look, c = null
     if (f == 'choose') { const g = this.dusty[G.pick].position; want = V(g.x * .9 + .5, g.y + 1.25, g.z + 4.6); look = V(g.x + .55, g.y + .5, g.z); c = g }
     else if (f == 'tune') { const [x, z] = BENCH; want = V(x + 1.5, 1.35, z + 4.1); look = V(x + .95, .62, z); c = V(x, 0, z) }
     else if (f == 'sale') { want = V(1.7, 2.7, 5.2); look = V(1.7, 1, -3); c = V(0, 0, -3) }
-    else if (f == 'pc') { want = V(PC[0] + .2, 1.5, PC[1] + 2); look = V(PC[0] + .45, 1.16, PC[1] - .15) }
+    else if (f == 'pc') { want = V(PC[0] + .35, 1.55, PC[1] + 2.5); look = V(PC[0] + .55, 1.12, PC[1] - .15) }
     else if (f == 'look') { const q = w; want = V(q.x + Math.cos(q.h) * 3.1 + .2, 1.25, q.z + Math.sin(q.h) * 3.1); look = V(q.x + .55, .85, q.z); c = V(q.x, 0, q.z) }
     else if (f == 'intro') { want = V(1.6, 1.65, 4.5); look = V(3, 1, 1.5) }
+    else if (off) { const x = 13.4 + (w.x - 13.4) * .45; want = V(x, 4.6, 8.3); look = V(x, .9, w.z * .2 - 1.4); c = look.clone() }
     else { want = V(w.x * .5, 5, 10.4); look = V(w.x * .55, .7, w.z * .2 - .1); c = look.clone() }
     if (c) { // kéo ngang thì quay quanh vật đang xem, kéo dọc thì nâng hoặc hạ máy quay
       const v = want.clone().sub(look), r = v.length(), e = Math.asin(v.y / r), E = Math.max(.07, Math.min(1.4, e + O.p)), h = Math.atan2(v.x, v.z); O.p = E - e
       const Y = V(0, 1, 0); look.sub(c).applyAxisAngle(Y, O.a).add(c); want.set(Math.sin(h + O.a) * Math.cos(E) * r, Math.sin(E) * r, Math.cos(h + O.a) * Math.cos(E) * r).add(look)
     }
     const k = this.cam ? Math.min(1, dt * (input.drag ? 16 : 6)) : 1; this.cam ??= { p: want.clone(), l: look.clone() }; this.cam.p.lerp(want, k); this.cam.l.lerp(look, k); cam.position.copy(this.cam.p); cam.lookAt(this.cam.l)
-    w.hero.visible = !['tune', 'choose', 'sale', 'pc', 'intro'].includes(f); this.show.forEach(g => g.rotation.y += dt * .35); if (s.started && s.origin) { const o = objective(s); f ? this.target() : o.to == 'garage' ? (/mua/.test(o.text) ? this.target(PC[0] - .7, PC[1] + 1.5) : this.target(BENCH[0], BENCH[1] + 1)) : this.target(0, 3.6) } else this.target()
+    w.hero.visible = !['tune', 'choose', 'sale', 'pc', 'intro'].includes(f); this.show.forEach(g => g.rotation.y += dt * .35); if (s.started && s.origin) { const o = objective(s); f ? this.target() : o.to == 'garage' ? s.dock?.length && /nhận xe/.test(o.text) ? this.target(DOCK[0][0] + 1.6, DOCK[0][1]) : (/mua/.test(o.text) ? this.target(PC[0] - .7, PC[1] + 1.5) : this.target(BENCH[0], BENCH[1] + 1)) : this.target(0, 3.6) } else this.target()
     return w
   }
 }

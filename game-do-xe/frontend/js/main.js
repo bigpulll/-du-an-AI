@@ -48,6 +48,10 @@ const G = self.GARA = {
   },
   restart() { G.ui.close(); G.back.act({ type: 'newGame', name: 'Bạn', look: DEFAULT }).then(r => { G.state = { ...r.state, started: false }; for (const k in made) delete made[k]; G.intro() }) },
   swapBike(id) { G.act({ type: 'setBike', id }).then(r => { if (r) { sfx.bolt(); G.scene.refresh(); G.ui.toast(`Đang dùng ${BIKES[id].name}`) } }) },
+  async takeBike(id) {
+    if (!await G.act({ type: 'takeBike', id })) return; sfx.win(); G.scene.refresh()
+    if (await G.ui.ask('Anh giao xe', `${BIKES[id].name} mới tinh của bạn đây. Lấy ra dùng luôn không?`, [['yes', 'Dùng xe này luôn'], ['no', 'Để trong gara']]) == 'yes') G.swapBike(id)
+  },
   leaveGarage() { if (!ready(currentBike(G.state))) G.ui.toast('Xe thiếu động cơ hoặc bộ nồi, chưa đua được.'); G.go('town') },
 
   // ----- nhân vật -----
@@ -76,13 +80,13 @@ const G = self.GARA = {
   // ----- bãi phế liệu -----
   async enterYard() { if (!G.state.trial) return G.ui.toast('Gặp bác Tư chạy thử xe trước đã.'); if (!G.state.trip && !await G.act({ type: 'tripStart' })) return; G.left = G.state.trip.left; await G.go('yard'); if (!G.state.trips) G.ui.toast('Bạn có 5 phút. Tới chỗ có tia sáng vàng, giữ E để lục.') },
   async search(at) { const r = await G.act({ type: 'tripSearch', at, left: G.left }); if (r) G.ui.found(at, r.state.trip.spots.find(x => x.at == at).item) },
-  async endTrip(timeout) { if (G.ending) return; G.ending = true; try { let keep; if (timeout) { G.ui.close(); keep = await G.ui.timeout() } const r = await G.act({ type: 'tripEnd', timeout: !!timeout, keep }); if (!r) return; G.left = null; const e = r.events.find(e => e.t == 'trip'); await G.go('town'); G.ui.toast(e.n ? `Mang về ${e.n} món. Đồ đã vào kho ở gara.` : 'Chuyến này về tay không.', e.n ? 'good' : ''); if (r.events.some(e => e.t == 'quest')) G.ui.toast('Đủ 3 món rồi, gặp cô Lan nhận 50 xu', 'good'); for (const d of r.events) if (d.t == 'deliver') G.ui.toast(`${BIKES[d.id].name} bạn đặt đã về tới gara`, 'good'); if (e.sale) G.ui.toast('Khu trưng bày ở gara vừa đổi ba chiếc xe khác', 'good') } finally { G.ending = false } },
+  async endTrip(timeout) { if (G.ending) return; G.ending = true; try { let keep; if (timeout) { G.ui.close(); keep = await G.ui.timeout() } const r = await G.act({ type: 'tripEnd', timeout: !!timeout, keep }); if (!r) return; G.left = null; const e = r.events.find(e => e.t == 'trip'); await G.go('town'); G.ui.toast(e.n ? `Mang về ${e.n} món. Đồ đã vào kho ở gara.` : 'Chuyến này về tay không.', e.n ? 'good' : ''); if (r.events.some(e => e.t == 'quest')) G.ui.toast('Đủ 3 món rồi, gặp cô Lan nhận 50 xu', 'good'); for (const d of r.events) if (d.t == 'deliver') G.ui.toast(`${BIKES[d.id].name} đã giao tới khu nhận xe ở gara`, 'good'); if (e.sale) G.ui.toast('Khu trưng bày ở gara vừa đổi ba chiếc xe khác', 'good') } finally { G.ending = false } },
 
   // ----- đua -----
   async startRace(id) { const r = await G.act({ type: 'raceStart', id }); if (!r) return; G.raceId = id; G.ui.close(); G.focus = null; await G.go('race', id) },
   quitRace() { G.ui.close(); G.act({ type: 'raceQuit' }); G.go('town') },
   async finish(rank, time) {
-    const id = G.raceId, pts = score(currentBike(G.state)); G.ui.big(`Hạng ${rank}`); const r = await G.act({ type: 'raceFinish', rank }); await pause(1900); const ev = r?.events ?? [], lines = ev.map(e => e.t == 'prize' ? `+${e.n} xu${e.again ? ' tiền đua lại' : ''}` : e.t == 'rare' ? 'Nhận 1 linh kiện Hiếm! Về gara để chọn.' : e.t == 'deliver' ? `${BIKES[e.id].name} bạn đặt đã về tới gara` : '').filter(Boolean); if (lines.length) ev.some(e => e.t == 'rare') ? sfx.rare() : sfx.coin(); $('raceHud').hidden = true
+    const id = G.raceId, pts = score(currentBike(G.state)); G.ui.big(`Hạng ${rank}`); const r = await G.act({ type: 'raceFinish', rank }); await pause(1900); const ev = r?.events ?? [], lines = ev.map(e => e.t == 'prize' ? `+${e.n} xu${e.again ? ' tiền đua lại' : ''}` : e.t == 'rare' ? 'Nhận 1 linh kiện Hiếm! Về gara để chọn.' : e.t == 'deliver' ? `${BIKES[e.id].name} đã giao tới khu nhận xe ở gara` : '').filter(Boolean); if (lines.length) ev.some(e => e.t == 'rare') ? sfx.rare() : sfx.coin(); $('raceHud').hidden = true
     const tip = id == 'trial' ? 'Chạy tới đích là được rồi. Về gặp bác Tư nhé.' : rank == 1 ? id == 'small' ? 'Phố Đêm là của bạn! Lắp thử linh kiện Hiếm rồi đua tiếp xem xe khác thế nào.' : 'Bạn đã thắng mọi giải trong bản chơi thử này.' : 'Vào cua nhớ nhả ga sớm. Độ thêm điểm thì xe chạy nhanh hơn thấy rõ.'
     const v = await G.ui.result({ rank, time, pts, lines, tip, title: id == 'trial' ? 'Chạy thử xong' : 'Kết quả', again: id != 'trial' }); if (v == 'again') return G.startRace(id); G.go('town')
   },

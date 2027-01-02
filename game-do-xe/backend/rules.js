@@ -82,9 +82,10 @@ export function preview(bike, p) {
 export const brakeQuestDone = s => { const b = s.bikes.find(b => b.id == s.origin)?.slots.brake; return !!b && !b.old && partPoints(b) > 4 }
 const sameWant = (w, p) => p.type == w.type && p.lvl == w.lvl && (w.size == null || p.size == w.size)
 export const tinMatches = (s, p) => !!s.tin.want && sameWant(s.tin.want, p) && p.cond >= 70
-// Máy tính bán xe mới: đủ mọi mẫu chưa có, món nào cũng 100%. Đặt xong thì xe về gara sau chuyến tìm đồ hoặc giải đua kế tiếp.
+// Máy tính bán xe mới: đủ mọi mẫu chưa có, món nào cũng 100%. Đặt xong thì xe tới khu nhận xe ở gara sau chuyến tìm đồ hoặc giải đua kế tiếp.
 // Khu trưng bày bán xe cũ ngẫu nhiên: mua là dùng được ngay. Ba bục xếp theo giá, bục 1 đắt nhất, bục 3 rẻ nhất.
 export const ordered = (s, id) => !!s.orders?.includes(id)
+export const arrived = (s, id) => !!s.dock?.includes(id) // đã giao tới khu nhận xe, chờ người chơi ra nhận
 export const newBikes = s => s.origin ? Object.keys(BIKES).filter(id => !s.bikes.some(b => b.id == id)).sort((a, b) => BIKES[a].price - BIKES[b].price) : []
 export const forSale = s => s.sale ?? []
 export const has150 = s => s.bikes.some(b => BIKES[b.id].cc >= 150 && BIKES[b.id].cc <= 200)
@@ -109,6 +110,7 @@ export function objective(s) {
     if (s.store.some(p => p.type == 'brake' && !p.old && partPoints(p) > 4)) return { to: 'garage', text: 'Về gara, tới bàn độ xe và lắp phanh mới' }
     return { to: 'yard', text: 'Vào Bãi Phế Liệu tìm bộ phanh tốt hơn' }
   }
+  if (s.dock?.length) return { to: 'garage', text: `${BIKES[s.dock[0]].name} đã giao tới, về khu nhận xe ở gara để nhận` }
   if (s.rare) return { to: 'garage', text: 'Về gara nhận linh kiện Hiếm' }
   if (!s.races.small.runs) return { to: 'race', text: 'Có vé rồi, tới cổng Phố Đêm để dự giải nhỏ' }
   if (s.races.small.best != 1) return { to: score(s.bikes.find(b => b.id == s.origin)) >= 165 ? 'race' : 'yard', text: 'Độ xe gốc lên khoảng 170 điểm rồi về nhất giải Phố Đêm' }
@@ -194,8 +196,9 @@ const ACTIONS = {
     const x = forSale(s).find(x => x.id == a.id) ?? fail('Xe này không có ở khu trưng bày'); pay(s, x.price); s.sale = s.sale.filter(y => y != x)
     s.bikes.push({ id: x.id, kit: false, paint: x.paint, slots: x.slots })
   },
+  takeBike(s, a) { need(arrived(s, a.id), 'Xe này chưa được giao tới'); s.dock = s.dock.filter(id => id != a.id); addBike(s, a.id) },
   orderBike(s, a) {
-    need(newBikes(s).includes(a.id), 'Không đặt được xe này'); need(!ordered(s, a.id), 'Xe này đặt rồi, đang giao'); pay(s, BIKES[a.id].price); (s.orders ??= []).push(a.id); s.sale = forSale(s).filter(x => x.id != a.id)
+    need(newBikes(s).includes(a.id), 'Không đặt được xe này'); need(!ordered(s, a.id), 'Xe này đặt rồi, đang giao'); need(!arrived(s, a.id), 'Xe này đã tới khu nhận xe'); pay(s, BIKES[a.id].price); (s.orders ??= []).push(a.id); s.sale = forSale(s).filter(x => x.id != a.id)
   },
 
   tripStart(s) {
@@ -259,7 +262,7 @@ const ACTIONS = {
 function addBike(s, id) { s.bikes.push({ id, kit: false, slots: Object.fromEntries(SLOTS.map(k => [k, part(s, k, 1, 100, BIKES[id].frame)])) }); s.sale = forSale(s).filter(x => x.id != id) }
 const PAINT = [0xd8352a, 0xf4b52a, 0x3b9b7a, 0x2b7a9b, 0x7a5bb5, 0x3a3d48, 0xe77aa0]
 function stockSale(s, sure) {
-  const ids = newBikes(s).filter(id => !ordered(s, id)); for (let i = ids.length - 1; i > 0; i--) { const j = int(s, 0, i);[ids[i], ids[j]] = [ids[j], ids[i]] }
+  const ids = newBikes(s).filter(id => !ordered(s, id) && !arrived(s, id)); for (let i = ids.length - 1; i > 0; i--) { const j = int(s, 0, i);[ids[i], ids[j]] = [ids[j], ids[i]] }
   if (ids.includes(sure)) ids.unshift(...ids.splice(ids.indexOf(sure), 1))
   s.sale = ids.slice(0, 3).map(id => {
     const slots = {}; for (const k of SLOTS) slots[k] = PARTS[k].sized || rnd(s) < .65 ? part(s, k, rnd(s) < .7 ? 1 : 2, int(s, 30, 80), BIKES[id].frame) : null
@@ -267,7 +270,7 @@ function stockSale(s, sure) {
     return { id, paint: pick(s, PAINT), slots, price: Math.round(Math.min(BIKES[id].price * .8, BIKES[id].price * .45 + worth * .5) / 10) * 10 }
   }).sort((a, b) => b.price - a.price).map((x, i) => ({ ...x, rank: i + 1 }))
 }
-function deliver(s, ev) { for (const id of s.orders ?? []) { addBike(s, id); ev.push({ t: 'deliver', id }) } s.orders = [] }
+function deliver(s, ev) { for (const id of s.orders ?? []) { (s.dock ??= []).push(id); ev.push({ t: 'deliver', id }) } s.orders = [] }
 function fishPart(s, r, lvl, a, b) { const type = pick(s, r.parts); return part(s, type, lvl, int(s, a, b), int(s, 0, 1)) }
 
 export function apply(state, action) {
