@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Gara Hồi Sinh</title>
+<meta name="claude:search" content="Game độ xe máy 3D kiểu hoạt hình, chơi trên máy tính bằng bàn phím. Người chơi tạo nhân vật, chọn xe trong gara, lái ra khu phố nhận nhiệm vụ, lục đồ và câu nam châm ở Bãi Phế Liệu, lắp linh kiện rồi đua giải Phố Đêm. Giống game nâng cấp xe và đua xe hoạt hình.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="stage"></div>
+<div id="title" hidden><h1>Gara Hồi Sinh</h1><p>Tìm đồ, độ xe, đi đua</p></div>
+<div id="hud" hidden>
+  <div id="goal"><small>Việc cần làm</small><b id="goalText"></b></div>
+  <div id="purse"><b id="xu"></b><span id="pts"></span><button id="editBtn" title="Phím B">Sửa gara</button><button id="menuBtn" class="ghost" title="Phím Esc">Tạm dừng</button></div>
+  <div id="timer" hidden></div>
+  <div id="bag" hidden><span>Balo</span><div id="cells"></div><span id="small"></span></div>
+  <div id="keys"></div>
+</div>
+<div id="raceHud" hidden><div id="place"><b id="rank"></b><span id="lap"></span><span id="clock"></span></div><canvas id="mini" width="260" height="206" aria-label="Bản đồ đường đua"></canvas><div id="dash"><b id="speed">0</b><span>km/h</span></div><div id="wrong" hidden>Ngược đường!</div></div>
+<div id="arrow" hidden><svg id="arrowI" viewBox="-16 -16 32 32" aria-hidden="true"><path d="M-9-11 13 0-9 11-3 0z"/></svg><span id="arrowT"></span></div>
+<button id="prompt" hidden><i id="promptFill"></i><kbd>E</kbd><span id="promptText"></span></button>
+<div id="big" aria-live="polite"></div>
+<div id="talk" hidden role="dialog" aria-label="Lời thoại"></div>
+<section id="panel" hidden role="dialog"></section>
+<div id="toasts" aria-live="polite"></div>
+<div id="fade"><b id="fadeText"></b></div>
+<div id="boot"><b>Gara Hồi Sinh</b><p id="bootText">Đang mở gara…</p></div>
+<script src="vendor/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body></html>

@@ -1,0 +1,1 @@
+{"name":"game-do-xe","private":true,"type":"module","scripts":{"start":"node backend/server.js","test":"node --test backend/*.test.js frontend/js/*.test.js"}}

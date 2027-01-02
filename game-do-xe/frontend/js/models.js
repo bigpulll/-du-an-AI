@@ -1,0 +1,260 @@
+// Khối dựng hình và xe. Nhân vật nằm ở hero.js. Muốn thay hình sau này thì chỉ cần thay file này, giữ các hàm xuất ở cuối.
+import xeMoi from './bikes.js'
+import chiTiet from './details.js'
+const T=THREE,PI=Math.PI,V=(x,y,z)=>new T.Vector3(x,y,z);
+/* ---------- vật liệu hoạt hình ---------- */
+const ramp=new T.DataTexture(new Uint8Array([120,185,255,255]),4,1,T.LuminanceFormat);
+ramp.minFilter=ramp.magFilter=T.NearestFilter;ramp.needsUpdate=true;
+function mat(color,gloss=0,o={}){
+  const m=new T.MeshToonMaterial({color,gradientMap:ramp,...o});
+  if(gloss)m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('gl_FragColor = vec4( outgoingLight',
+    `#if NUM_DIR_LIGHTS > 0
+     float hl=dot(normal,normalize(directionalLights[0].direction+normalize(vViewPosition)));
+     outgoingLight+=vec3(${gloss.toFixed(2)})*smoothstep(.955,.965,hl);
+     #endif
+     gl_FragColor = vec4( outgoingLight`)};
+  m.customProgramCacheKey=()=>'toon'+gloss;
+  return m;
+}
+const M={black:mat(0x24262e,.16),rubber:mat(0x2b2b31),metal:mat(0xb9c0ca,.5),steel:mat(0x7d8592,.35),seat:mat(0x3a2b2a,.12),
+  white:mat(0xf6f3ea,.3),lens:mat(0xfff6c9,.5),red:mat(0xe02b2b,.5),amber:mat(0xff9a1f,.4),gold:mat(0xe0a92e,.5),
+  glass:mat(0x35506e,.6,{transparent:true,opacity:.5}),visor:mat(0x22344c,.7,{transparent:true,opacity:.42,side:T.DoubleSide}),
+  ink:mat(0x1b1a22),eye:mat(0xffffff),mouth:mat(0x5a2620),sole:mat(0xf2efe6),jeans:mat(0x35558f),cargo:mat(0x4a4a50),blue:mat(0x2d63b8),brown:mat(0x6b4326,.15)};
+const lines=new Map();
+function line(w=.0062){
+  if(!lines.has(w)){const l=new T.MeshBasicMaterial({color:0x1a1420,side:T.BackSide});
+    l.onBeforeCompile=s=>{s.vertexShader='attribute vec3 sn;\n'+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position+sn*'+w.toFixed(5)+';')};
+    l.customProgramCacheKey=()=>'line'+w;lines.set(w,l)}
+  return lines.get(w)}
+
+/* ---------- gộp khối, làm mượt cạnh ---------- */
+function finish(list){
+  let n=0;for(const g of list)n+=g.attributes.position.count;
+  const P=new Float32Array(n*3),N=new Float32Array(n*3),S=new Float32Array(n*3);let o=0;
+  for(const g of list){
+    const p=g.attributes.position.array,c=p.length/3,fn=new Float32Array(p.length),map=new Map(),key=new Array(c);
+    const a=V(),b=V(),d=V();
+    for(let i=0;i<c;i+=3){
+      a.fromArray(p,i*3);b.fromArray(p,i*3+3).sub(a);d.fromArray(p,i*3+6).sub(a);b.cross(d);
+      if(b.lengthSq()>1e-16)b.normalize();
+      for(let k=0;k<3;k++){b.toArray(fn,(i+k)*3);const q=(i+k)*3,h=Math.round(p[q]*4000)+'_'+Math.round(p[q+1]*4000)+'_'+Math.round(p[q+2]*4000);key[i+k]=h;map.has(h)?map.get(h).push(i+k):map.set(h,[i+k])}
+    }
+    for(let i=0;i<c;i++){
+      a.fromArray(fn,i*3);b.set(0,0,0);d.set(0,0,0);
+      for(const j of map.get(key[i])){const x=fn[j*3],y=fn[j*3+1],z=fn[j*3+2];d.x+=x;d.y+=y;d.z+=z;if(x*a.x+y*a.y+z*a.z>.72){b.x+=x;b.y+=y;b.z+=z}}
+      b.normalize();d.normalize();b.toArray(N,(o+i)*3);d.toArray(S,(o+i)*3);
+    }
+    P.set(p,o*3);o+=c;
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3));g.setAttribute('sn',new T.BufferAttribute(S,3));
+  return g;
+}
+class Kit{
+  constructor(){this.b=new Map()}
+  add(g,m,p=[0,0,0],r=[0,0,0],s=[1,1,1]){
+    if(g.index)g=g.toNonIndexed();else g=g.clone();
+    g.applyMatrix4(new T.Matrix4().compose(V(...p),new T.Quaternion().setFromEuler(new T.Euler(...r)),V(...s)));
+    this.b.has(m)?this.b.get(m).push(g):this.b.set(m,[g]);return this;
+  }
+  both(f){f(1);f(-1);return this}
+  panel(pts,w,m,{z=0,smooth=1,bevel=.02,holes}={}){           // mảng vỏ nhìn từ bên hông, dày w theo bề ngang
+    const v=pts.map(p=>new T.Vector2(...p)),sh=new T.Shape();
+    if(smooth)sh.setFromPoints(new T.CatmullRomCurve3(v.map(q=>V(q.x,q.y,0)),true,'centripetal').getPoints(pts.length*5).slice(0,-1).map(q=>new T.Vector2(q.x,q.y)));
+    else sh.setFromPoints(v);
+    const b=Math.min(bevel,w*.45);
+    const g=new T.ExtrudeGeometry(sh,{depth:w-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b*.8,bevelOffset:-b*.8,bevelSegments:b<.01?1:3,steps:1});
+    return this.add(g,m,[0,0,z-w/2+b]);
+  }
+  tube(pts,r,m,seg=20){
+    const c=new T.CatmullRomCurve3(pts.map(p=>V(...p)),false,'centripetal');
+    this.add(new T.TubeGeometry(c,pts.length>2?seg:1,r,r<.009?6:10),m);
+    for(const p of[pts[0],pts[pts.length-1]])this.add(new T.SphereGeometry(r,r<.009?6:10,r<.009?4:6),m,p);return this;
+  }
+  rod(a,b,r,m,r2=r){const A=V(...a),d=V(...b).sub(A),g=new T.CylinderGeometry(r2,r,d.length(),Math.max(r,r2)<.013?8:16);g.translate(0,d.length()/2,0);
+    g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize())));return this.add(g,m,a)}
+  ball(p,r,m,s=[1,1,1],rot){return this.add(new T.SphereGeometry(r,...(r<.02?[10,7]:r<.035?[16,11]:[22,16])),m,p,rot,s)}
+  box(p,s,m,r){return this.add(new T.BoxGeometry(...s),m,p,r)}
+  disc(p,r,w,m,seg=24){return this.add(new T.CylinderGeometry(r,r,w,seg),m,p,[PI/2,0,0])}
+  arc(c,r1,r2,a,b,w,m,z=0){const n=18,p=[];for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;p.push([c[0]+r2*Math.cos(t),c[1]+r2*Math.sin(t)])}
+    for(let i=n;i>=0;i--){const t=a+(b-a)*i/n;p.push([c[0]+r1*Math.cos(t),c[1]+r1*Math.sin(t)])}return this.panel(p,w,m,{smooth:0,bevel:.008,z})}
+  build(shadow=true,ol=.0062){
+    const G=new T.Group(),all=[];
+    for(const[m,l]of this.b){const g=finish(l),o=new T.Mesh(g,m);o.castShadow=shadow&&!m.transparent;o.receiveShadow=!m.transparent;G.add(o);if(!m.transparent)all.push(g)}
+    if(ol)for(const g of all)G.add(new T.Mesh(g,line(ol)));
+    return G;
+  }
+}
+const free=g=>g.traverse(o=>o.geometry&&o.geometry.dispose());
+
+/* ---------- bánh xe ---------- */
+const TREAD=mat(0x4b4b55);
+function wheel(K,x0,r,t,style,o={}){
+  const k=new Kit(),x=0,y=0,z=o.wide||1,R=r-t;(K.wheels=K.wheels||[]).push({k,x:x0,r,t,z});
+  k.add(new T.TorusGeometry(R,t,14,44),M.rubber,[x,y,0],[0,0,0],[1,1,z]);
+  k.add(new T.TorusGeometry(R-t*.75,.014,8,40),o.rim||M.metal,[x,y,0],[0,0,0],[1,1,2.6*z]);
+  k.disc([x,y,0],.045,.13,M.steel);
+  const ri=R-t*.75;
+  if(!(o.disc||[]).length){k.disc([x,y,.03],ri*.42,.075,M.steel,28);k.disc([x,y,.07],ri*.36,.012,M.metal,28);for(let i=0;i<6;i++){const a=i/6*2*PI;k.disc([x+ri*.28*Math.cos(a),y+ri*.28*Math.sin(a),.078],.007,.008,M.black,8)}}
+  if(style=='nan')for(let i=0;i<28;i++){const a=i/28*2*PI,s=i%2?1:-1;k.rod([x+.035*Math.cos(a+.5*s),y+.035*Math.sin(a+.5*s),.035*s],[x+ri*Math.cos(a),y+ri*Math.sin(a),0],.0045,M.metal)}
+  else for(let i=0;i<5;i++){const a=i/5*2*PI+.3;for(const e of[-.17,.17])k.rod([x+.03*Math.cos(a),y+.03*Math.sin(a),0],[x+ri*Math.cos(a+e),y+ri*Math.sin(a+e),0],.019,o.rim||M.black,.013)}
+  if(o.knob)for(let i=0;i<30;i++){const a=i/30*2*PI,s=(i%3-1)*t*.62;k.box([x+(r-.004)*Math.cos(a),y+(r-.004)*Math.sin(a),s],[.03,.034,.034],M.rubber,[0,0,a])}
+  else for(let i=0;i<26;i++){const a=i/26*2*PI;for(const s of[-1,1]){const g=new T.BoxGeometry(.008,.011,t*z*.5),q=r-.0025-t*.046;g.rotateX(s*.45);g.rotateY(-s*.3/z);g.rotateZ(a+s*.03);k.add(g,TREAD,[x+q*Math.cos(a+s*.03),y+q*Math.sin(a+s*.03),s*t*z*.3])}}
+  for(const s of[-1,1])k.add(new T.TorusGeometry(R+t*.1,.004,5,40),TREAD,[x,y,s*t*z*.97]);
+  for(const s of o.disc||[]){for(let i=0;i<16;i++){const a=i/16*2*PI;for(const[q,e]of[[.53,0],[.43,.2]])k.disc([x+ri*q*Math.cos(a+e),y+ri*q*Math.sin(a+e),s*.0745],ri*.025+.002,.004,M.black,7)}for(let i=0;i<6;i++){const a=i/6*2*PI;k.disc([x+ri*.24*Math.cos(a),y+ri*.24*Math.sin(a),s*.078],.0075,.008,M.black,8)}K.box([x0-ri*.55*(o.cal||1),r+ri*.45,s*.099],[.03,.07,.006],M.black,[0,0,.7*(o.cal||1)]);
+    k.disc([x,y,s*.07],ri*.6,.008,M.metal,32);k.disc([x,y,s*.072],ri*.3,.01,M.steel,24);K.box([x0-ri*.55*(o.cal||1),r+ri*.45,s*.075],[.05,.09,.045],o.calm||M.gold,[0,0,.7*(o.cal||1)])}
+}
+const mirrors=(k,x,y,z,h,round)=>k.both(s=>{k.tube([[x,y,s*z],[x+.03,y+h*.6,s*(z+.03)],[x,y+h,s*(z+.08)]],.007,M.black,8);
+  round?k.add(new T.CylinderGeometry(.052,.052,.022,24),M.metal,[x-.005,y+h+.035,s*(z+.09)],[0,0,PI/2]):k.ball([x,y+h+.02,s*(z+.1)],.055,M.black,[.35,.62,1.15])});
+const blink=(k,x,y,z)=>k.both(s=>k.ball([x,y,s*z],.026,M.amber,[1.3,.9,1]));
+
+/* ---------- sáu mẫu xe (x: phía trước, y: lên, +z: bên phải xe) ---------- */
+const BIKES=[
+{id:'bopho',name:'Cubello',cc:'50 cc, xe số',color:0x1f8fa8,about:'Xe khởi đầu, cân bằng. Yếm trắng, đèn tròn, baga sau.',
+ eng:[-.01,.33,.13],sus:[[-.59,.34],[-.49,.59],.1],
+ ride:{hip:[-.2,.87],lean:.06,grip:[.27,1.035,.3],peg:[.08,.33,.2]},
+ make(k,P){
+  wheel(k,-.61,.285,.042,'nan');wheel(k,.62,.285,.038,'nan');
+  k.arc([.62,.285],.305,.335,.35,2.75,.13,P);
+  k.both(s=>{k.rod([.6,.3,s*.075],[.42,.84,s*.075],.019,M.metal);H.shock(k,[-.61,.285],[-.47,.64],M.steel,s*.1,.027)});H.axles(k,-.61,.62,.285,.1);H.stem(k,[.5,.66],[.41,.9],.075);
+  k.panel([[.43,.9],[.4,.7],[.33,.5],[.24,.37],[.14,.3],[.09,.33],[.17,.43],[.26,.57],[.32,.74],[.35,.9]],.38,M.white,{bevel:.025});
+  k.panel([[.38,.8],[.3,.6],[.18,.45],[.02,.4],[-.1,.43],[-.2,.56],[-.28,.73],[-.1,.72],[.0,.58],[.13,.58],[.24,.7],[.33,.86]],.15,P,{bevel:.04});
+  k.panel([[-.14,.72],[-.16,.5],[-.24,.42],[-.31,.48],[-.38,.57],[-.5,.62],[-.66,.62],[-.8,.56],[-.92,.43],[-.97,.47],[-.9,.64],[-.76,.74],[-.45,.76]],.2,P,{bevel:.045});
+  k.panel([[-.17,.6],[-.24,.49],[-.36,.56],[-.34,.66]],.23,M.white,{bevel:.02});
+  k.panel([[0,.77],[-.08,.84],[-.25,.83],[-.42,.86],[-.62,.84],[-.64,.77],[-.35,.74],[-.1,.73]],.27,M.seat,{bevel:.04});
+  for(const s of[-1,1])k.tube([[-.58,.8,s*.1],[-.9,.8,s*.1],[-.95,.8,0]],.012,M.metal);
+  for(const x of[-.68,-.78,-.88])k.rod([x,.8,-.1],[x,.8,.1],.009,M.metal);
+  k.rod([-.85,.8,.08],[-.82,.66,.08],.009,M.metal).rod([-.85,.8,-.08],[-.82,.66,-.08],.009,M.metal);
+  k.ball([-.93,.62,0],.045,M.red,[.8,1,1.3]);blink(k,-.87,.64,.14);
+  k.panel([[.5,1.04],[.52,.94],[.46,.87],[.36,.9],[.3,.99],[.36,1.05]],.17,P,{bevel:.05});
+  k.ball([.485,.96,0],.082,M.metal,[.6,1,1]).ball([.505,.96,0],.07,M.lens,[.62,1,1]);
+  k.tube([[.25,1.03,-.36],[.35,1.04,-.14],[.37,1.02,0],[.35,1.04,.14],[.25,1.03,.36]],.014,M.metal);
+  k.both(s=>k.rod([.24,1.03,s*.38],[.3,1.035,s*.25],.022,M.black));blink(k,.43,.98,.13);mirrors(k,.31,1.04,.22,.17,1);
+  H.single(k,-.04,.33,1.38,{h:.22,fins:5,r:.07,w:.2});k.rod([-.1,.38,0],[-.1,.5,0],.05,M.steel).rod([.06,.36,0],[.06,.47,0],.03,M.steel);H.rear(k,[-.61,.285],[-.12,.33],{z:.082,m:M.steel,w:.04});
+  k.tube([[.2,.33,.05],[.14,.24,.09],[-.1,.2,.13],[-.35,.25,.15]],.018,M.metal).rod([-.32,.245,.15],[-.9,.31,.16],.03,M.metal,.042);
+  k.panel([[-.02,.38],[-.1,.28],[-.6,.235],[-.66,.285],[-.6,.34]],.03,P,{z:-.1,bevel:.01});
+  k.rod([.06,.25,-.25],[.06,.25,.25],.012,M.steel);k.both(s=>k.rod([.06,.255,s*.17],[.06,.255,s*.27],.022,M.rubber));
+  k.rod([-.05,.25,-.08],[-.12,.01,-.2],.012,M.steel);
+ }},
+{id:'traucon',name:'Winzor',cc:'100 cc, côn tay',color:0x1d6b4f,about:'Xe khởi đầu, chắc tay lái, chuyên thồ hàng. Bình xăng vuông, yên dài, baga to.',
+ eng:[.01,.37,.13],sus:[[-.6,.38],[-.52,.69],.11],
+ ride:{hip:[-.22,.9],lean:.1,grip:[.24,1.05,.32],peg:[-.02,.37,.2]},
+ make(k,P){
+  wheel(k,-.62,.3,.047,'nan');wheel(k,.64,.3,.041,'nan');
+  k.arc([.64,.3],.315,.335,.5,2.6,.11,M.metal);k.arc([-.62,.3],.33,.352,.35,2.9,.14,M.metal);
+  k.both(s=>{k.rod([.63,.31,s*.085],[.53,.6,s*.085],.026,M.metal);k.rod([.54,.58,s*.085],[.41,.95,s*.085],.02,M.metal);H.shock(k,[-.62,.3],[-.5,.77],M.black,s*.11,.03)});H.axles(k,-.62,.64,.3,.11);H.stem(k,[.5,.7],[.41,.95],.085);k.rod([.43,.92,-.16],[.43,.92,.16],.009,M.black);
+  k.panel([[.37,.9],[.35,.74],[.1,.69],[-.04,.72],[-.05,.79],[.04,.88],[.2,.94],[.33,.95]],.22,P,{smooth:0,bevel:.06});
+  k.both(s=>k.panel([[.3,.86],[.28,.78],[.1,.745],[.04,.79],[.1,.85]],.02,M.metal,{smooth:0,z:s*.112,bevel:.007}));
+  k.rod([.16,.92,0],[.155,.965,0],.035,M.metal);
+  k.panel([[-.02,.8],[-.04,.76],[-.72,.76],[-.76,.82],[-.7,.86],[-.1,.855]],.25,M.seat,{smooth:0,bevel:.035});
+  k.both(s=>k.panel([[-.08,.72],[-.06,.52],[-.3,.5],[-.42,.7]],.04,P,{smooth:0,z:s*.1,bevel:.015}));
+  k.both(s=>{k.tube([[.38,.86,s*.03],[.3,.5,s*.05],[.18,.27,s*.07],[-.2,.27,s*.08],[-.28,.45,s*.08],[-.42,.74,s*.09],[-.8,.76,s*.09]],.017,M.black);k.rod([-.22,.34,s*.09],[-.62,.3,s*.09],.02,M.black)});
+  k.both(s=>{k.tube([[-.6,.88,s*.13],[-1.0,.88,s*.13],[-1.06,.88,0]],.012,M.black);k.rod([-.95,.88,s*.13],[-.72,.7,s*.11],.011,M.black)});
+  for(const x of[-.7,-.8,-.9,-.99])k.rod([x,.88,-.13],[x,.88,.13],.01,M.black);
+  k.box([-.86,.995,0],[.27,.19,.3],M.brown);k.box([-.86,1.0,0],[.285,.03,.315],M.gold);k.box([-.86,.995,0],[.03,.2,.315],M.gold);
+  k.panel([[-.8,.78],[-.99,.74],[-1.0,.55],[-.97,.55],[-.95,.68],[-.78,.72]],.07,M.black,{smooth:0,bevel:.01});k.rod([-.93,.72,-.13],[-.93,.72,.13],.009,M.black);k.box([-.98,.7,0],[.05,.07,.1],M.red,[0,0,.25]);k.box([-1.0,.58,0],[.015,.11,.17],M.white,[0,0,-.3]);blink(k,-.93,.72,.13);
+  k.ball([.45,.93,0],.095,P,[.72,1,1]).rod([.45,.93,0],[.4,.9,0],.05,M.black).add(new T.TorusGeometry(.086,.012,8,28),M.metal,[.505,.93,0],[0,PI/2,0]).ball([.505,.93,0],.082,M.lens,[.42,1,1]);
+  k.both(s=>k.add(new T.CylinderGeometry(.042,.042,.05,20),M.black,[.39,1.035,s*.052],[0,0,-.9]));
+  k.tube([[.21,1.05,-.37],[.33,1.06,-.16],[.36,1.01,0],[.33,1.06,.16],[.21,1.05,.37]],.014,M.metal);k.both(s=>k.rod([.2,1.05,s*.39],[.26,1.055,s*.26],.022,M.rubber));
+  blink(k,.43,.92,.15);mirrors(k,.29,1.06,.2,.17,1);
+  H.single(k,-.02,.37,.33,{h:.27,fins:6,r:.082,w:.2});k.rod([.06,.62,0],[.08,.73,0],.035,M.black).rod([-.12,.42,0],[-.12,.72,0],.05,M.black);
+  k.rod([-.8,.755,-.1],[-.8,.755,.1],.016,M.black);k.tube([[.09,.6,.05],[.22,.585,.07],[.28,.5,.09],[.22,.3,.12],[-.02,.235,.14]],.019,M.metal).rod([-.02,.235,.14],[-.88,.3,.15],.034,M.metal,.04);
+  k.panel([[-.02,.43],[-.02,.31],[-.6,.235],[-.68,.3],[-.6,.36]],.03,M.black,{z:-.11,bevel:.01});
+  k.rod([-.04,.3,-.25],[-.04,.3,.25],.012,M.steel);k.both(s=>k.rod([-.04,.305,s*.17],[-.04,.305,s*.27],.022,M.rubber));k.rod([-.12,.27,-.08],[-.2,.01,-.22],.013,M.steel);
+ }},
+{id:'socl',name:'Wavero',cc:'110 cc, xe số',color:0xff7a1f,about:'Xe khởi đầu, vọt nhanh. Thân mảnh, mặt nạ nhọn, mâm đúc, pô dài.',
+ eng:[-.03,.34,.13],sus:[[-.59,.33],[-.47,.6],.11],
+ ride:{hip:[-.2,.87],lean:.1,grip:[.28,1.02,.29],peg:[.04,.33,.2]},
+ make(k,P){
+  wheel(k,-.61,.285,.043,'duc',{rim:M.steel});wheel(k,.63,.285,.037,'duc',{rim:M.steel,disc:[1]});
+  k.panel([[.93,.43],[.86,.54],[.7,.62],[.52,.59],[.4,.48],[.36,.34],[.4,.34],[.46,.46],[.55,.54],[.7,.57],[.82,.5],[.89,.42]],.12,P,{bevel:.014});
+  k.both(s=>{k.rod([.62,.29,s*.08],[.45,.84,s*.08],.021,M.metal);H.shock(k,[-.61,.285],[-.44,.66],M.red,s*.11,.028)});H.axles(k,-.61,.63,.285,.11);H.stem(k,[.53,.63],[.45,.84],.08);H.rear(k,[-.61,.285],[-.14,.34],{z:.085,w:.04});
+  k.both(s=>k.panel([[.43,.88],[.46,.7],[.37,.5],[.26,.36],[.14,.29],[.1,.33],[.2,.48],[.3,.66],[.35,.88]],.05,P,{z:s*.14,bevel:.018}));
+  k.both(s=>k.panel([[.41,.76],[.36,.58],[.24,.42],[.22,.45],[.32,.62]],.018,M.white,{z:s*.168,bevel:.006}));
+  k.panel([[.4,.86],[.34,.62],[.2,.46],[.02,.44],[-.14,.5],[-.18,.68],[-.02,.64],[.14,.63],[.25,.74],[.33,.88]],.18,M.black,{bevel:.04});
+  k.both(s=>k.panel([[-.02,.72],[-.14,.54],[-.28,.52],[-.44,.62],[-.66,.7],[-.93,.78],[-.94,.83],[-.6,.8],[-.3,.77]],.05,P,{z:s*.09,bevel:.018}));
+  k.both(s=>k.panel([[-.14,.64],[-.28,.58],[-.6,.72],[-.8,.78],[-.5,.755]],.018,M.white,{smooth:0,z:s*.116,bevel:.006}));
+  k.panel([[-.16,.74],[-.2,.6],[-.5,.66],[-.88,.77],[-.6,.79]],.16,M.black,{smooth:0,bevel:.03});
+  k.panel([[.02,.76],[-.1,.81],[-.3,.81],[-.45,.845],[-.72,.86],[-.76,.82],[-.45,.78],[-.12,.74]],.24,M.seat,{bevel:.03});
+  k.both(s=>k.tube([[-.66,.83,s*.1],[-.9,.89,s*.09],[-.97,.89,0]],.013,M.metal));
+  k.panel([[-.88,.84],[-.97,.83],[-.95,.76],[-.87,.76]],.14,M.red,{smooth:0,bevel:.02});k.panel([[-.84,.74],[-.91,.74],[-1.0,.52],[-.96,.52]],.11,M.black,{smooth:0,bevel:.008});blink(k,-.92,.79,.1);
+  k.panel([[.58,.9],[.55,1.0],[.44,1.08],[.31,1.07],[.29,.99],[.38,.89],[.5,.84]],.2,P,{bevel:.06});
+  k.panel([[.6,.91],[.55,.99],[.48,.97],[.52,.88]],.15,M.lens,{smooth:0,bevel:.03});
+  k.tube([[.26,1.02,-.35],[.34,1.03,-.14],[.34,1.03,.14],[.26,1.02,.35]],.014,M.metal);k.both(s=>k.rod([.25,1.02,s*.37],[.31,1.025,s*.24],.022,M.rubber));
+  k.both(s=>k.panel([[.45,.8],[.49,.74],[.45,.67],[.42,.72]],.03,M.amber,{smooth:0,z:s*.155,bevel:.01}));mirrors(k,.31,1.03,.21,.15);
+  H.single(k,-.06,.34,1.36,{h:.22,fins:5,r:.072,w:.2});k.rod([-.1,.4,0],[-.1,.54,0],.05,M.steel).rod([.06,.37,0],[.06,.5,0],.03,M.steel);
+  k.tube([[.19,.35,.05],[.12,.25,.09],[-.1,.21,.13],[-.34,.26,.15]],.018,M.metal).rod([-.3,.25,.155],[-.9,.42,.17],.03,M.black,.046).rod([-.66,.352,.17],[-.84,.403,.172],.05,M.metal,.051);
+  k.panel([[-.04,.38],[-.1,.29],[-.6,.24],[-.66,.285],[-.6,.33]],.03,M.black,{z:-.1,bevel:.01});
+  k.rod([.02,.255,-.25],[.02,.255,.25],.012,M.steel);k.both(s=>k.rod([.02,.26,s*.17],[.02,.26,s*.27],.022,M.rubber));k.rod([-.07,.25,-.08],[-.14,.01,-.2],.012,M.steel);
+ }},
+{id:'tiachop',name:'Excalibro',cc:'150 cc, côn tay',color:0x2456d6,about:'Xe mua thêm. Đầu nhọn, đuôi vểnh, nhiều mảng vỏ để độ.',
+ eng:[-.05,.37,.135],sus:[[-.285,.43],[-.25,.58],0],
+ ride:{hip:[-.22,.91],lean:.2,grip:[.3,1.0,.29],peg:[-.06,.36,.2]},
+ make(k,P){
+  wheel(k,-.63,.29,.056,'duc',{disc:[1],cal:-1});wheel(k,.65,.285,.046,'duc',{disc:[1]});
+  k.both(s=>k.rod([.64,.29,s*.085],[.45,.86,s*.085],.023,M.steel));H.axles(k,-.63,.65,.288,.11);H.stem(k,[.54,.6],[.45,.86],.085);
+  k.panel([[.98,.44],[.88,.56],[.7,.63],[.5,.58],[.42,.45],[.47,.44],[.54,.52],[.68,.575],[.84,.51],[.93,.42]],.12,P,{smooth:0,bevel:.015});
+  k.both(s=>k.panel([[.47,.88],[.52,.68],[.44,.5],[.3,.36],[.12,.3],[.06,.36],[.16,.5],[.1,.62],[.24,.72],[.36,.9]],.05,P,{smooth:0,z:s*.145,bevel:.018}));
+  k.both(s=>k.panel([[.4,.72],[.42,.58],[.28,.44],[.2,.44],[.28,.56],[.26,.66]],.03,M.black,{smooth:0,z:s*.172,bevel:.01}));
+  k.panel([[.42,.88],[.34,.6],[.1,.5],[-.14,.5],[-.24,.7],[-.08,.78],[.1,.72],[.26,.76],[.35,.92]],.2,M.black,{smooth:0,bevel:.04});
+  k.panel([[.33,.9],[.25,.76],[.08,.7],[-.06,.77],[-.02,.81],[.1,.8],[.22,.88]],.16,P,{smooth:0,bevel:.03});
+  k.both(s=>k.panel([[-.02,.72],[-.16,.55],[-.34,.58],[-.6,.72],[-.92,.9],[-.86,.94],[-.5,.84],[-.2,.79]],.05,P,{smooth:0,z:s*.1,bevel:.018}));
+  k.both(s=>k.panel([[-.14,.62],[-.34,.63],[-.58,.75],[-.3,.73]],.02,M.white,{smooth:0,z:s*.125,bevel:.006}));
+  k.panel([[-.2,.76],[-.22,.62],[-.55,.72],[-.88,.9],[-.6,.84]],.17,M.black,{smooth:0,bevel:.03});
+  k.panel([[.0,.8],[-.1,.85],[-.32,.85],[-.44,.9],[-.66,.94],[-.8,.95],[-.74,.89],[-.4,.81],[-.1,.77]],.24,M.seat,{smooth:0,bevel:.03});
+  k.panel([[-.84,.94],[-.95,.94],[-.93,.88],[-.84,.87]],.13,M.red,{smooth:0,bevel:.02});
+  k.panel([[-.82,.86],[-.9,.84],[-1.02,.62],[-.97,.62]],.1,M.black,{smooth:0,bevel:.01});blink(k,-.95,.74,.09);
+  k.panel([[.69,.86],[.62,1.0],[.46,1.1],[.34,1.06],[.34,.94],[.48,.84],[.62,.8]],.2,P,{smooth:0,bevel:.05});
+  k.both(s=>k.panel([[.7,.9],[.6,.99],[.5,.99],[.58,.89]],.05,M.lens,{smooth:0,z:s*.075,bevel:.015}));
+  k.panel([[.66,.88],[.64,.83],[.5,.84],[.56,.9]],.16,M.black,{smooth:0,bevel:.02});
+  k.panel([[.6,1.03],[.5,1.16],[.47,1.15],[.5,1.06]],.14,M.glass,{smooth:0,bevel:.01});
+  k.tube([[.28,1.0,-.35],[.36,1.02,-.14],[.38,1.02,.14],[.28,1.0,.35]],.014,M.black);k.both(s=>k.rod([.27,1.0,s*.37],[.325,1.01,s*.24],.022,M.rubber));
+  blink(k,.55,.86,.13);mirrors(k,.33,1.02,.22,.14);
+  H.single(k,-.08,.37,.75,{h:.24,fins:5,r:.084,w:.21});k.rod([-.12,.44,0],[-.12,.56,0],.05,M.steel);
+  k.panel([[-.1,.4],[-.64,.26],[-.68,.29],[-.64,.33],[-.1,.47]],.045,M.black,{smooth:0,z:-.1,bevel:.012}).panel([[-.1,.4],[-.64,.26],[-.68,.29],[-.64,.33],[-.1,.47]],.045,M.black,{smooth:0,z:.085,bevel:.012});
+  H.shock(k,[-.3,.36],[-.24,.64],M.red);k.rod([-.3,.36,-.1],[-.3,.36,.1],.02,M.black).rod([-.13,.43,-.09],[-.13,.43,.09],.028,M.steel);
+  k.tube([[.14,.5,.06],[.2,.34,.1],[.02,.22,.13],[-.25,.27,.17]],.02,M.metal).rod([-.25,.28,.18],[-.78,.5,.2],.048,M.black,.06).rod([-.76,.492,.2],[-.8,.508,.2],.062,M.metal);
+  k.both(s=>{k.rod([-.06,.31,s*.1],[-.06,.31,s*.26],.016,M.rubber)});k.rod([-.12,.27,-.09],[-.2,.01,-.22],.012,M.steel);
+ }},
+{id:'denui',name:'Krossor',cc:'150 cc, địa hình',color:0xf2f0e6,about:'Xe mua thêm. Gầm cao, lốp gai, chắn bùn nhô ra trước, pô vắt cao.',
+ eng:[.02,.43,.13],sus:[[-.24,.5],[-.19,.74],0],
+ ride:{hip:[-.18,1.03],lean:.08,grip:[.27,1.15,.33],peg:[-.04,.46,.2]},
+ make(k,P){
+  wheel(k,-.67,.315,.055,'nan',{knob:1,rim:M.gold,disc:[1],cal:-1,calm:M.steel});wheel(k,.76,.345,.045,'nan',{knob:1,rim:M.gold,disc:[-1],calm:M.steel});
+  k.both(s=>{k.rod([.75,.36,s*.085],[.62,.68,s*.085],.022,M.metal);k.rod([.645,.62,s*.085],[.45,1.08,s*.085],.03,M.black);k.rod([.6,.95,s*.06],[.49,.98,s*.085],.014,M.black)});H.axles(k,-.67,.76,.345,.1,.315);H.stem(k,[.61,.7],[.45,1.08],.085);k.both(s=>k.rod([.45,1.07,s*.035],[.41,1.14,s*.035],.018,M.black));k.rod([.56,.94,-.15],[.56,.94,.15],.009,M.black);
+  for(let i=0;i<5;i++)k.both(s=>k.add(new T.TorusGeometry(.027,.009,6,14),M.rubber,[.655-i*.016,.6+i*.038,s*.085],[PI/2,-.4,0]));
+  k.panel([[1.12,.79],[.9,.86],[.62,.84],[.42,.76],[.44,.73],[.64,.79],[.9,.82]],.15,P,{bevel:.014});
+  k.panel([[.66,1.1],[.7,.96],[.66,.86],[.56,.86],[.5,1.0],[.55,1.13]],.2,P,{smooth:0,bevel:.04});
+  k.ball([.675,.985,0],.066,M.lens,[.5,1,1.15]);
+  k.panel([[.43,1.06],[.4,.84],[.28,.7],[.1,.78],[-.02,.92],[.08,.99],[.26,1.08]],.2,P,{bevel:.06});
+  k.both(s=>k.panel([[.5,1.0],[.5,.78],[.36,.6],[.27,.64],[.24,.8],[.1,.92],[.3,.98]],.04,M.blue,{smooth:0,z:s*.125,bevel:.015}));
+  k.rod([.27,1.07,0],[.27,1.1,0],.035,M.black);
+  k.panel([[.12,1.0],[.0,.94],[-.3,.9],[-.66,.94],[-.72,.97],[-.64,1.01],[-.3,.985],[-.04,1.0]],.18,M.seat,{bevel:.035});
+  k.both(s=>k.panel([[-.08,.9],[-.12,.66],[-.28,.64],[-.44,.82],[-.66,.92],[-.3,.9]],.035,P,{smooth:0,z:s*.105,bevel:.012}));
+  k.panel([[-.5,.92],[-.72,.95],[-1.04,.86],[-1.06,.83],[-.74,.88],[-.52,.87]],.15,P,{bevel:.014});
+  k.box([-.95,.885,0],[.07,.035,.1],M.red,[0,0,.25]);k.panel([[-.92,.84],[-.98,.84],[-1.06,.66],[-1.02,.66]],.1,M.black,{smooth:0,bevel:.008});blink(k,-.93,.82,.11);
+  k.both(s=>{k.tube([[.42,.98,s*.03],[.34,.55,s*.07],[.22,.34,s*.08],[-.12,.33,s*.08],[-.2,.5,s*.07],[-.2,.84,s*.06]],.019,M.blue);k.rod([-.2,.84,s*.06],[.38,.96,s*.03],.016,M.blue);k.rod([-.14,.42,s*.1],[-.66,.315,s*.1],.022,M.metal)});
+  H.shock(k,[-.26,.4],[-.17,.84],M.amber,0,.034);k.rod([-.26,.395,-.11],[-.26,.395,.11],.02,M.black).rod([-.17,.83,-.07],[-.17,.83,.07],.018,M.blue).rod([-.14,.42,-.12],[-.14,.42,.12],.026,M.steel);
+  H.single(k,-.01,.43,.3,{h:.3,fins:7,r:.085,w:.2});k.rod([.1,.72,0],[.12,.82,0],.035,M.black);
+  k.panel([[.28,.36],[.2,.29],[-.08,.29],[-.08,.32],[.18,.33],[.25,.4]],.17,M.black,{smooth:0,bevel:.01});
+  k.tube([[.17,.68,.05],[.27,.62,.1],[.2,.56,.135],[-.05,.66,.14],[-.25,.74,.14]],.021,M.steel).rod([-.22,.73,.15],[-.72,.86,.16],.042,M.metal,.05).rod([-.7,.855,.16],[-.75,.868,.16],.03,M.black);
+  k.tube([[.26,1.14,-.4],[.38,1.15,-.16],[.42,1.12,0],[.38,1.15,.16],[.26,1.14,.4]],.014,M.metal);k.rod([.4,1.16,-.1],[.4,1.16,.1],.024,M.blue);
+  k.both(s=>{k.rod([.25,1.14,s*.42],[.31,1.145,s*.28],.022,M.rubber);k.panel([[.42,1.2],[.44,1.1],[.38,1.08],[.37,1.19]],.17,P,{z:s*.35,bevel:.012})});
+  blink(k,.56,.94,.15);mirrors(k,.33,1.15,.2,.17,1);
+  k.rod([-.04,.41,-.24],[-.04,.41,.24],.012,M.steel);k.both(s=>k.box([-.04,.42,s*.19],[.07,.02,.12],M.steel));k.rod([-.06,.36,-.1],[-.14,.01,-.25],.013,M.steel);
+ }}];
+
+const H=xeMoi({T,PI,M,mat,wheel,mirrors,blink});BIKES.push(H.fyrax,...H.list);
+const them=chiTiet({T,PI,M,mat,H});for(const B of BIKES)if(them[B.id]){const than=B.make;B.make=(k,P)=>{than(k,P);them[B.id](k,P)}}
+
+// Dựng khối một lần cho mỗi mẫu xe, các chiếc sau dùng lại khối và chỉ đổi màu sơn.
+const shapes=new Map();
+function makeBike(id,paint){
+  const B=BIKES.find(b=>b.id==id);
+  if(!shapes.has(id)){const k=new Kit(),P=mat(0xffffff,.55);B.make(k,P);shapes.set(id,{P,body:k.build(),wheels:k.wheels.map(w=>({x:w.x,r:w.r,g:w.k.build()}))})}
+  const S=shapes.get(id),P=mat(paint??B.color,.55),root=new T.Group(),tilt=new T.Group();root.add(tilt);
+  const copy=g=>{const c=g.clone();c.traverse(o=>{if(o.material===S.P)o.material=P});return c};
+  tilt.add(copy(S.body));const wheels=S.wheels.map(w=>{const g=copy(w.g);g.position.set(w.x,w.r,0);tilt.add(g);return{g,r:w.r}});
+  root.userData={tilt,wheels,ride:B.ride,P,id,eng:B.eng,sus:B.sus};return root;
+}
+export{T,PI,V,mat,M,Kit,BIKES as MODELS,makeBike,free};
