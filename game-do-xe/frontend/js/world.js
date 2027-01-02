@@ -63,7 +63,7 @@ export function beacon() { const g = new T.Group(), m = glow(0xffd23f), a = new 
 // Xe của người chơi: linh kiện càng xịn càng thấy rõ trên xe.
 export const LEVEL = [0, 0xb9c0ca, 0x39c6ff, 0xffc21f, 0xff5fc4], tier = p => p ? p.rare ? 4 : p.lvl : 0
 export function dressBike(bike, paintColor) {
-  const g = makeBike(bike.id, paintColor), { wheels, tilt } = g.userData, s = bike.slots, k = new Kit(), m = t => col(LEVEL[t], .5)
+  const g = makeBike(bike.id, paintColor ?? bike.paint), { wheels, tilt } = g.userData, s = bike.slots, k = new Kit(), m = t => col(LEVEL[t], .5)
   const te = tier(s.engine), tc = tier(s.clutch), tb = tier(s.brake), tt = tier(s.tire), ts = tier(s.susp), F = wheels[1], R = wheels[0]
   if (tt > 1) for (const w of wheels) for (const z of [-1, 1]) w.g.add(new T.Mesh(new T.TorusGeometry(w.r * .87, .011, 6, 40), m(tt))).children.at(-1).position.z = z * .045
   if (tb > 1) for (const z of [-.075, .075]) { const d = new T.Mesh(new T.RingGeometry(F.r * .28, F.r * .56, 28), col(LEVEL[tb], .5).clone()); d.material.side = 2; d.position.z = z; F.g.add(d) }

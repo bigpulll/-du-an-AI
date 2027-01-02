@@ -4,13 +4,13 @@ import { lights } from './world.js'
 import { connect, RuleError } from './api.js'
 import { UI, $ } from './ui.js'
 import { Garage, Town, Yard, Race, CAST } from './scenes.js'
-import { STARTERS, BIKES, SALE_AFTER, brakeQuestDone, currentBike, partName, score, ready } from '../backend/rules.js'
+import { STARTERS, BIKES, brakeQuestDone, currentBike, partName, score, ready } from '../backend/rules.js'
 import { sfx, wake } from './sound.js'
 
 const re = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); re.shadowMap.enabled = true; re.shadowMap.type = T.PCFSoftShadowMap
 $('stage').prepend(re.domElement); re.domElement.setAttribute('aria-label', 'Cảnh game 3D')
 const cam = new T.PerspectiveCamera(50, 1, .1, 320), KIND = { garage: Garage, town: Town, yard: Yard, race: Race }, made = {}
-const keys = new Set(), input = { x: 0, y: 0, brake: 0, e: false, space: false, drag: false, dx: 0 }
+const keys = new Set(), input = { x: 0, y: 0, brake: 0, e: false, space: false, drag: false, dx: 0, dy: 0 }
 const DEFAULT = { hair: 'ngan', hairC: 0x2a1b17, skin: 0xf0bd8f, outfit: 'khoac', top: 0x2b7a9b, helmet: 'kin' }
 
 const G = self.GARA = {
@@ -21,14 +21,12 @@ const G = self.GARA = {
     G.waiting = job; const r = await job; if (G.waiting == job) G.waiting = null; return r
   },
   hud() { G.ui.hud() },
-  // Ảnh nhỏ của xe cho cửa hàng, chụp một lần cho cả bốn xe rồi bỏ máy chụp.
-  thumb(id) {
-    if (!G.thumbs) {
-      const r = new T.WebGLRenderer({ antialias: true, alpha: true }), c = new T.PerspectiveCamera(26, 2, .1, 50); r.setSize(440, 220, false); r.outputEncoding = re.outputEncoding; G.thumbs = {}
-      for (const k in BIKES) { const sc = new T.Scene(), g = makeBike(k); lights(sc, { a: .6, s: .65, dir: [6, 12, 14] }); sc.add(g); const b = new T.Box3().setFromObject(g), m = b.getCenter(new T.Vector3()); c.position.set(m.x + 1, m.y + .5, m.z + 4.1); c.lookAt(m); r.render(sc, c); G.thumbs[k] = r.domElement.toDataURL() }
-      r.dispose(); r.forceContextLoss()
-    }
-    return G.thumbs[id]
+  // Ảnh nhỏ của xe cho cửa hàng, mỗi màu xe chụp một lần rồi giữ lại.
+  thumb(id, paint) {
+    const key = id + (paint ?? ''); G.thumbs ??= {}; if (G.thumbs[key]) return G.thumbs[key]
+    if (!G.photo) { G.photo = new T.WebGLRenderer({ antialias: true, alpha: true }); G.photo.setSize(440, 220, false); G.photo.outputEncoding = re.outputEncoding }
+    const c = new T.PerspectiveCamera(26, 2, .1, 50), sc = new T.Scene(), g = makeBike(id, paint); lights(sc, { a: .6, s: .65, dir: [6, 12, 14] }); sc.add(g); const m = new T.Box3().setFromObject(g).getCenter(new T.Vector3()); c.position.set(m.x + 1, m.y + .5, m.z + 4.1); c.lookAt(m); G.photo.render(sc, c)
+    return G.thumbs[key] = G.photo.domElement.toDataURL()
   },
   setPretty(p) { G.pretty = p; try { localStorage.setItem('gara-hinh', p ? '1' : '0') } catch { } size() },
   async go(name, ...more) {
@@ -64,7 +62,7 @@ const G = self.GARA = {
     }
     if (id == 'lan') {
       if (q.lan == 'ready') { await G.act({ type: 'claimQuest', id: 'lan' }); sfx.coin(); G.ui.toast('+50 xu', 'good'); await ask('Ba món luôn hả, giỏi quá! Cô gửi 50 xu nè.') }
-      const sale = s.trips >= SALE_AFTER, hello = s.trips ? sale ? 'Xe cô dắt qua gara con rồi đó, rảnh thì về coi.' : `Con đi thêm ${SALE_AFTER - s.trips} chuyến tìm đồ nữa là cô dắt xe qua gara, mua lấy liền. Gấp thì cứ đặt trên máy tính.` : 'Cần mua bán gì con? Tìm được đồ thì đem đây cô coi.'
+      hello = s.trips ? 'Ba chiếc trên bục ở gara là cô dắt tới đó, cứ vài bữa cô đổi xe khác. Muốn xe mới thì đặt trên máy tính.' : 'Cần mua bán gì con? Tìm được đồ thì đem đây cô coi.'
       const v = await ask(hello, [['shop', 'Mua bán'], ...(G.state.quests.lan == 'new' ? [['q', 'Cô có việc gì không?']] : []), ['no', 'Con chào cô']]); if (v == 'shop') return G.ui.shop(G.state.store.length ? 'ban' : 'mua')
       if (v == 'q' && await ask('Con mang về 3 món bất kỳ trong một chuyến, cô thưởng 50 xu.', [['yes', 'Con nhận'], ['no', 'Để sau']]) == 'yes') { await G.act({ type: 'acceptQuest', id: 'lan' }); G.ui.toast('Nhận việc: mang về 3 món trong một chuyến', 'good') } return bye()
     }
@@ -78,7 +76,7 @@ const G = self.GARA = {
   // ----- bãi phế liệu -----
   async enterYard() { if (!G.state.trial) return G.ui.toast('Gặp bác Tư chạy thử xe trước đã.'); if (!G.state.trip && !await G.act({ type: 'tripStart' })) return; G.left = G.state.trip.left; await G.go('yard'); if (!G.state.trips) G.ui.toast('Bạn có 5 phút. Tới chỗ có tia sáng vàng, giữ E để lục.') },
   async search(at) { const r = await G.act({ type: 'tripSearch', at, left: G.left }); if (r) G.ui.found(at, r.state.trip.spots.find(x => x.at == at).item) },
-  async endTrip(timeout) { if (G.ending) return; G.ending = true; try { let keep; if (timeout) { G.ui.close(); keep = await G.ui.timeout() } const r = await G.act({ type: 'tripEnd', timeout: !!timeout, keep }); if (!r) return; G.left = null; const e = r.events.find(e => e.t == 'trip'); await G.go('town'); G.ui.toast(e.n ? `Mang về ${e.n} món. Đồ đã vào kho ở gara.` : 'Chuyến này về tay không.', e.n ? 'good' : ''); if (r.events.some(e => e.t == 'quest')) G.ui.toast('Đủ 3 món rồi, gặp cô Lan nhận 50 xu', 'good'); for (const d of r.events) if (d.t == 'deliver') G.ui.toast(`${BIKES[d.id].name} bạn đặt đã về tới gara`, 'good'); if (e.sale) G.ui.toast('Cô Lan đã dắt xe tới gara, giờ mua là lấy được ngay', 'good') } finally { G.ending = false } },
+  async endTrip(timeout) { if (G.ending) return; G.ending = true; try { let keep; if (timeout) { G.ui.close(); keep = await G.ui.timeout() } const r = await G.act({ type: 'tripEnd', timeout: !!timeout, keep }); if (!r) return; G.left = null; const e = r.events.find(e => e.t == 'trip'); await G.go('town'); G.ui.toast(e.n ? `Mang về ${e.n} món. Đồ đã vào kho ở gara.` : 'Chuyến này về tay không.', e.n ? 'good' : ''); if (r.events.some(e => e.t == 'quest')) G.ui.toast('Đủ 3 món rồi, gặp cô Lan nhận 50 xu', 'good'); for (const d of r.events) if (d.t == 'deliver') G.ui.toast(`${BIKES[d.id].name} bạn đặt đã về tới gara`, 'good'); if (e.sale) G.ui.toast('Khu trưng bày ở gara vừa đổi ba chiếc xe khác', 'good') } finally { G.ending = false } },
 
   // ----- đua -----
   async startRace(id) { const r = await G.act({ type: 'raceStart', id }); if (!r) return; G.raceId = id; G.ui.close(); G.focus = null; await G.go('race', id) },
@@ -106,7 +104,7 @@ addEventListener('keydown', e => {
 })
 addEventListener('keyup', e => { keys.delete(e.code); axis(); if (e.code == 'KeyE') input.e = false })
 addEventListener('blur', () => { keys.clear(); axis(); input.e = false; input.drag = false; if (G.where == 'race' && !G.ui.busy && !G.moving && !G.scene.done) G.ui.menu() })
-re.domElement.addEventListener('pointerdown', e => { wake(); input.drag = true; re.domElement.setPointerCapture(e.pointerId); document.activeElement?.blur?.() }); re.domElement.addEventListener('pointermove', e => { if (input.drag) input.dx += e.movementX }); for (const t of ['pointerup', 'pointercancel']) re.domElement.addEventListener(t, () => input.drag = false)
+re.domElement.addEventListener('pointerdown', e => { wake(); input.drag = true; re.domElement.setPointerCapture(e.pointerId); document.activeElement?.blur?.() }); re.domElement.addEventListener('pointermove', e => { if (input.drag) { input.dx += e.movementX; input.dy += e.movementY } }); for (const t of ['pointerup', 'pointercancel']) re.domElement.addEventListener(t, () => input.drag = false)
 
 // ----- vòng lặp -----
 let scale = 1; function size() { const w = innerWidth, h = innerHeight; if (!w || !h) return; re.setPixelRatio((G.pretty ? Math.min(devicePixelRatio, 2) : 1) * (G.pretty ? scale : .8)); re.shadowMap.enabled = G.pretty; re.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix() }
@@ -116,7 +114,7 @@ function frame(ms) {
   const raw = (ms - last) / 1000, dt = Math.min(.1, Math.max(.001, raw)); last = ms; if (!G.scene || G.moving) return
   // Máy chậm thì tự giảm độ nét, không giảm tốc độ game.
   if (raw < .5 && !document.hidden) { frames++; slow += raw; if (frames == 90) { if (slow / frames > .03 && scale > .55 && G.pretty) { scale -= .15; size() } frames = slow = 0 } }
-  G.fishTick?.(dt); const me = G.scene.update(dt, cam, input); input.dx = 0
+  G.fishTick?.(dt); const me = G.scene.update(dt, cam, input); input.dx = input.dy = 0
   if (G.where == 'yard' && G.state.trip && !G.ending) { if (!G.ui.busy || G.focus == 'fish') G.left -= dt; G.ui.timer(Math.max(0, G.left)); if (G.left <= 0) G.endTrip(true) }
   const s = G.near = G.ui.busy || G.focus || G.ending || !G.state.origin ? null : G.scene.nearest(me); if (s?.hold) { if (input.e && !G.held) { G.holding = Math.min(1, G.holding + dt / s.hold); if (G.holding >= 1) { G.holding = 0; G.held = true; s.run() } } else { G.holding = 0; if (!input.e) G.held = false } } else { G.holding = 0; if (!input.e) G.held = false }
   $('keys').hidden = G.ui.busy || !!G.focus; G.ui.prompt(s?.label, G.holding); pointer(me); re.render(G.scene.sc, cam)
@@ -127,7 +125,7 @@ const v3 = new T.Vector3(); function pointer(me) {                     // mũi t
 
 async function boot() {
   await Promise.race([document.fonts?.load('800 40px "Baloo 2"', 'GARA ĐỒ ĐUA PHỐ ĐÊM') ?? 0, pause(2500)]).catch(() => { }); G.back = await connect(); G.state = G.back.state; G.saved = G.back.where
-  if (!G.state.started || !G.state.origin) await G.intro(); else if (G.state.trip) { G.left = G.state.trip.left; await G.go('yard') } else await G.go('garage')
+  if (!G.state.started || !G.state.origin) await G.intro(); else if (G.state.trip) { G.left = G.state.trip.left; await G.go('yard') } else { if (!G.state.sale) await G.act({ type: 'setLook', look: G.state.look }); await G.go('garage') }
   $('boot').remove(); re.setAnimationLoop(frame)
 }
 boot().catch(e => { console.error(e); $('bootText').textContent = 'Máy này chưa mở được game. Hãy thử trình duyệt Chrome hoặc Edge bản mới.' })

@@ -26,3 +26,9 @@ Muốn đổi hình nhân vật hoặc xe thì thay `models.js`. Muốn đổi g
 `npm test` trong thư mục này chạy luật, máy chủ, bản đồ và cân bằng đường đua.
 
 `frontend/vendor/three.min.js` là three.js 0.128.0, giấy phép MIT.
+
+## Gara
+
+- Khu trưng bày ở giữa bán xe cũ ngẫu nhiên: ba bục xếp theo giá, bục 1 cao nhất, bục 3 rẻ nhất, mua là dùng được ngay. Đổi xe sau mỗi `SALE_EVERY` chuyến tìm đồ.
+- Máy tính ở góc bán xe mới: trả tiền khi đặt, xe về sau một chuyến tìm đồ hoặc một giải đua.
+- Kéo chuột để xoay ngang, xoay dọc góc nhìn.
