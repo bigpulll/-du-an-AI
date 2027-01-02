@@ -6,7 +6,7 @@ import { connect, RuleError } from './api.js'
 import { UI, $ } from './ui.js'
 import { Garage, Town, Yard, Race, CAST } from './scenes.js'
 import { STARTERS, BIKES, brakeQuestDone, currentBike, partName, score, ready } from '../backend/rules.js'
-import { sfx, wake } from './sound.js'
+import { sfx, wake, rev } from './sound.js'
 
 const re = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); re.shadowMap.enabled = true; re.shadowMap.type = T.PCFSoftShadowMap
 $('stage').prepend(re.domElement); re.domElement.setAttribute('aria-label', 'Cảnh game 3D')
@@ -26,7 +26,7 @@ const G = self.GARA = {
   thumb(id, paint) {
     const key = id + (paint ?? ''); G.thumbs ??= {}; if (G.thumbs[key]) return G.thumbs[key]
     if (!G.photo) { G.photo = new T.WebGLRenderer({ antialias: true, alpha: true }); G.photo.setSize(440, 220, false); G.photo.outputEncoding = re.outputEncoding }
-    const c = new T.PerspectiveCamera(26, 2, .1, 50), sc = new T.Scene(), g = makeBike(id, paint); lights(sc, { a: .6, s: .65, dir: [6, 12, 14] }); sc.add(g); const m = new T.Box3().setFromObject(g).getCenter(new T.Vector3()); c.position.set(m.x + 1, m.y + .5, m.z + 4.1); c.lookAt(m); G.photo.render(sc, c)
+    const c = new T.PerspectiveCamera(26, 2, .1, 50), sc = new T.Scene(), g = makeBike(id, paint); lights(sc, { a: .6, s: .65, dir: [6, 12, 14] }); sc.add(g); const m = new T.Box3().setFromObject(g).getCenter(new T.Vector3()); c.position.set(m.x + 1, m.y + .5, m.z + 3.5); c.lookAt(m); G.photo.render(sc, c)
     return G.thumbs[key] = G.photo.domElement.toDataURL()
   },
   // Ảnh nhỏ của một món trang trí, dùng chung máy chụp với ảnh xe.
@@ -54,7 +54,7 @@ const G = self.GARA = {
     })
   },
   restart() { G.ui.close(); G.back.act({ type: 'newGame', name: 'Bạn', look: DEFAULT }).then(r => { G.state = { ...r.state, started: false }; for (const k in made) delete made[k]; G.intro() }) },
-  swapBike(id) { G.act({ type: 'setBike', id }).then(r => { if (r) { sfx.bolt(); G.scene.refresh(); G.ui.toast(`Đang dùng ${BIKES[id].name}`) } }) },
+  swapBike(id) { G.act({ type: 'setBike', id }).then(r => { if (r) { rev(id); G.scene.refresh(); G.ui.toast(`Đang dùng ${BIKES[id].name}`) } }) },
   async takeBike(id) {
     if (!await G.act({ type: 'takeBike', id })) return; sfx.win(); G.scene.refresh()
     if (await G.ui.ask('Anh giao xe', `${BIKES[id].name} mới tinh của bạn đây. Lấy ra dùng luôn không?`, [['yes', 'Dùng xe này luôn'], ['no', 'Để trong gara']]) == 'yes') G.swapBike(id)

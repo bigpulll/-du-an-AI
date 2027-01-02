@@ -1,5 +1,5 @@
 // Bốn nơi chơi: gara, khu phố, Bãi Phế Liệu, đường đua Phố Đêm.
-import { T, PI, V, M, Kit, MODELS, makeBike, makeHero, pose } from './models.js'
+import { T, PI, V, M, Kit, makeBike, makeHero, pose } from './models.js'
 import { col, glow, rng, paint, sign, put, tree, pole, wires, house, crate, tires, wreck, blob, gradient, lights, ground, noise, pool, beacon, dressBike, spin } from './world.js'
 import { TOWN, HOUSES, YARD, PHO_DEM, collide } from './maps.js'
 import { drive, newBike, tune, Track, Rival, walls, even, RIVAL_SKILL, HALF } from './physics.js'
@@ -351,7 +351,7 @@ export class Race extends Place {
   enter(from, id) {
     const s = this.G.state, b = currentBike(s), R = RACES[id], TK = this.track; for (const o of this.out ?? []) this.sc.remove(o); this.out = []; this.id = id; this.laps = R.laps
     const g = TK.at(-16, 2); this.b = newBike(g.x, g.z, g.h); this.loc = { s: TK.len - 16, lat: 2, h: g.h }; this.s = -16; this.best = -16; this.ride = new Mount(dressBike(b), s.look); this.tune = tune(stats(b)); this.out.push(this.ride.g)
-    this.rivals = raceRivals(s, id).map((p, i) => { const c = RIVALS[i], m = new Mount(makeBike(id == 'c150' || id == 'free' && BIKES[b.id].cc >= 150 ? 'tiachop' : c.bike, c.c), c.look, c.c), r = new Rival(TK, even(p), -4 - i * 4, i % 2 ? 2 : -2, RIVAL_SKILL, i * 2.3); r.mount = m; r.name = c.name; this.out.push(m.g); return r })
+    this.rivals = raceRivals(s, id).map((p, i) => { const c = RIVALS[i], m = new Mount(makeBike((id == 'c150' || id == 'free' && BIKES[b.id].cc >= 125 ? BIKES[b.id].cc > 200 ? ['zarok', 'shinobyx', 'ronaro'] : ['tiachop', 'corvano', 'xavior'] : [])[i] ?? c.bike, c.c), c.look, c.c), r = new Rival(TK, even(p), -4 - i * 4, i % 2 ? 2 : -2, RIVAL_SKILL, i * 2.3); r.mount = m; r.name = c.name; this.out.push(m.g); return r })
     this.sc.add(...this.out); this.time = -3.6; this.count = 4; this.done = false; this.wrong = 0; this.chase.cut = true; this.shake = 0; this.hud()
   }
   rank() { return 1 + this.rivals.filter(r => r.end ? !this.done : r.s > this.s).length }
@@ -375,7 +375,7 @@ export class Race extends Place {
     }
     if (go && !end) { this.best = Math.max(this.best, this.s); const back = Math.abs(angle(b.h - this.loc.h)) > 2; this.wrong = back && b.v > 1 ? this.wrong + dt : 0; if (this.s >= TK.len * this.laps) { const rank = 1 + this.rivals.filter(r => r.end).length; this.done = true; rank == 1 ? sfx.win() : sfx.found(); G.finish(rank, this.time) } }
     this.ride.draw(b, dt, this.t); for (const r of this.rivals) { const q = TK.at(r.s, r.lat); r.mount.draw({ x: q.x, z: q.z, h: q.h, v: r.v, lean: r.lean, steer: 0 }, dt, this.t + r.seed) }
-    this.beamG.position.set(b.x, 0, b.z); this.beamG.rotation.y = -b.h; engine(true, Math.max(0, b.v) / 32, go ? Math.max(0, input.y) : input.y > 0 ? .8 : 0, this.ride.g.userData.ride === MODELS[3].ride ? .5 : 0); slide(slip ? 1 : 0)
+    this.beamG.position.set(b.x, 0, b.z); this.beamG.rotation.y = -b.h; engine(true, Math.max(0, b.v) / 32, go ? Math.max(0, input.y) : input.y > 0 ? .8 : 0, currentBike(this.G.state).id); slide(slip ? 1 : 0)
     const f = Math.max(0, b.v) / 30; cam.fov = 58 + f * 14; cam.updateProjectionMatrix(); this.chase.set(cam, b.x, b.z, b.h + (end ? this.t * .25 : 0), dt, { dist: 5.2 + f * .9, up: 2.7, aim: 1.15, lead: 5, k: 7 }); if (this.shake > 0) { this.shake -= dt; cam.position.x += (Math.random() - .5) * this.shake * .6; cam.position.y += (Math.random() - .5) * this.shake * .6 }
     this.sun(b.x, b.z); if (!end) this.hud(); this.target(); return b
   }

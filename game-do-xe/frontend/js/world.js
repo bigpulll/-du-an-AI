@@ -63,13 +63,13 @@ export function beacon() { const g = new T.Group(), m = glow(0xffd23f), a = new 
 // Xe của người chơi: linh kiện càng xịn càng thấy rõ trên xe.
 export const LEVEL = [0, 0xb9c0ca, 0x39c6ff, 0xffc21f, 0xff5fc4], tier = p => p ? p.rare ? 4 : p.lvl : 0
 export function dressBike(bike, paintColor) {
-  const g = makeBike(bike.id, paintColor ?? bike.paint), { wheels, tilt } = g.userData, s = bike.slots, k = new Kit(), m = t => col(LEVEL[t], .5)
+  const g = makeBike(bike.id, paintColor ?? bike.paint), { wheels, tilt, eng, sus } = g.userData, s = bike.slots, k = new Kit(), m = t => col(LEVEL[t], .5)
   const te = tier(s.engine), tc = tier(s.clutch), tb = tier(s.brake), tt = tier(s.tire), ts = tier(s.susp), F = wheels[1], R = wheels[0]
   if (tt > 1) for (const w of wheels) for (const z of [-1, 1]) w.g.add(new T.Mesh(new T.TorusGeometry(w.r * .87, .011, 6, 40), m(tt))).children.at(-1).position.z = z * .045
   if (tb > 1) for (const z of [-.075, .075]) { const d = new T.Mesh(new T.RingGeometry(F.r * .28, F.r * .56, 28), col(LEVEL[tb], .5).clone()); d.material.side = 2; d.position.z = z; F.g.add(d) }
-  if (te > 1) { k.add(new T.TorusGeometry(.088, .016, 8, 24), m(te), [-.02, .35, .13]); k.ball([-.02, .35, .125], .03, m(te)) }
+  if (te > 1) { k.add(new T.TorusGeometry(.078, .015, 8, 24), m(te), eng); k.ball(eng, .032, m(te), [1, 1, .6]) }
   if (tc > 1) for (const z of [-.07, .07]) k.add(new T.TorusGeometry(.075, .014, 8, 24), m(tc), [R.g.position.x, R.r, z])
-  if (ts > 1) for (const z of [-.14, .14]) for (let i = 0; i < 5; i++) k.add(new T.TorusGeometry(.034, .009, 6, 14), m(ts), [R.g.position.x + .05 + i * .018, R.r + .1 + i * .045, z], [PI / 2, .35, 0])
+  if (ts > 1) { const [[ax, ay], [bx, by], z] = sus, a = -Math.atan2(bx - ax, by - ay); for (const q of z ? [-z, z] : [0]) for (let i = 0; i < 5; i++) k.add(new T.TorusGeometry(.037, .01, 6, 16), m(ts), [ax + (bx - ax) * i / 4, ay + (by - ay) * i / 4, q], [PI / 2, a, 0]) }
   tilt.add(k.build(false)); return g
 }
 export function spin(g, v, dt) { for (const w of g.userData.wheels) w.g.rotation.z -= v * dt / w.r }

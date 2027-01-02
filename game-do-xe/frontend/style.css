@@ -141,3 +141,5 @@ dd{margin:0}
 .goods img{width:100%;aspect-ratio:2;object-fit:contain;display:block}
 #picked button:not([aria-label]):not(.danger){background:#2b5cb8;border-color:#2b5cb8}
 #panel .row.three+.row.three{margin-top:8px}#panel .row.three+.card{margin-top:10px}
+
+.nghe{display:flex;width:max-content;margin:0 0 12px}

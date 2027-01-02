@@ -17,12 +17,23 @@ export const PARTS = {
   brake: { name: 'Phanh', stat: 'brake', bag: 1, pts: [10, 15, 20], price: [100, 300, 900] },
 }
 export const BIKES = {
-  bopho: { name: 'Bọ Phố', cc: 50, kind: 'Xe số', frame: 0, base: [30, 35, 35, 30], price: 1000, about: 'Cân bằng, dễ làm quen.' },
-  socl: { name: 'Sóc Lửa', cc: 110, kind: 'Xe số', frame: 0, base: [35, 45, 25, 25], price: 1000, about: 'Vọt nhanh, nhưng vào cua phải giảm ga sớm.' },
-  traucon: { name: 'Trâu Con', cc: 100, kind: 'Côn tay', frame: 0, base: [25, 25, 45, 35], price: 1000, about: 'Chắc tay lái, vào cua giỏi, chạy thẳng hơi chậm.' },
-  tiachop: { name: 'Tia Chớp', cc: 150, kind: 'Côn tay', frame: 1, base: [45, 45, 30, 35], price: 1000, about: 'Khung Vừa, lắp được động cơ Vừa. Có giải riêng cho xe 150 đến 200 cc.' },
-  denui: { name: 'Dê Núi', cc: 150, kind: 'Địa hình', frame: 1, base: [38, 40, 47, 37], price: 2200, about: 'Khung Vừa, gầm cao, lốp gai. Bám đường rất tốt, chạy thẳng vừa phải.' },
-  rong: { name: 'Rồng Lửa', cc: 1000, kind: 'Thể thao', frame: 2, base: [70, 62, 62, 52], price: 10000, about: 'Khung Lớn, xe mạnh nhất gara. Vọt rất dữ, nhớ phanh sớm trước khi vào cua.' },
+  bopho: { name: 'Cubello', cc: 50, kind: 'Xe số', frame: 0, base: [30, 35, 35, 30], price: 1000, about: 'Cân bằng, dễ làm quen.' },
+  socl: { name: 'Wavero', cc: 110, kind: 'Xe số', frame: 0, base: [35, 45, 25, 25], price: 1000, about: 'Vọt nhanh, nhưng vào cua phải giảm ga sớm.' },
+  traucon: { name: 'Winzor', cc: 100, kind: 'Côn tay', frame: 0, base: [25, 25, 45, 35], price: 1000, about: 'Chắc tay lái, vào cua giỏi, chạy thẳng hơi chậm.' },
+  tiachop: { name: 'Excalibro', cc: 150, kind: 'Côn tay', frame: 1, base: [45, 45, 30, 35], price: 1000, about: 'Khung Vừa, lắp được động cơ Vừa. Có giải riêng cho xe 150 đến 200 cc.' },
+  denui: { name: 'Krossor', cc: 150, kind: 'Địa hình', frame: 1, base: [38, 40, 47, 37], price: 2200, about: 'Khung Vừa, gầm cao, lốp gai. Bám đường rất tốt, chạy thẳng vừa phải.' },
+  rong: { name: 'Fyrax R', cc: 1000, kind: 'Thể thao', frame: 2, base: [70, 62, 62, 52], price: 10000, about: 'Khung Lớn, áo gió kín. Vọt rất dữ, nhớ phanh sớm trước khi vào cua.' },
+  drimora: { name: 'Drimora', cc: 50, kind: 'Xe số', frame: 0, base: [32, 34, 38, 31], price: 1100, about: 'Xe số 50 cc dáng hiền, êm và chắc, hợp người mới.' },
+  mokko: { name: 'Mokko', cc: 50, kind: 'Xe mini', frame: 0, base: [28, 42, 42, 28], price: 1200, about: 'Bé xíu, lốp béo, xoay trở rất nhanh.' },
+  rexaro: { name: 'Rexaro', cc: 135, kind: 'Côn tay hai thì', frame: 1, base: [47, 50, 32, 31], price: 2000, about: 'Máy hai thì tiếng nổ giòn, vọt dữ, phanh phải sớm.' },
+  corvano: { name: 'Corvano R', cc: 150, kind: 'Naked', frame: 1, base: [45, 44, 42, 41], price: 2600, about: 'Naked đèn tròn, cân bằng, hợp giải 150 đến 200 cc.' },
+  xavior: { name: 'Xavior', cc: 155, kind: 'Cổ điển', frame: 1, base: [47, 43, 46, 38], price: 2800, about: 'Dáng cổ điển đời mới, bám đường tốt, ống pô trầm ấm.' },
+  nomado: { name: 'Nomado', cc: 250, kind: 'Đường dài', frame: 1, base: [54, 46, 44, 44], price: 3600, about: 'Thấp và dài, chạy thẳng rất êm.' },
+  shinobyx: { name: 'Shinobyx', cc: 400, kind: 'Thể thao', frame: 2, base: [60, 55, 57, 48], price: 6000, about: 'Áo gió kín, nhẹ và sắc, tiếng máy rít cao.' },
+  ronaro: { name: 'Ronaro GP', cc: 900, kind: 'Thể thao cổ', frame: 2, base: [67, 56, 54, 51], price: 7500, about: 'Huyền thoại thập niên 80, chạy thẳng rất nhanh.' },
+  zarok: { name: 'Zarok Z', cc: 900, kind: 'Naked', frame: 2, base: [64, 64, 57, 53], price: 8500, about: 'Naked bốn máy, khung lưới xanh, vọt cực mạnh.' },
+  baronik: { name: 'Baronik', cc: 1450, kind: 'Đường trường', frame: 2, base: [64, 58, 50, 56], price: 9000, about: 'Máy chữ V to đùng, hai thùng da, nổ trầm như sấm.' },
+  noxaris: { name: 'Noxaris R', cc: 1000, kind: 'Thể thao', frame: 2, base: [72, 64, 64, 56], price: 12000, about: 'Chiến binh bóng đêm, xe nhanh nhất gara.' },
 }
 export const STARTERS = ['bopho', 'traucon', 'socl']
 export const RACES = {
@@ -54,7 +65,7 @@ export const DECOR = {
   ke: { n: 'Kệ phụ tùng', g: 'Đồ gara', w: 4.5, d: .6 }, tudo: { n: 'Tủ đồ nghề', g: 'Đồ gara', w: 1.15, d: .8, c: 0xd8352a }, banthosua: { n: 'Bàn thợ', g: 'Đồ gara', w: 2.05, d: .85, c: 0x2b7a9b }, lop: { n: 'Chồng lốp', g: 'Đồ gara', w: 1.1, d: 1.1 }, thung: { n: 'Thùng gỗ', g: 'Đồ gara', w: .85, d: .85 }, phuy: { n: 'Thùng phuy', g: 'Đồ gara', w: .7, d: .7, c: 0x2456d6 }, cup: { n: 'Cúp vàng', g: 'Đồ gara', w: .65, d: .65, c: 0x7a3fb0 }, loa: { n: 'Loa', g: 'Đồ gara', w: .6, d: .55, c: 0xe8402c },
   sofa: { n: 'Ghế sofa', g: 'Nội thất', w: 2.8, d: 1.05, c: 0x2b7a9b }, bantra: { n: 'Bàn trà', g: 'Nội thất', w: 1.45, d: .85 }, ghe: { n: 'Ghế xoay', g: 'Nội thất', w: .5, d: .5, c: 0xd8352a }, tivi: { n: 'Tivi', g: 'Nội thất', w: 1.85, d: .5 }, tusach: { n: 'Tủ sách', g: 'Nội thất', w: 2.3, d: .6 }, tuhoso: { n: 'Tủ hồ sơ', g: 'Nội thất', w: 1.5, d: .7, c: 0x2f7fc2 }, maynuoc: { n: 'Máy bán nước', g: 'Nội thất', w: 1, d: .8, c: 0xe8402c }, tulanh: { n: 'Tủ lạnh', g: 'Nội thất', w: .8, d: .7, c: 0x8ccac4 },
   cay: { n: 'Chậu cây', g: 'Cây và thảm', w: .6, d: .6, c: 0xd8673a }, caycau: { n: 'Cây cau', g: 'Cây và thảm', w: .6, d: .6, c: 0xf6efe0 }, xuongrong: { n: 'Xương rồng', g: 'Cây và thảm', w: .5, d: .5, c: 0xf4b52a }, tham: { n: 'Thảm vuông', g: 'Cây và thảm', w: 2.5, d: 2.5, flat: 1, c: 0x2f7fc2 }, thamtron: { n: 'Thảm tròn', g: 'Cây và thảm', w: 3, d: 3, flat: 1, c: 0xe8402c }, thamlon: { n: 'Thảm lớn', g: 'Cây và thảm', w: 7.3, d: 3.9, flat: 1, c: 0xd99a2b }, thamcaro: { n: 'Thảm ca rô', g: 'Cây và thảm', w: 3, d: 3, flat: 1 },
-  p_bopho: { n: 'Poster Bọ Phố', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0x2aa6b8 }, p_traucon: { n: 'Poster Trâu Con', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0xc98a2b }, p_socl: { n: 'Poster Sóc Lửa', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0xff6a1f }, p_tiachop: { n: 'Poster Tia Chớp', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0x2456d6 }, p_denui: { n: 'Poster Dê Núi', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0x3b9b7a }, p_rong: { n: 'Poster Rồng Lửa', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0xd8352a },
+  p_bopho: { n: 'Poster Cubello', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0x2aa6b8 }, p_traucon: { n: 'Poster Winzor', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0xc98a2b }, p_socl: { n: 'Poster Wavero', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0xff6a1f }, p_tiachop: { n: 'Poster Excalibro', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0x2456d6 }, p_denui: { n: 'Poster Krossor', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0x3b9b7a }, p_rong: { n: 'Poster Fyrax R', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0xd8352a },
   p_bosuutap: { n: 'Bộ sưu tập xe', g: 'Poster', w: 3.2, d: .1, wall: 1, y: 2.6, c: 0x163f8c }, p_phodem: { n: 'Giải Phố Đêm', g: 'Poster', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0x7a3fb0 }, poster: { n: 'Đam mê tốc độ', g: 'Poster', w: 1.3, d: .1, wall: 1, y: 2.2, c: 0xd8352a },
   t_bien: { n: 'Hoàng hôn trên biển', g: 'Tranh ảnh', w: 1.95, d: .1, wall: 1, y: 2.4, c: 0x8a5a36 }, t_ruong: { n: 'Ruộng bậc thang', g: 'Tranh ảnh', w: 1.95, d: .1, wall: 1, y: 2.4, c: 0xf6efe0 }, t_phoco: { n: 'Phố cổ đèn lồng', g: 'Tranh ảnh', w: 1.95, d: .1, wall: 1, y: 2.4, c: 0x2f3542 }, t_dem: { n: 'Thành phố về đêm', g: 'Tranh ảnh', w: 1.95, d: .1, wall: 1, y: 2.4, c: 0x2f3542 }, t_deo: { n: 'Đường đèo', g: 'Tranh ảnh', w: 1.95, d: .1, wall: 1, y: 2.4, c: 0x8a5a36 }, t_sen: { n: 'Hoa sen', g: 'Tranh ảnh', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0xf6efe0 }, t_meo: { n: 'Mèo gara', g: 'Tranh ảnh', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0xffd23f }, t_khoi: { n: 'Tranh khối màu', g: 'Tranh ảnh', w: 1.35, d: .1, wall: 1, y: 2.4, c: 0x2f3542 },
   t_dayanh: { n: 'Dây ảnh xe', g: 'Tranh ảnh', w: 3.6, d: .1, wall: 1, y: 3.2, c: 0xffffff }, t_lan: { n: 'Ảnh kỷ niệm', g: 'Tranh ảnh', w: 1.95, d: .1, wall: 1, y: 2.4, c: 0xffd23f },
@@ -162,7 +173,7 @@ export function objective(s) {
   if (!s.races.small.runs) return { to: 'race', text: 'Có vé rồi, tới cổng Phố Đêm để dự giải nhỏ' }
   if (s.races.small.best != 1) return { to: score(s.bikes.find(b => b.id == s.origin)) >= 165 ? 'race' : 'yard', text: 'Độ xe gốc lên khoảng 170 điểm rồi về nhất giải Phố Đêm' }
   if (!has150(s) && s.orders?.length) return { to: 'yard', text: 'Xe mới đang được giao. Tìm đồ một chuyến hoặc đua một giải là xe về' }
-  if (!has150(s)) return { to: s.xu >= BIKES.tiachop.price ? 'garage' : 'yard', text: 'Dành dụm mua một chiếc 150 cc ở gara, như Tia Chớp mới giá 1.000 xu' }
+  if (!has150(s)) return { to: s.xu >= BIKES.tiachop.price ? 'garage' : 'yard', text: 'Dành dụm mua một chiếc 150 cc ở gara, như Excalibro mới giá 1.000 xu' }
   if (s.races.c150.best != 1) return { to: 'race', text: 'Lái xe 150 cc thắng giải hạng 150 đến 200 cc' }
   return { to: 'yard', text: 'Bạn đã chơi hết bản thử. Cứ thoải mái độ xe và đua tiếp' }
 }

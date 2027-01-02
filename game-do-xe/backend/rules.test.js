@@ -81,15 +81,15 @@ test('máy tính bán xe mới: đủ mẫu, đồ 100%, trả tiền trước, 
   delete s.orders; delete s.sale; s = run(s, { type: 'orderBike', id: 'tiachop' }); assert.equal(s.xu, 1500); assert.equal(s.bikes.length, 1); assert.ok(!forSale(s).some(x => x.id == 'tiachop'))
   assert.throws(() => run(s, { type: 'orderBike', id: 'tiachop' }), /đang giao/); assert.throws(() => run(s, { type: 'setBike', id: 'tiachop' }))
   const r = apply(run(s, { type: 'tripStart' }), { type: 'tripEnd' }); assert.ok(r.events.some(e => e.t == 'deliver' && e.id == 'tiachop')); s = r.state
-  assert.equal(s.bikes.length, 1); assert.match(objective({ ...s, trial: true, quests: { brake: 'done' } }).text, /Tia Chớp đã giao tới/); assert.throws(() => run(s, { type: 'orderBike', id: 'tiachop' }), /khu nhận xe/); assert.throws(() => run(s, { type: 'takeBike', id: 'rong' }))
+  assert.equal(s.bikes.length, 1); assert.match(objective({ ...s, trial: true, quests: { brake: 'done' } }).text, /Excalibro đã giao tới/); assert.throws(() => run(s, { type: 'orderBike', id: 'tiachop' }), /khu nhận xe/); assert.throws(() => run(s, { type: 'takeBike', id: 'rong' }))
   s = run(s, { type: 'takeBike', id: 'tiachop' }); assert.deepEqual(s.dock, []); assert.throws(() => run(s, { type: 'takeBike', id: 'tiachop' }))
   assert.ok(SLOTS.every(k => s.bikes[1].slots[k].cond == 100)); assert.deepEqual(s.orders, []); assert.equal(raceBlock(run(s, { type: 'setBike', id: 'tiachop' }), 'c150'), '')
   const o = newBikes(s)[0]; s.ticket = true; s = run(s, { type: 'orderBike', id: o }, { type: 'raceStart', id: 'small' }, { type: 'raceFinish', rank: 4 }, { type: 'takeBike', id: o }); assert.ok(s.bikes.some(b => b.id == o))
 })
 test('nơi trưng bày xe của bạn: tự bày xe mới, đổi chỗ, cất đi, xe đang dùng không nằm trên bục', () => {
-  let s = start(); s.xu = 50000; assert.deepEqual(s.show, [null, null, null, null]); delete s.show
+  let s = start(); s.xu = 200000; assert.deepEqual(s.show, [null, null, null, null]); delete s.show
   for (const id of newBikes(s)) s = run(s, { type: 'orderBike', id }); s = run(s, { type: 'tripStart' }, { type: 'tripEnd' }); for (const id of [...s.dock]) s = run(s, { type: 'takeBike', id })
-  assert.equal(s.bikes.length, 6); assert.equal(new Set(s.show).size, 4); assert.ok(!s.show.includes(s.current) && !s.show.includes(null)); const [a, b] = s.show, was = s.current
+  assert.equal(s.bikes.length, Object.keys(BIKES).length); assert.equal(new Set(s.show).size, 4); assert.ok(!s.show.includes(s.current) && !s.show.includes(null)); const [a, b] = s.show, was = s.current
   s = run(s, { type: 'setBike', id: a }); assert.equal(s.show[0], was); s = run(s, { type: 'setBike', id: a }); assert.equal(s.show[0], was); assert.throws(() => run(s, { type: 'showBike', slot: 0, id: a }), /bàn độ/)
   s = run(s, { type: 'showBike', slot: 0, id: b }); assert.deepEqual(s.show.slice(0, 2), [b, was]); s = run(s, { type: 'showBike', slot: 0, id: null }); assert.equal(s.show[0], null)
   const hid = s.bikes.find(x => x.id != s.current && !s.show.includes(x.id)).id; s = run(s, { type: 'showBike', slot: 0, id: hid }); assert.equal(s.show[0], hid)
