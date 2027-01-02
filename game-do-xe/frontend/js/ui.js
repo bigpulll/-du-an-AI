@@ -1,5 +1,5 @@
 // Mọi thứ chữ và nút bấm trên màn hình. Nhận trạng thái từ G.state, gửi lệnh qua G.act.
-import { SLOTS, PARTS, SIZE, BIKES, RACES, RODS, BAG, KIT_PRICE, STARTERS, partName, partPoints, partPrice, sellPrice, tinPrice, repairCost, repairMax, tinMatches, stats, score, fit, preview, bagUsed, currentBike, forSale, raceBlock, objective, ready } from '../backend/rules.js'
+import { SLOTS, PARTS, SIZE, BIKES, RACES, RODS, BAG, KIT_PRICE, STARTERS, partName, partPoints, partPrice, sellPrice, tinPrice, repairCost, repairMax, tinMatches, stats, score, fit, preview, bagUsed, currentBike, forSale, showroom, ordered, raceBlock, objective, ready } from '../backend/rules.js'
 import { sfx, snd, mute, wake } from './sound.js'
 import { LEVEL, tier } from './world.js'
 
@@ -48,7 +48,7 @@ export class UI {
     $('xu').textContent = xu(s.xu); const b = currentBike(s); $('pts').textContent = `${BIKES[b.id].name}: ${score(b)} điểm`; const race = this.G.where == 'race'
     $('goal').hidden = race; $('goalText').textContent = this.G.where == 'yard' ? (s.quests.brake == 'active' && !s.trip?.bag.some(p => p.type == 'brake') ? 'Lục các chỗ có tia sáng vàng để tìm phanh' : 'Lục đồ rồi về cổng trước khi hết giờ') : objective(s).text
     const t = this.G.where == 'yard' && s.trip; $('bag').hidden = !t; if (t) { const cells = []; for (const p of t.bag) for (let i = 0; i < PARTS[p.type].bag; i++) cells.push(h('span', { class: 'cell full', css: `--c:${hex(LEVEL[tier(p)])}`, title: partName(p) }, i ? '' : icon(p.type, hex(LEVEL[tier(p)])))); while (cells.length < BAG) cells.push(h('span', { class: 'cell' })); $('cells').replaceChildren(...cells); $('small').textContent = t.small + t.good ? `Đồ nhỏ: ${t.small + t.good} món` : '' }
-    $('keys').textContent = race ? 'W ga, S phanh, A D lái, Space phanh gấp, R về giữa đường' : this.G.where == 'yard' || this.G.where == 'garage' || !ready(b) ? 'W A S D đi lại, E tương tác, kéo chuột để nhìn quanh' : 'W ga, S phanh, A D lái, E nói chuyện'
+    $('keys').textContent = race ? 'W ga, S phanh, A D lái, Space phanh gấp, R về giữa đường' : this.G.where == 'town' ? 'W A S D đi bộ, giữ Shift để chạy, E nói chuyện, kéo chuột để nhìn quanh' : 'W A S D đi lại, E tương tác, kéo chuột để nhìn quanh'
   }
   prompt(t, p = 0) { const e = $('prompt'); e.hidden = !t; if (t) { $('promptText').textContent = t; $('promptFill').style.width = p * 100 + '%' } }
   timer(left) { const e = $('timer'); e.hidden = left == null; if (left == null) return; const n = Math.ceil(left), t = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; if (e.textContent != t) e.textContent = t; e.classList.toggle('hot', left < 30) }
@@ -92,8 +92,8 @@ export class UI {
     }, { title: () => `Độ xe: ${BIKES[this.G.state.current].name}`, cls: 'side', focus: 'tune' })
   }
   repairs(p) { const max = repairMax(p); if (p.cond >= max) return null; const s = this.G.state, c = repairCost(p, Math.min(max, p.cond + 10)), f = repairCost(p), run = a => this.act({ type: 'repair', uid: p.uid, ...a }, () => { sfx.bolt(); this.G.scene.refresh?.() }); return [btn(`Sửa +10%: ${c} xu`, () => run({}), { class: 'plain', disabled: s.xu < c }), p.cond < max - 10 && btn(`Sửa hết: ${f} xu`, () => run({ full: true }), { class: 'plain', disabled: s.xu < f })] }
-  sale() {
-    this.open(() => { const s = this.G.state, l = forSale(s); return l.length ? [h('p', { class: 'lead' }, 'Cô Lan dắt xe tới bán. Xe có sẵn động cơ và bộ nồi cấp 1, các món khác bạn tự lắp.'), l.map(id => { const b = BIKES[id], [speed, accel, grip, brake] = b.base; return h('div', { class: 'card' }, h('h3', null, `${b.name}, ${b.cc} cc`), h('p', null, b.about), bars({ speed, accel, grip, brake }), btn(s.xu < b.price ? `Cần ${xu(b.price)}, còn thiếu ${xu(b.price - s.xu)}` : `Mua ${xu(b.price)}`, () => this.act({ type: 'buyBike', id }, () => { sfx.win(); this.toast(`${b.name} đã vào gara. Tới gần xe để đổi sang lái.`, 'good'); this.G.scene.refresh() }), { class: 'main', disabled: s.xu < b.price })) })] : h('p', null, 'Hết xe để bán rồi.') }, { title: 'Góc bán xe', cls: 'side', focus: 'sale' })
+  sale(at = 'sale') {
+    this.open(() => { const s = this.G.state, l = showroom(s), now = forSale(s); return l.length ? [h('p', { class: 'purse' }, `Bạn có ${xu(s.xu)}`), h('p', { class: 'lead' }, `${now.length ? 'Cô Lan đã dắt xe tới, mua là lấy được ngay.' : 'Trả tiền khi đặt. Xe về gara sau chuyến tìm đồ hoặc giải đua kế tiếp.'} Xe có sẵn động cơ và bộ nồi cấp 1, các món khác bạn tự lắp.`), l.map(id => { const b = BIKES[id], [speed, accel, grip, brake] = b.base; const wait = ordered(s, id), take = now.includes(id); return h('div', { class: 'card' }, h('img', { src: this.G.thumb(id), alt: `Xe ${b.name}`, class: 'thumb' }), h('h3', null, `${b.name}, ${b.cc} cc`), h('p', null, b.about), bars({ speed, accel, grip, brake }), btn(wait ? 'Đã đặt, đang giao' : s.xu < b.price ? `Cần ${xu(b.price)}, còn thiếu ${xu(b.price - s.xu)}` : `${take ? 'Mua' : 'Đặt mua'} ${xu(b.price)}`, () => this.act({ type: take ? 'buyBike' : 'orderBike', id }, () => { sfx.win(); this.toast(take ? `${b.name} đã vào gara. Tới gần xe để đổi sang lái.` : `Đã đặt ${b.name}. Đi một chuyến tìm đồ hoặc đua một giải là xe về.`, 'good'); this.G.scene.refresh() }), { class: 'main', disabled: wait || s.xu < b.price })) })] : h('p', null, 'Hết xe để bán rồi.') }, { title: at == 'pc' ? 'Chợ xe trên máy tính' : 'Khu trưng bày', cls: 'side', focus: at })
   }
 
   // ----- tiệm cô Lan -----
@@ -151,7 +151,7 @@ export class UI {
     this.open(() => [
       btn('Chơi tiếp', () => this.close(), { class: 'main big' }), G.where == 'race' && btn('Bỏ cuộc, về khu phố', () => G.quitRace(), { class: 'plain big' }),
       h('div', { class: 'row' }, btn(snd.on ? 'Âm thanh: bật' : 'Âm thanh: tắt', () => { mute(!snd.on); this.redraw() }, { class: 'plain' }), btn(G.pretty ? 'Hình ảnh: đẹp' : 'Hình ảnh: nhẹ máy', () => { G.setPretty(!G.pretty); this.redraw() }, { class: 'plain' })),
-      h('h3', null, 'Phím'), h('dl', null, [['W A S D', 'Đi lại hoặc lái xe (phím mũi tên cũng được)'], ['E', 'Nói chuyện, lục đồ, mở bảng'], ['Space', 'Phanh gấp, kéo nam châm'], ['Kéo chuột', 'Nhìn quanh'], ['R', 'Về giữa đường khi đua'], ['Esc', 'Đóng bảng, tạm dừng']].map(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
+      h('h3', null, 'Phím'), h('dl', null, [['W A S D', 'Đi lại hoặc lái xe (phím mũi tên cũng được)'], ['E', 'Nói chuyện, lục đồ, mở bảng'], ['Shift', 'Giữ để chạy nhanh trong phố'], ['Space', 'Phanh gấp, kéo nam châm'], ['Kéo chuột', 'Nhìn quanh'], ['R', 'Về giữa đường khi đua'], ['Esc', 'Đóng bảng, tạm dừng']].map(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
       h('p', { class: 'dim' }, `Game tự lưu trên ${G.saved}.`), G.state.started && btn(wipe ? 'Bấm lần nữa để xoá hết và chơi lại từ đầu' : 'Chơi lại từ đầu', () => { if (!wipe) { wipe = true; this.redraw() } else G.restart() }, { class: 'danger' })], { title: 'Tạm dừng', cls: 'mid' })
   }
 }

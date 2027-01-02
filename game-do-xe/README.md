@@ -13,7 +13,7 @@ Bấm đúp `choi-game.bat`. Trình duyệt tự mở `http://127.0.0.1:8790`. K
 | Back-end | `backend/rules.js` | Toàn bộ luật: tiền, kho, lắp ráp, mua bán, nhiệm vụ, chuyến tìm đồ, câu, thưởng giải |
 | | `backend/server.js` | Máy chủ và SQLite, chỉ nghe ở máy này |
 | Front-end | `frontend/js/scenes.js`, `world.js`, `models.js` | Gara, khu phố, bãi phế liệu, đường đua, nhân vật, xe |
-| | `frontend/js/physics.js`, `maps.js` | Cách xe chạy, đối thủ máy, bản đồ |
+| | `frontend/js/physics.js`, `maps.js`, `crowd.js` | Cách xe chạy, đối thủ máy, bản đồ, người dân đi lại |
 | | `frontend/js/ui.js`, `main.js`, `sound.js` | Bảng, lời thoại, phím bấm, âm thanh |
 | Cầu nối | `frontend/js/api.js` | Gửi lệnh tới máy chủ. Khi mở bằng link thì chạy chính `rules.js` trong trang |
 

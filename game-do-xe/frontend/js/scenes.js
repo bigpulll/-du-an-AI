@@ -3,8 +3,9 @@ import { T, PI, V, M, Kit, MODELS, makeBike, makeHero, pose } from './models.js'
 import { col, glow, rng, paint, sign, put, tree, pole, wires, house, crate, tires, wreck, blob, gradient, lights, ground, noise, pool, beacon, dressBike, spin } from './world.js'
 import { TOWN, HOUSES, YARD, PHO_DEM, collide } from './maps.js'
 import { drive, newBike, tune, Track, Rival, walls, even, RIVAL_SKILL, HALF } from './physics.js'
-import { stats, currentBike, ready, forSale, BIKES, RACES, objective } from '../backend/rules.js'
+import { stats, currentBike, ready, forSale, showroom, ordered, BIKES, RACES, objective } from '../backend/rules.js'
 import { engine, slide, sfx } from './sound.js'
+import { Crowd } from './crowd.js'
 
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (a, x, z) => Math.hypot(a.x - x, a.z - z)
 export const CAST = {
@@ -52,6 +53,7 @@ class Place {
 }
 
 // ---------- Gara ----------
+const STAND = [[5.05, -3.35], [7.15, -3.35], [7, -.95]], PC = [3, -4.75]
 export class Garage extends Place {
   constructor(G) {
     super(G); const sc = this.sc; sc.background = new T.Color(0x5b3a1c); lights(sc, { dir: [5, 15, 11], span: 11, a: .62, s: .62 }); this.mark.scale.setScalar(.5)
@@ -59,53 +61,62 @@ export class Garage extends Place {
     ground(sc, 17, 14, new T.MeshLambertMaterial({ map: tile }), 0, 0, 1)
     const wall = new T.MeshLambertMaterial({ color: 0xffcf5e }), side = new T.MeshLambertMaterial({ color: 0xe9ad38 }), P = (w, h, x, y, z, ry, m) => { const q = put(new T.Mesh(new T.PlaneGeometry(w, h), m), x, y, z, ry); q.receiveShadow = true; sc.add(q); return q }
     P(17, 6, 0, 3, -5.5, 0, wall); P(14, 6, -8.5, 3, 1, PI / 2, side); P(14, 6, 8.5, 3, 1, -PI / 2, side); P(17, .4, 0, .2, -5.48, 0, new T.MeshLambertMaterial({ color: 0xd99a2b }))
-    sc.add(put(sign('GARA CHÚ BẢY', 5.2, 1, {}), 0, 4.2, -5.4)); this.saleSign = put(sign('XE BÁN', 2.2, .7, { bg: '#1d6b4f' }), 5.9, 3.1, -5.4); sc.add(this.saleSign)
+    sc.add(put(sign('GARA CHÚ BẢY', 5.2, 1, {}), 0, 4.2, -5.4)); this.saleSign = put(sign('KHU TRƯNG BÀY', 3.6, .7, { bg: '#1d6b4f' }), 6.1, 3.2, -5.4); sc.add(this.saleSign)
     sc.add(put(sign('XE CỦA BẠN', 2.6, .62, { bg: '#163f8c' }), -5.7, 3.1, -5.4))
     const k = new Kit(), tb = col(0xd8352a, .3)
     k.box([0, .06, -1.2], [2.9, .12, 1.3], col(0x2456d6)).box([0, .13, -1.2], [2.6, .03, 1], M.metal)
     for (let i = 0; i < 3; i++) k.box([0, 1 + i * .85, -5.2], [4.4, .07, .5], M.brown); for (const x of [-2.15, 2.15]) k.box([x, 1.6, -5.2], [.08, 3.2, .5], M.brown)
     const r = rng(5), c = [0x2b7a9b, 0xe8402c, 0xf4b52a, 0x3b9b7a]; for (let i = 0; i < 3; i++) for (let j = 0; j < 7; j++) { const x = -1.85 + j * .6, y = 1.04 + i * .85; r() < .5 ? k.box([x, y + .18, -5.2], [.42, .36, .36], col(c[(i + j) % 4])) : r() < .6 ? k.add(new T.CylinderGeometry(.14, .14, .34, 14), col(c[(i * 2 + j) % 4]), [x, y + .17, -5.15]) : k.add(new T.TorusGeometry(.14, .05, 8, 16), M.steel, [x, y + .2, -5.1]) }
     k.box([-3.4, .5, -4.9], [1.1, 1, .7], tb); for (let i = 0; i < 4; i++) k.box([-3.4, .18 + i * .22, -4.54], [.95, .17, .03], M.metal).box([-3.4, .2 + i * .22, -4.52], [.4, .03, .04], M.black)
-    tires(k, 3.2, -4.8, 5); tires(k, 7.6, 4.6, 3); crate(k, -7.7, 4.4, .8); crate(k, -7.6, 3.4, .6, 0, .3)
+    tires(k, 7.7, 4.6, 5); crate(k, -7.7, 4.4, .8); crate(k, -7.6, 3.4, .6, 0, .3)
     k.box([5.6, .02, -1.2], [5, .03, 6.6], col(0xd99a2b)).box([-5.6, .02, -1.2], [5, .03, 6.6], col(0x9c4631))
+    // khu trưng bày: ba bục tròn, mỗi bục một đèn rọi
+    for (const [x, z] of STAND) { k.add(new T.CylinderGeometry(.98, 1.04, .2, 40), col(0xf6efe0), [x, .12, z]); k.add(new T.CylinderGeometry(.9, .9, .03, 40), col(0x2f7fc2, .3), [x, .235, z]); k.add(new T.TorusGeometry(.99, .03, 8, 48), glow(0xffe08a), [x, .22, z], [PI / 2, 0, 0]); k.rod([x, 5.8, z + .5], [x, 4.4, z + .5], .02, M.black); k.add(new T.ConeGeometry(.24, .34, 16, 1, true), M.black, [x, 4.3, z + .5]); k.ball([x, 4.18, z + .5], .1, glow(0xfff0b8)) }
+    // bàn máy tính
+    { const [x, z] = PC; k.box([x, .74, z], [1.25, .07, .7], M.brown); for (const a of [-.55, .55]) k.box([x + a, .36, z], [.07, .74, .62], M.brown); k.box([x + .42, .3, z + .05], [.2, .44, .46], M.black).box([x + .42, .42, z + .29], [.12, .03, .02], glow(0x39e0a0)).box([x, .8, z - .1], [.34, .03, .2], M.black).box([x, .9, z - .14], [.06, .2, .05], M.black).box([x, 1.24, z - .12], [.92, .58, .06], M.black).box([x - .04, .79, z + .18], [.5, .03, .17], col(0xf6efe0)).box([x + .34, .79, z + .18], [.08, .03, .12], col(0xf6efe0))
+      const m = paint(512, 300, g => { g.fillStyle = '#0f2f6e'; g.fillRect(0, 0, 512, 300); g.fillStyle = '#ffd23f'; g.fillRect(0, 0, 512, 62); g.fillStyle = '#0b2455'; g.font = '800 40px sans-serif'; g.textAlign = 'center'; g.fillText('CHỢ XE', 256, 46); for (let i = 0; i < 3; i++) { g.fillStyle = '#f6efe0'; g.fillRect(24 + i * 160, 84, 144, 120); g.fillStyle = ['#ffb400', '#e8402c', '#3b9b7a'][i]; g.fillRect(56 + i * 160, 118, 80, 26); g.fillStyle = '#1c2340'; for (const q of [62, 130]) { g.beginPath(); g.arc(q + i * 160, 160, 19, 0, 7); g.fill() } g.fillStyle = '#39c98a'; g.fillRect(24 + i * 160, 220, 144, 44) } }); sc.add(put(new T.Mesh(new T.PlaneGeometry(.84, .5), new T.MeshBasicMaterial({ map: m })), x, 1.24, z - .085)) }
     for (const x of [-4, 0, 4]) { k.rod([x, 5.8, 0], [x, 4.9, 0], .02, M.black); k.add(new T.ConeGeometry(.42, .36, 18, 1, true), M.blue, [x, 4.8, 0]); k.ball([x, 4.66, 0], .13, glow(0xfff0b8)) }
     sc.add(k.build()); this.door = put(sign('RA PHỐ', 2.4, .66, { bg: '#163f8c' }), 0, .03, 3.9); this.door.rotation.set(-PI / 2, 0, 0); sc.add(this.door)
-    this.map = { size: [8, 5.1], solid: [[0, -1.2, 2.7, 1.1], [0, -5, 4.6, 1.2], [-3.4, -4.9, 1.2, .9], [3.2, -4.8, 1, 1]] }
+    this.map = { size: [8, 5.1], solid: [[0, -1.2, 2.7, 1.1], [0, -5, 4.6, 1.2], [-3.4, -4.9, 1.2, .9], [PC[0], PC[1], 1.3, .8]] }
     this.bikes = new T.Group(); sc.add(this.bikes); this.lan = npc(sc, 'lan', 3.1, 1.5, PI * .75)
   }
   refresh() {
-    const s = this.G.state, B = this.bikes; B.clear(); this.items = []
+    const s = this.G.state, B = this.bikes; B.clear(); this.items = []; this.show = []
     const add = (b, x, z, ry, color) => { const g = dressBike(b, color); put(g, x, 0, z, ry); B.add(g); return g }
     if (!s.origin) this.dusty = ['bopho', 'traucon', 'socl'].map((id, i) => { const g = add({ id, slots: {} }, (i - 1) * 2.5, -1.2 + (i != 1 ? .5 : 0), i == 1 ? 0 : .35); if (i == 1) g.position.y = .15; return g })
     else {
       const cur = add(currentBike(s), 0, -1.2, 0); cur.position.y = .15
       s.bikes.filter(b => b.id != s.current).forEach((b, i) => { const x = -5.5, z = -3.3 + i * 1.9; add(b, x, z, .2); this.items.push({ x, z, r: 2, label: `Đổi sang ${BIKES[b.id].name}`, run: () => this.G.swapBike(b.id) }) })
-      forSale(s).forEach((id, i) => { const x = 5.6, z = -3.3 + i * 1.9; add({ id, slots: {} }, x, z, PI - .2); B.add(put(sign(`${BIKES[id].price.toLocaleString('vi-VN')} xu`, 1.1, .36, { bg: '#ffd23f', ink: '#1c2340', double: true }), x + 1.5, 1.3, z + .1, -.5)) })
+      this.show = showroom(s).slice(0, STAND.length).map((id, i) => { const [x, z] = STAND[i], g = add({ id, slots: {} }, x, z, .45 + i * .5), o = ordered(s, id); g.position.y = .25; B.add(put(sign(o ? 'ĐANG GIAO' : `${BIKES[id].price.toLocaleString('vi-VN')} xu`, 1.15, .32, o ? { bg: '#1d6b4f' } : { bg: '#ffd23f', ink: '#1c2340' }), x, .42, z + 1.06)); return g })
     }
-    this.lan.visible = !s.origin || forSale(s).length > 0; this.map.solid.length = 4
+    this.lan.visible = !s.origin || forSale(s).length > 0; this.map.solid.length = 4; for (const [x, z] of STAND) this.map.solid.push([x, z, 1.8, 1.8])
     for (const g of B.children.slice(0)) if (g.userData.wheels && g.position.y == 0) this.map.solid.push([g.position.x, g.position.z, 1.7, .6])
   }
   enter() { this.w?.hero && this.sc.remove(this.w.hero); this.w = new Walker(this.G.state.look); Object.assign(this.w, { x: 1.2, z: 2.6, h: -PI / 2 }); this.sc.add(this.w.hero); this.refresh(); this.cam = null }
   spots() {
     const s = this.G.state, o = [{ x: 0, z: 3.9, r: 1.7, label: 'Ra phố', run: () => this.G.leaveGarage() }, { x: 0, z: -.3, r: 2, label: 'Độ xe và kho đồ', run: () => this.G.ui.tune() }]
-    if (this.lan.visible) o.push({ x: 4.6, z: -.8, r: 2.6, label: 'Xem xe bán', run: () => this.G.ui.sale() }); return o.concat(this.items)
+    o.push({ x: PC[0], z: -3.7, r: 1.35, label: 'Mở máy tính đặt mua xe', run: () => this.G.ui.sale('pc') }); if (this.show.length) o.push({ x: 5.2, z: -1.3, r: 2.3, label: 'Xem xe trưng bày', run: () => this.G.ui.sale() }); return o.concat(this.items)
   }
   update(dt, cam, input) {
     this.t += dt; const G = this.G, s = G.state, w = this.w, f = G.focus; w.update(dt, f || G.ui.busy ? { x: 0, y: 0 } : input, -PI / 2, this.map, this.t)
     pose(this.lan, null, this.t, { act: f == 'intro' ? 'vay' : '' }); let want, look
     if (f == 'choose') { const g = this.dusty[G.pick]; want = V(g.position.x * .8 + .5, 1.35, 3.6); look = V(g.position.x + .55, .55, g.position.z) }
     else if (f == 'tune') { want = V(1.5, 1.35, 2.9); look = V(.95, .62, -1.2) }
-    else if (f == 'sale') { want = V(5.2, 2.6, 5); look = V(6.4, .7, -1.4) }
+    else if (f == 'sale') { want = V(6.4, 2.7, 4.6); look = V(7.5, .75, -2) }
+    else if (f == 'pc') { want = V(3.25, 1.42, -2.75); look = V(3.5, 1.16, -4.9) }
     else if (f == 'look') { const q = w; want = V(q.x + Math.cos(q.h) * 3.1 + .2, 1.25, q.z + Math.sin(q.h) * 3.1); look = V(q.x + .55, .85, q.z) }
     else if (f == 'intro') { want = V(1.6, 1.65, 4.5); look = V(3, 1, 1.5) }
     else { want = V(w.x * .5, 5, 10.4); look = V(w.x * .55, .7, w.z * .2 - .1) }
     const k = this.cam ? Math.min(1, dt * 5) : 1; this.cam ??= { p: want.clone(), l: look.clone() }; this.cam.p.lerp(want, k); this.cam.l.lerp(look, k); cam.position.copy(this.cam.p); cam.lookAt(this.cam.l)
-    w.hero.visible = !['tune', 'choose', 'sale', 'intro'].includes(f); if (s.started && s.origin) { const o = objective(s); f ? this.target() : o.to == 'garage' ? (/mua|Mua/.test(o.text) ? this.target(4.6, -.8) : this.target(0, -.2)) : this.target(0, 3.6) } else this.target()
+    w.hero.visible = !['tune', 'choose', 'sale', 'pc', 'intro'].includes(f); this.show.forEach(g => g.rotation.y += dt * .35); if (s.started && s.origin) { const o = objective(s); f ? this.target() : o.to == 'garage' ? (/mua|Mua/.test(o.text) ? this.target(3, -3.7) : this.target(0, -.2)) : this.target(0, 3.6) } else this.target()
     return w
   }
 }
 
 // ---------- Khu phố ----------
+const PARK = [18.9, 0, -23]
+const LOOKS = { hair: ['ngan', 'duoi', 'vuot', 'bob'], hairC: [0x2a1b17, 0x6b3a1e, 0x2a1b17, 0xd9a441, 0x8d8d92], skin: [0xf0bd8f, 0xd49a68, 0xffdcc0, 0xa66c42, 0x6e4429], outfit: ['thun', 'khoac', 'tho'], top: [0xf4b52a, 0x2b7a9b, 0xe77aa0, 0xf2efe6, 0x3b9b7a, 0xe8402c, 0x7a5bb5] }
+const passer = i => Object.fromEntries([['helmet', 'khong'], ...Object.entries(LOOKS).map(([k, l]) => [k, l[i % l.length]])])
 export class Town extends Place {
   constructor(G) {
     super(G); const sc = this.sc; sc.background = gradient('#4aa7e8', '#a9dcf5', '#fdf0cf'); sc.fog = new T.Fog(0xcfeaf3, 60, 150); this.sun = lights(sc, { span: 26, a: .5, s: .68, dir: [13, 27, 3] })
@@ -137,28 +148,29 @@ export class Town extends Place {
     for (let i = 0; i < 3; i++) for (let j = 0; j < 13; j++) { const f = j / 12, x = [-36, -2, 40][i]; k.box([x, 6.4 - Math.sin(f * PI) * .9, -6.5 + f * 15], [.03, .34, .42], col([0xe8402c, 0xffd23f, 0x2b7a9b][j % 3])) }
     sc.add(k.build(true, .02))
     this.npc = { tu: npc(sc, 'tu', ...TOWN.at.tu, PI / 2), lan: npc(sc, 'lan', ...TOWN.at.lan, PI / 2), tin: npc(sc, 'tin', ...TOWN.at.tin, -PI / 2), ha: npc(sc, 'ha', ...TOWN.at.ha, -PI / 2) }
+    this.crowd = new Crowd(); this.folk = this.crowd.list.map((_, i) => { const g = makeHero(passer(i)); g.scale.setScalar(.93 + i % 4 * .04); sc.add(g); return g })
   }
   enter(from) {
-    const s = this.G.state, b = currentBike(s); this.ride && this.sc.remove(this.ride.g); this.w && this.sc.remove(this.w.hero); this.ride = this.w = null
+    // Trong phố luôn đi bộ. Xe đậu sẵn ở cổng Phố Đêm, lên xe khi vào đường đua.
+    const s = this.G.state, b = currentBike(s); this.bike && this.sc.remove(this.bike); this.w && this.sc.remove(this.w.hero); this.bike = null
     const at = from == 'yard' ? [51, 1.5, PI] : from == 'race' ? [22, -20, PI / 2] : TOWN.start
-    if (ready(b)) { this.b = newBike(...at); this.ride = new Mount(dressBike(b), s.look); this.sc.add(this.ride.g); this.tune = tune(stats(b)); this.tune.vmax = Math.min(16, this.tune.vmax * .62); this.tune.lat *= 1.5 }
-    else { this.w = new Walker(s.look); Object.assign(this.w, { x: at[0], z: at[1], h: at[2] }); this.sc.add(this.w.hero) }
-    this.chase.cut = true; this.chase.yaw = at[2]; this.free = 0; this.npc.tin.visible = s.races.small.runs > 0
+    if (ready(b)) { this.bike = put(dressBike(b), ...PARK, PI / 2); this.sc.add(this.bike) }
+    this.w = new Walker(s.look); Object.assign(this.w, { x: at[0], z: at[1], h: at[2] }); this.sc.add(this.w.hero); this.wy = at[2]
+    this.chase.cut = true; this.chase.yaw = at[2]; this.npc.tin.visible = s.races.small.runs > 0
   }
   spots() {
     const A = TOWN.at, G = this.G, o = []; for (const id of ['tu', 'lan', 'tin', 'ha']) if (this.npc[id].visible) o.push({ x: A[id][0], z: A[id][1], r: 4, label: `Nói chuyện với ${CAST[id].name}`, run: () => G.talk(id) })
-    o.push({ x: A.garage[0], z: 0, r: 5, label: 'Vào gara', run: () => G.go('garage') }, { x: A.yard[0], z: 0, r: 5.5, label: 'Vào Bãi Phế Liệu tìm đồ', run: () => G.enterYard() }, { x: 22, z: -26, r: 6, label: 'Vào đường đua Phố Đêm', run: () => G.ui.races() }); return o
+    o.push({ x: A.garage[0], z: 0, r: 5, label: 'Vào gara', run: () => G.go('garage') }, { x: A.yard[0], z: 0, r: 5.5, label: 'Vào Bãi Phế Liệu tìm đồ', run: () => G.enterYard() }, { x: 22, z: -26, r: 6, label: 'Lên xe vào đường đua Phố Đêm', run: () => G.ui.races() }); return o
   }
   update(dt, cam, input) {
-    this.t += dt; const G = this.G, free = G.ui.busy || G.focus, p = this.ride ? this.b : this.w; const inp = free ? { x: 0, y: 0, brake: 0 } : input
-    if (this.ride) {
-      const b = this.b, n = 3; for (let i = 0; i < n; i++) { drive(b, this.tune, { gas: Math.max(0, inp.y), brake: free ? 1 * (b.v > .2) : Math.max(0, -inp.y) || inp.brake, steer: inp.x }, dt / n); const v = b.v; if (collide(b, .62, TOWN)) { b.v *= Math.pow(.02, dt / n * 3); if (Math.abs(v) > 5 && !this.hit) { sfx.bump(); this.hit = .5 } } }
-      this.hit = Math.max(0, (this.hit || 0) - dt); this.ride.draw(b, dt, this.t); engine(true, Math.abs(b.v) / 22, inp.y > 0 ? 1 : 0)
-    } else this.w.update(dt, inp, this.chase.yaw, TOWN, this.t)
+    this.t += dt; const G = this.G, free = G.ui.busy || G.focus, p = this.w, inp = free ? { x: 0, y: 0 } : input, moving = Math.hypot(inp.x, inp.y) > .1
+    p.update(dt, inp, this.chase.yaw, TOWN, this.t, inp.run ? 8 : 4.7)
+    if (this.bike) { const dx = p.x - PARK[0], dz = p.z - PARK[2], d = Math.hypot(dx, dz) || .01; if (d < 1.1) { p.x += dx / d * (1.1 - d); p.z += dz / d * (1.1 - d) } }
+    this.crowd.update(dt, p); this.crowd.list.forEach((q, i) => { const g = this.folk[i]; g.position.set(q.x, 0, q.z); g.rotation.y = -q.h; pose(g, null, this.t + i, { walk: q.w * .6, phase: q.ph, act: q.near && q.w < .2 ? 'vay' : '' }) })
     for (const id in this.npc) { const g = this.npc[id], d = near(p, g.position.x, g.position.z), h = d < 9 ? Math.atan2(p.z - g.position.z, p.x - g.position.x) : g.userData.base, talk = G.focus == id, cur = -g.rotation.y, nh = cur + angle((talk ? g.userData.base : h) - cur) * Math.min(1, dt * 5); g.rotation.y = -nh; pose(g, null, this.t + id.length, { act: d < 9 && d > 4.2 && !talk ? 'vay' : '' }) }
     if (this.npc[G.focus]) this.closeup(cam, this.npc[G.focus], dt)
-    else { if (this.shot) { this.shot = false; this.chase.cut = true } this.free = input.drag ? this.free + input.dx * .005 : this.free * Math.exp(-dt * (Math.abs(p.v ?? 1) > 1 || inp.y ? 1.6 : 0)); const walk = !this.ride, moving = walk && Math.hypot(inp.x, inp.y) > .1; if (walk) { this.wy ??= p.h; this.wy += input.dx * .005 + (moving ? angle(p.h - this.wy) * dt * .9 : 0) } this.chase.set(cam, p.x, p.z, walk ? this.wy : p.h + this.free, dt, { dist: walk ? 5.4 : 6.4, up: 3.1, lead: 3, map: TOWN, k: walk ? 14 : 5 }) }
-    this.sun(p.x, p.z); this.ride && (this.ride.g.visible = !this.npc[G.focus]); this.w && (this.w.hero.visible = !this.npc[G.focus])
+    else { if (this.shot) { this.shot = false; this.chase.cut = true } this.wy += input.dx * .005 + (moving ? angle(p.h - this.wy) * dt * .9 : 0); this.chase.set(cam, p.x, p.z, this.wy, dt, { dist: 5.4, up: 3.1, lead: 3, map: TOWN, k: 14 }) }
+    this.sun(p.x, p.z); p.hero.visible = !this.npc[G.focus]
     const o = objective(G.state), a = TOWN.at[o.to]; this.target(...(a ?? [null])); return p
   }
 }

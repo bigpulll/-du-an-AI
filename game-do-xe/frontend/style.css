@@ -134,3 +134,5 @@ dd{margin:0}
 #wrong{left:50%;top:22%;transform:translateX(-50%);background:#d8352a;border-radius:12px;padding:10px 24px 6px;font-size:30px;font-weight:800}
 @media(max-width:900px){#keys{display:none}#purse span{display:none}#goal b{font-size:16px}#talk p{font-size:18px}}
 @media(prefers-reduced-motion:reduce){.shake,.toast,#big.go{animation-duration:.01s}#big.go{animation:big 1s step-end}}
+
+.thumb{display:block;width:100%;height:150px;object-fit:contain;background:#dfeaf7;border-radius:8px;margin-bottom:12px}

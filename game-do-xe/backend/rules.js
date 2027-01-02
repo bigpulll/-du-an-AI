@@ -79,12 +79,16 @@ export function preview(bike, p) {
 export const brakeQuestDone = s => { const b = s.bikes.find(b => b.id == s.origin)?.slots.brake; return !!b && !b.old && partPoints(b) > 4 }
 const sameWant = (w, p) => p.type == w.type && p.lvl == w.lvl && (w.size == null || p.size == w.size)
 export const tinMatches = (s, p) => !!s.tin.want && sameWant(s.tin.want, p) && p.cond >= 70
-export const forSale = s => s.trips < SALE_AFTER ? [] : Object.keys(BIKES).filter(id => !s.bikes.some(b => b.id == id)).sort((a, b) => (b == 'tiachop') - (a == 'tiachop'))
+export const forSale = s => s.trips < SALE_AFTER ? [] : showroom(s).filter(id => !ordered(s, id))
+// Mọi xe chưa có đều nằm ở khu trưng bày và trên máy tính. Đặt mua thì xe về gara sau chuyến tìm đồ hoặc giải đua kế tiếp.
+// Từ chuyến thứ ba, cô Lan dắt xe tới nên mua là lấy được ngay.
+export const ordered = (s, id) => !!s.orders?.includes(id)
+export const showroom = s => s.origin ? Object.keys(BIKES).filter(id => !s.bikes.some(b => b.id == id)).sort((a, b) => (b == 'tiachop') - (a == 'tiachop')) : []
 export const raceBlock = (s, id) => {
   const b = currentBike(s)
   if (!b) return 'Chưa có xe'
   if (!ready(b)) return 'Xe thiếu động cơ hoặc bộ nồi, chưa chạy được'
-  if (id == 'c150') return BIKES[b.id].cc >= 150 && BIKES[b.id].cc <= 200 ? '' : 'Giải này chỉ cho xe 150 đến 200 cc. Mua Tia Chớp ở gara rồi lái tới đây'
+  if (id == 'c150') return BIKES[b.id].cc >= 150 && BIKES[b.id].cc <= 200 ? '' : 'Giải này chỉ cho xe 150 đến 200 cc. Mua Tia Chớp ở gara rồi quay lại đây'
   if (s.current != s.origin) return `Giải này chạy bằng xe gốc ${BIKES[s.origin].name}`
   if (id == 'small' && !s.ticket) return 'Cần vé của bác Tư'
   return ''
@@ -92,7 +96,7 @@ export const raceBlock = (s, id) => {
 // Việc nên làm tiếp theo, để giao diện chỉ đường.
 export function objective(s) {
   const q = s.quests.brake
-  if (!s.trial) return { to: 'tu', text: 'Lái xe tới gặp bác Tư để chạy thử' }
+  if (!s.trial) return { to: 'tu', text: 'Đi gặp bác Tư để chạy thử xe' }
   if (q == 'new') return { to: 'tu', text: 'Nói chuyện với bác Tư' }
   if (q == 'active') {
     if (brakeQuestDone(s)) return { to: 'tu', text: 'Báo cho bác Tư: phanh đã thay xong' }
@@ -102,9 +106,8 @@ export function objective(s) {
   if (s.rare) return { to: 'garage', text: 'Về gara nhận linh kiện Hiếm' }
   if (!s.races.small.runs) return { to: 'race', text: 'Có vé rồi, tới cổng Phố Đêm để dự giải nhỏ' }
   if (s.races.small.best != 1) return { to: score(s.bikes.find(b => b.id == s.origin)) >= 165 ? 'race' : 'yard', text: 'Độ xe gốc lên khoảng 170 điểm rồi về nhất giải Phố Đêm' }
-  if (!s.bikes.some(b => b.id == 'tiachop')) return s.trips < SALE_AFTER
-    ? { to: 'yard', text: `Đi thêm ${SALE_AFTER - s.trips} chuyến tìm đồ, cô Lan sẽ dắt Tia Chớp tới gara` }
-    : { to: 'garage', text: 'Dành dụm 1.000 xu mua Tia Chớp ở góc bán xe trong gara' }
+  if (ordered(s, 'tiachop')) return { to: 'yard', text: 'Tia Chớp đang được giao. Tìm đồ một chuyến hoặc đua một giải là xe về' }
+  if (!s.bikes.some(b => b.id == 'tiachop')) return { to: s.xu >= BIKES.tiachop.price ? 'garage' : 'yard', text: 'Dành dụm 1.000 xu, về máy tính trong gara đặt mua Tia Chớp' }
   if (s.races.c150.best != 1) return { to: 'race', text: 'Lái Tia Chớp thắng giải hạng 150 đến 200 cc' }
   return { to: 'yard', text: 'Bạn đã chơi hết bản thử. Cứ thoải mái độ xe và đua tiếp' }
 }
@@ -182,8 +185,10 @@ const ACTIONS = {
   swapSmall(s, a) { need(['brake', 'susp'].includes(a.part), 'Chỉ đổi được phanh hoặc giảm xóc'); need(s.small >= 10, 'Cần 10 món đồ nhỏ'); s.small -= 10; s.store.push(part(s, a.part, 1, 100)) },
   buyRod(s) { const r = RODS[s.rod + 1]; need(r, 'Cần câu đã tốt nhất trong bản này'); pay(s, r.price); s.rod++ },
   buyBike(s, a) {
-    need(forSale(s).includes(a.id), 'Xe này chưa được bán'); pay(s, BIKES[a.id].price); const z = BIKES[a.id].frame
-    s.bikes.push({ id: a.id, kit: false, slots: { engine: part(s, 'engine', 1, 50, z), clutch: part(s, 'clutch', 1, 50, z), tire: null, susp: null, brake: null } })
+    need(forSale(s).includes(a.id), 'Xe này chưa được bán'); pay(s, BIKES[a.id].price); addBike(s, a.id)
+  },
+  orderBike(s, a) {
+    need(showroom(s).includes(a.id), 'Không đặt được xe này'); need(!ordered(s, a.id), 'Xe này đặt rồi, đang giao'); pay(s, BIKES[a.id].price); (s.orders ??= []).push(a.id)
   },
 
   tripStart(s) {
@@ -226,7 +231,7 @@ const ACTIONS = {
     s.store.push(...kept); s.small += t.small; s.good += t.good; s.trip = null; s.trips++
     const q = s.quests; if (q.lan == 'active' && kept.length >= 3) { q.lan = 'ready'; ev.push({ t: 'quest', id: 'lan' }) } else if (q.lan == 'done') q.lan = 'new'
     if (s.tin.st != 'active') newOrder(s)
-    restock(s); ev.push({ t: 'trip', n: kept.length, sale: s.trips == SALE_AFTER })
+    restock(s); deliver(s, ev); ev.push({ t: 'trip', n: kept.length, sale: s.trips == SALE_AFTER })
   },
 
   raceStart(s, a) { need(RACES[a.id], 'Không có giải này'); const r = raceBlock(s, a.id); need(!r, r); need(a.id != 'trial' || !s.trial, 'Đã chạy thử rồi'); s.racing = a.id },
@@ -239,11 +244,13 @@ const ACTIONS = {
     const first = rank == 1 && r.best != 1
     r.runs++; r.best = r.best ? Math.min(r.best, rank) : rank
     const again = !n; if (again) n = 20
-    s.xu += n; ev.push({ t: 'prize', n, again })
+    s.xu += n; ev.push({ t: 'prize', n, again }); deliver(s, ev)
     if (rank == 1 && (first ? id == 'small' : rnd(s) < .1)) { s.rare++; ev.push({ t: 'rare' }) }
   },
   pickRare(s, a) { need(s.rare > 0, 'Chưa có linh kiện thưởng'); need(Object.hasOwn(PARTS, a.part ?? ''), 'Chọn một chỗ lắp'); s.rare--; s.store.push(part(s, a.part, 3, 100, 1, 1)) },
 }
+function addBike(s, id) { const z = BIKES[id].frame; s.bikes.push({ id, kit: false, slots: { engine: part(s, 'engine', 1, 50, z), clutch: part(s, 'clutch', 1, 50, z), tire: null, susp: null, brake: null } }) }
+function deliver(s, ev) { for (const id of s.orders ?? []) { addBike(s, id); ev.push({ t: 'deliver', id }) } s.orders = [] }
 function fishPart(s, r, lvl, a, b) { const type = pick(s, r.parts); return part(s, type, lvl, int(s, a, b), int(s, 0, 1)) }
 
 export function apply(state, action) {

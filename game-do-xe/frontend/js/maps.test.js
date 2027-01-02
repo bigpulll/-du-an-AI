@@ -14,7 +14,7 @@ test('Bãi Phế Liệu: đủ 16 chỗ lục, tới được hết, không nằ
   for (const [x, z] of YARD.spots) { assert.ok(!collide({ x, z }, .3, YARD), `vướng ${x},${z}`); assert.ok(ok(x, z, 1.5), `không tới được ${x},${z}`) }
   assert.ok(ok(...YARD.gate, 2)); assert.ok(ok(...YARD.fish, 1.2))
 })
-test('khu phố: lái xe tới được mọi nhân vật và cổng', () => { const ok = reach(TOWN, .7); for (const k in TOWN.at) assert.ok(ok(...TOWN.at[k], 2.6), k) })
+test('khu phố: đi bộ tới được mọi nhân vật và cổng', () => { const ok = reach(TOWN, .7); for (const k in TOWN.at) assert.ok(ok(...TOWN.at[k], 2.6), k) })
 
 const T = new Track(PHO_DEM)
 function race(st, skill) {
